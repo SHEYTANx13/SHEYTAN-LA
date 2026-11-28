@@ -28,6 +28,8 @@ import (
 	"runtime"
 	"strings"
 	"time"
+
+	"github.com/SHEYTANx13/SHEYTAN-LA/internal/proc"
 )
 
 // Firewall rule naming — stable identities for idempotent re-apply and
@@ -191,6 +193,11 @@ func FirewallStatus(ctx context.Context, name string) (exists bool, err error) {
 
 func runNetsh(ctx context.Context, args ...string) (string, error) {
 	cmd := exec.CommandContext(ctx, "netsh", args...)
+	// Run 46175462800 repair: netsh is a console-subsystem program — every
+	// firewall probe/update used to allocate a visible console window that
+	// closed itself when the command finished. Spawn it console-less;
+	// output capture is unaffected.
+	proc.Hide(cmd)
 	out, err := cmd.CombinedOutput()
 	return string(out), err
 }

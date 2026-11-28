@@ -32,6 +32,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/SHEYTANx13/SHEYTAN-LA/internal/proc"
 )
 
 // ErrDisabled is returned when a disabled tool is invoked.
@@ -987,6 +989,11 @@ func (t *Tool) runCommand(ctx context.Context, args map[string]any) ([]byte, err
 	defer tree.close()
 
 	cmd := exec.CommandContext(ctx, cfg.Executable, cmdArgs...)
+	// Run 46175462800 repair: a custom tool executable is frequently a
+	// console-subsystem program — spawn it console-less on Windows; the
+	// tool's own process-tree ownership below is unaffected (taskkill /T
+	// and the ownership bookkeeping do not depend on the console).
+	proc.Hide(cmd)
 
 	// Cancellation terminates the COMPLETE tree, not only the direct
 	// child, then falls back to the standard direct-process kill (which

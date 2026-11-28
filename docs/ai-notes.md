@@ -10,101 +10,84 @@ session; rewrite this note so it stays true.
 
 ---
 
-## CURRENT HANDOFF — run 46131092469 repair: the darwin attribution family closed at the named stage (zeroed pid slots, transient sysctl), the macOS .app icon, the coarse-pointer touch floor, the UI-contract docs consolidation (2026-11-29) — supersedes all handoffs below
+## CURRENT HANDOFF — run 46175462800 + CodeQL 46175462798 repair: the darwin suite and dead-owner contract green again, the CodeQL alert export hardened, the Windows palette overlay fixed, the console-flash spawn class closed (2026-11-29) — supersedes all handoffs below
 
-Read this BEFORE touching the darwin proc identity, the lane scripts or
-the web shell again. The decisive facts of this update:
+Read this BEFORE touching the darwin proc identity, the CodeQL export
+workflow or the web shell again. The decisive facts of this update:
 
-1. **DARWIN ENUMERATION — A PID 0 SLOT IS A KERNEL ARTIFACT, NOT DECODE
-   CORRUPTION.** The run-46050871166 walk-diag channel delivered its
-   design goal: the failure finally named its stage
-   (`pids=0 … walked=0 … enum_err=truncated`, BOTH sources refused).
-   `proc_listallpids` answered a pid 0 slot (indices 449–468 of
-   ~450–470 entry tables, varying per test) — a process that exits
-   between the kernel's count pass and its copy pass leaves a zeroed
-   slot; `sysctl KERN_PROC_ALL` answered ENOENT (the same mid-copy
-   mutation). The policy is now `sanitizePIDList`
-   (identity_darwin_path.go, pure Go, pinned by
-   `TestSanitizePIDListPolicy` in every darwin build): pid 0 slots are
-   SKIPPED and counted (`skipped=%d` in the walk-diag line), a NEGATIVE
-   pid and a >¼ zeroed majority stay typed decode-corruption failures;
-   the sysctl source re-snapshots (same buffer, bounded, NO sleeps) on
-   transient ENOENT/ESRCH. `TestAdoptionAcceptsManagedEngine` needs no
-   llm-side change — it adopts through `proc.ListeningProcess`
-   (adoption.go:82) and died with the same enumeration failure.
-2. **CGO DARWIN COMPILE — the hosted lanes stay the authority.**
-   `CGO_ENABLED=0` vet on darwin type-checks the pure-Go files and the
-   tests, but EXCLUDES every cgo file (the 45716559459 lesson still
-   holds): review identity_darwin.go cgo sections line-by-line
-   (C-int/Go-int conversions).
-3. **MACOS .APP ICON — built at package time.** macos.sh stage-app
-   builds `sheytan.icns` from `internal/webshell/assets/logo.png` with
-   sips+iconutil (present on every macOS runner image), declares
-   `CFBundleIconFile`, and verify-zip fails closed on a bundle missing
-   the icon. Do NOT commit image binaries; the icns is never a tracked
-   artifact. Windows embeds via the gen-syso pipeline (already wired).
-4. **TOUCH FLOOR — coarse pointers get the REAL floor.** The shell
-   declared `--touch-floor: 44px` while pointer-era min-heights sat
-   under it. Controls now carry `touch-action: manipulation`, visible
-   `:active` states, and the `@media (pointer: coarse)` floors
-   (controls.css/views.css) raise buttons/inputs/icon buttons/list rows
-   to 44px with the 16px input font floor (no WebView focus zoom).
-   Never reintroduce hover-only feedback.
-5. **UI-CONTRACT DOCS — ONE HOME.** The three `docs/ui/` pages
-   (ACCESSIBILITY, DESIGN-SYSTEM, TOUCH-RESPONSIVE-MATRIX) are merged
-   into the rewritten web-shell-era `docs/ui-contract.md` and retired
-   from the tree; all cross-links point there. Do not recreate
-   per-topic UI pages; amend the one contract in the same change as the
-   behavior it describes.
-6. **WINDOWS LAUNCH SMOKE — TWO SHELL ERAS.** The packaged desktop
-   shell is the WEB shell (`-tags webworkspace` →
-   `internal/desktop.runWebUI`): it owns NO named-pipe dial, so the
-   go-gui-era records can never appear. The web host performs ONE real
-   core read through the exact served handler BEFORE the window boots
-   and logs `core handshake successful … transport=same-origin-http` +
-   `first core read succeeded (transport=same-origin-http)`.
-   `internal/smokeverdict` accepts BOTH eras with LINE-LEVEL transport
-   binding (a mixed-era log still fails); `windows.ps1` mirrors the
-   contract. The named-pipe era remains the truth for the ANDROID
-   mobile shell (ui/gogui bootstrap).
-7. **ANDROID LANE — `go mod download all` MUTATES go.sum.** The
-   module preflight runs plain `go mod download` (verified a tree
-   no-op); `module-integrity.sh` pins `go mod tidy -diff` empty. NEVER
-   re-introduce `go mod download all` in a lane script.
-8. **IMPORT AUDIT — @( ) IS MANDATORY.** A module with no static import
-   table makes `Get-StaticImportDlls` emit ZERO pipeline objects;
-   scalar assignment unwraps that to $null and `.Count` throws under
-   `Set-StrictMode -Version Latest`. Any new PowerShell collection
-   assignment from a function call needs the same @() guard.
-9. **LOG ARTIFACT — PLAIN TEXT.** The errors/warnings artifact uploads
-   with `archive: false`: the run-page download IS the .txt.
-10. **SHELL CSS — ONE FILE PER ELEMENT.** `app.css` is the ENTRY only
-   (comments + ordered `@import` cascade of `assets/css/{tokens,base,
-   layout,controls,rail,views,chat,panels,loading,system,adaptive,
-   motion}.css`). The shell asset contract test assembles the served
-   bundle, pins the entry shape and scans every element file for
-   remote-origin literals. Tokens moved byte-for-byte (zero design
-   drift); the registry mirror stays pinned to ui/gogui.
-11. **CodeQL #366** (unvalidated dynamic method call, app.js loaders
-   table) is closed at the root on main: the loader table is a `Map`
-   with a typed `loaders.get(id)` call; the alert re-validates closed
-   on the hosted scan of the next pushed commit.
+1. **DARWIN — THE POLICY SUITE AND THE DEAD-OWNER CONTRACT.** The
+   run-46175462800 hosted evidence carried exact failure messages:
+   (a) `TestSanitizePIDListPolicy` case 3 carried FOUR zeroes of 10
+   entries (40%) while the documented policy fails a >¼ majority typed —
+   a FIXTURE error (the test is darwin-only and never ran before being
+   pushed; linux suites cannot execute it). The fixture now carries 2 of
+   10 and the 40% list is its own fail-closed case. A linux-runnable
+   harness of the exact `sanitizePIDList` policy against the exact
+   fixture table is the local proof (all 9 cases green).
+   (b) `TestListeningProcessDeadOwnerRefused` died with "start-time
+   probe for pid 5614 returned 1 of 136 bytes" on BOTH lanes: a SHORT
+   non-negative `PROC_PIDTBSDINFO` answer with a cleared errno is the
+   kernel's degenerate mid-reap/mid-recycle answer; the fixed-size
+   flavor never answers short for a live inspectable process.
+   `processStartTimeImpl` (identity_darwin.go) now returns the typed
+   `ErrProcessNotFound` for it. `TestSanitizePIDListPolicy` and the
+   sanitize policy live in identity_darwin_path.go (pure Go, every
+   darwin build variant).
 
-Local evidence (this pass, linux/amd64 go1.27.4): gofmt clean;
-`GOOS=darwin CGO_ENABLED=0 go vet ./internal/proc/` green (pure-Go
-policy + new tests); headless build + full internal suite green;
-webshell/webworkspace/desktop/smokeverdict suites green;
-releasecontract green with the regenerated file catalog (three docs/ui
-pages merged away); `node --check app.js`; `bash -n` lane scripts.
-NOT RUN locally: native darwin CGO compile/tests (no macOS SDK), the
-real WebView runtimes, sips/iconutil (macOS-only), pwsh fixture
-execution (no pwsh), the hosted platform build + CodeQL on the
+2. **CODEQL EXPORT — EVENTUAL CONSISTENCY.** The alert list is
+   eventually consistent while the five analyze legs' SARIF uploads are
+   still being indexed (the export job started 2 s after the go leg
+   ended in the failing run), and the workflow was UNCHANGED between the
+   passing and failing runs. The fetch now retries BOUNDED (3 attempts,
+   5 s apart) and the generator collapses byte-identical duplicate alert
+   records across pages (pagination shift, counted in the report);
+   conflicting duplicates and invalid records still fail closed. Fixtures
+   for all five generator classes are exercised locally.
+
+3. **WEB SHELL — THE HIDDEN-ATTRIBUTE RULE.** The palette backdrop's
+   author-origin `display: flex` overrode the UA `[hidden] { display:
+   none }` (author origin beats UA origin regardless of specificity) —
+   the command palette rendered ALWAYS VISIBLE over the whole shell: the
+   reported Windows "one search box that works above everything and
+   nothing else". `.palette-backdrop[hidden] { display: none }` in
+   panels.css re-enforces the state. When adding an overlay: never rely
+   on the UA rule for an element whose class carries a `display` value —
+   add the author `[hidden]` override.
+
+4. **WINDOWS CONSOLE FLASH — `proc.Hide` EVERYWHERE.** The proc package
+   contract ("use it everywhere the app spawns a subprocess") is now
+   actually universal at the console-flash sites: engine capability
+   probe, git indexing + lab diff, MCP stdio servers, custom-tool
+   execution, netsh firewall probes, rundll32 URL open, nvidia-smi GPU
+   probe. The deliberate "open terminal here" action stays the ONLY
+   visible console (directly user-requested). On Windows Hide sets
+   `CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP | HideWindow`; no-op
+   elsewhere.
+
+5. **ENGINE DISCOVERY/DOWNLOAD — VERIFIED, DO NOT REWRITE.** Tiered
+   discovery (Tier 0/1 boot path, Tier 2 bounded background scan via
+   Rediscover) imports an existing compatible engine BEFORE any
+   download; identity-based update skip (`EffectiveInstalledEngineTag`);
+   staged `.part` + HTTP-Range resume; byte-identical install dedupe;
+   install lock + lease. The "downloading engine …" x2 log lines are two
+   records of ONE staged download (caller entry + staged installer), not
+   two transfers. Shutdown-cancel warnings ("release list via API failed
+   … context canceled") during close are benign.
+
+Evidence class: local-static — gofmt clean; headless build + full
+internal suite green (linux/amd64, go1.27.4 == CI toolchain);
+windows/amd64 cross-vet of every touched package; `GOOS=darwin
+CGO_ENABLED=0 go vet ./internal/proc/`; the sanitize policy harness
+green; webshell + releasecontract green; CodeQL generator fixtures
+green; `node --check app.js`; workflows YAML-valid; lane scripts
+`bash -n` clean. NOT RUN locally: native darwin CGO compile/tests (no
+macOS SDK — the hosted darwin lanes remain the compile authority), the
+real WebView runtimes, the hosted platform build + CodeQL on the
 candidate (no remote operations authorized).
 
-Next actionable step: push the candidate branch (operator
-authorization required) and let the hosted platform build + CodeQL run
-on it. The darwin lanes decide the enumeration fix; a green run
-justifies the STEM delivery naming on that commit.
+Next actionable step: push the candidate (operator authorization
+required) and let the hosted platform build + CodeQL run on it. A green
+run on that exact state justifies the STEM delivery naming.
 
 ---
 

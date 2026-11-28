@@ -27,6 +27,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/SHEYTANx13/SHEYTAN-LA/internal/proc"
 )
 
 // ProtocolVersion is the MCP protocol version this adapter speaks.
@@ -117,6 +119,10 @@ func Start(ctx context.Context, cfg ServerConfig) (*Client, error) {
 	runCtx, cancel := context.WithCancel(ctx)
 
 	cmd := exec.CommandContext(runCtx, cfg.Command, cfg.Args...)
+	// Run 46175462800 repair: an MCP server executable is frequently a
+	// console-subsystem program — spawn it console-less on Windows; stdio
+	// transport is unaffected (pipes, not a console). No-op elsewhere.
+	proc.Hide(cmd)
 	// Minimal environment: never leak the user's full environment into an
 	// external server process (inherits the existing sanitisation rule).
 	cmd.Env = append([]string{

@@ -317,14 +317,34 @@ jobs:
           fi
 
           echo "Exporting CodeQL alerts for ${GITHUB_REPOSITORY} at ${report_ref}"
-          gh api --paginate --slurp --method GET \
-            -H "Accept: application/vnd.github+json" \
-            -H "X-GitHub-Api-Version: 2026-03-10" \
-            -f per_page=100 \
-            -f tool_name=CodeQL \
-            -f ref="$report_ref" \
-            "repos/${GITHUB_REPOSITORY}/code-scanning/alerts" \
-            > "$RUNNER_TEMP/code-scanning-alerts-pages.json"
+          # Run 46175462798 repair: the alerts list is eventually consistent
+          # while the five analyze legs' SARIF uploads are still being
+          # indexed (the go leg finished 2 s before this job in that run),
+          # and the paged endpoint can transiently 409/403/5xx/404 while
+          # analyses are processed. The fetch is retried BOUNDED (3
+          # attempts, 5 s apart, transient classes only) — the report still
+          # fails closed when the endpoint stays unavailable.
+          alerts_json="$RUNNER_TEMP/code-scanning-alerts-pages.json"
+          attempts=0
+          while :; do
+            attempts=$((attempts + 1))
+            if gh api --paginate --slurp --method GET \
+              -H "Accept: application/vnd.github+json" \
+              -H "X-GitHub-Api-Version: 2026-03-10" \
+              -f per_page=100 \
+              -f tool_name=CodeQL \
+              -f ref="$report_ref" \
+              "repos/${GITHUB_REPOSITORY}/code-scanning/alerts" \
+              > "$alerts_json"; then
+              break
+            fi
+            if [[ "$attempts" -ge 3 ]]; then
+              echo "::error::The Code Scanning alerts API stayed unavailable after ${attempts} attempts (last failure above); the report cannot be generated."
+              exit 1
+            fi
+            echo "Code Scanning alerts fetch attempt ${attempts} failed (transient indexing/secondary-limit/network class) — retrying in 5 s"
+            sleep 5
+          done
 
           mkdir -p reports
           export CODEQL_REPORT_REF="$report_ref"
@@ -347,19 +367,34 @@ jobs:
           if not isinstance(pages, list):
               raise SystemExit("Unexpected CodeQL API pagination shape: expected a page array")
 
+          # Run 46175462798 repair: under concurrent SARIF indexing the paged
+          # endpoint can answer a shifted window — the SAME alert record
+          # appearing on two pages. A byte-identical repeat is a pagination
+          # artifact, counted and collapsed (the inventory stays
+          # one-listing-per-alert); a repeated number with CONFLICTING data
+          # is still an ambiguous report and fails closed.
           alerts = []
+          seen_by_number = {}
+          duplicate_records = 0
           for page_number, page in enumerate(pages, start=1):
               if page is None:
                   continue
               if not isinstance(page, list):
                   raise SystemExit(f"Unexpected response for API page {page_number}: expected an array")
-              alerts.extend(page)
+              for alert in page:
+                  if not isinstance(alert, dict) or not isinstance(alert.get("number"), int):
+                      raise SystemExit(f"At least one returned alert on page {page_number} has no valid numeric alert number")
+                  number = alert["number"]
+                  previous = seen_by_number.get(number)
+                  if previous is None:
+                      seen_by_number[number] = alert
+                      alerts.append(alert)
+                  elif previous == alert:
+                      duplicate_records += 1
+                  else:
+                      raise SystemExit(f"Alert #{number} was returned with conflicting data across pages; refusing an ambiguous report")
 
-          alert_ids = [alert.get("number") for alert in alerts]
-          if any(not isinstance(alert_id, int) for alert_id in alert_ids):
-              raise SystemExit("At least one returned alert has no valid numeric alert number")
-          if len(alert_ids) != len(set(alert_ids)):
-              raise SystemExit("Duplicate alert IDs were returned across pages; refusing an ambiguous report")
+          alert_ids = list(seen_by_number.keys())
 
           def value_text(value):
               if value is None:
@@ -425,7 +460,8 @@ jobs:
               "API filter: tool_name=CodeQL; all returned alert states (state filter omitted)",
               f"API pages received: {len(pages)}",
               f"Total alert records: {len(alerts)}",
-              f"Distinct alert IDs: {len(set(alert_ids))}",
+              f"Distinct alert IDs: {len(alert_ids)}",
+              f"Duplicate page records collapsed: {duplicate_records}",
               "",
               "SUMMARY BY STATE",
               "----------------",

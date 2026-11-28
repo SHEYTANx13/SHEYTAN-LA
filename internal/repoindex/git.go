@@ -19,6 +19,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/SHEYTANx13/SHEYTAN-LA/internal/proc"
 )
 
 // applyGitSignals stamps GitState onto records when the workspace is a
@@ -159,6 +161,10 @@ func runGitBounded(root string, args []string) ([]byte, bool) {
 	defer cancel()
 
 	cmd := exec.CommandContext(ctx, "git", args...)
+	// Run 46175462800 repair: git is a console-subsystem program — spawn
+	// it console-less on Windows (the reported flash-then-close cmd class);
+	// no-op outside Windows.
+	proc.Hide(cmd)
 	cmd.Dir = root
 	out, err := cmd.Output()
 	if err != nil {

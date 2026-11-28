@@ -11,6 +11,8 @@ import (
 	"fmt"
 	"os/exec"
 	"runtime"
+
+	"github.com/SHEYTANx13/SHEYTAN-LA/internal/proc"
 )
 
 // GoguiClipboard adapts the window's clipboard functions (the shell
@@ -68,7 +70,11 @@ func (w GoguiWebWorkspace) OpenURL(raw string) error {
 	}
 	switch runtime.GOOS {
 	case "windows":
-		return exec.Command("rundll32", "url.dll,FileProtocolHandler", raw).Start()
+		cmd := exec.Command("rundll32", "url.dll,FileProtocolHandler", raw)
+		// Run 46175462800 repair: rundll32 can allocate a transient console
+		// window — spawn it console-less; the URL handler itself is unaffected.
+		proc.Hide(cmd)
+		return cmd.Start()
 	case "darwin":
 		return exec.Command("open", raw).Start()
 	case "linux", "freebsd", "openbsd", "netbsd":

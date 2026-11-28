@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/SHEYTANx13/SHEYTAN-LA/internal/config"
+	"github.com/SHEYTANx13/SHEYTAN-LA/internal/proc"
 )
 
 // Tool exposes the Coding Lab through the orchestrator's generic tool system.
@@ -889,6 +890,9 @@ func runGitNoIndexDiff(
 		sourcePath,
 		workspacePath,
 	)
+	// Run 46175462800 repair: git is a console-subsystem program — spawn it
+	// console-less on Windows; no-op outside Windows.
+	proc.Hide(cmd)
 	cmd.Dir = workDir
 
 	env := append(

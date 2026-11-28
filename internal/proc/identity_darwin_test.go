@@ -511,10 +511,22 @@ func TestSanitizePIDListPolicy(t *testing.T) {
 			wantSkipped: 1,
 		},
 		{
-			name:        "several zeroed slots stay within the artifact bound",
-			raw:         []int32{0, 201, 202, 0, 203, 0, 204, 205, 0, 206},
-			wantPIDs:    []int32{201, 202, 203, 204, 205, 206},
-			wantSkipped: 4,
+			name:     "several zeroed slots stay within the artifact bound",
+			raw:      []int32{0, 201, 202, 0, 203, 204, 205, 206, 207, 208},
+			wantPIDs: []int32{201, 202, 203, 204, 205, 206, 207, 208},
+			// 2 of 10 slots: zeroes*4 = 8 <= 10 — within the quarter bound.
+			// Run 46175462800 repair: the previous fixture carried FOUR
+			// zeroes of 10 entries (40%), which is decode corruption BY THE
+			// DOCUMENTED POLICY the implementation and its corruption cases
+			// pin — the fixture was wrong, not the policy (hosted failure:
+			// "sanitize must pass, got ... 4 of 10 enumerated pid slots are
+			// zeroed — the decode-corruption bound").
+			wantSkipped: 2,
+		},
+		{
+			name:    "a forty-percent zeroed majority is decode corruption — fail closed",
+			raw:     []int32{0, 201, 202, 0, 203, 0, 204, 205, 0, 206},
+			wantErr: true, // 4 of 10: zeroes*4 = 16 > 10 — the corruption bound fires
 		},
 		{
 			name:    "a negative pid is decode corruption — fail closed",

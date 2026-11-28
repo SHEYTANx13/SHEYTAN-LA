@@ -67,6 +67,10 @@ input:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); 
   .iconbtn { min-height: var(--touch-floor); }
   .btn { min-height: var(--touch-floor); }
   input, textarea, select { min-height: var(--touch-floor); font-size: 16px; }
+  /* Run 46175462800 repair: tappable list rows — the palette list and the
+     shared .list rows are interactive on touch; raise them to the floor
+     with their siblings so every tap target meets it. */
+  .palette-list li, .list li { min-height: var(--touch-floor); }
 }
 
 /* Busy action feedback: disabled + aria-busy while a request is in flight. */

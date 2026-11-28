@@ -56,6 +56,7 @@ import (
 
 	"github.com/SHEYTANx13/SHEYTAN-LA/internal/config"
 	"github.com/SHEYTANx13/SHEYTAN-LA/internal/logging"
+	"github.com/SHEYTANx13/SHEYTAN-LA/internal/proc"
 	"github.com/SHEYTANx13/SHEYTAN-LA/internal/updater"
 )
 
@@ -348,6 +349,12 @@ func parseHelpCaps(binPath, tag string) *EngineCaps {
 	defer cancel()
 
 	cmd := exec.CommandContext(ctx, binPath, "--help")
+	// Run 46175462800 repair: the engine binary is a console-subsystem
+	// program — on Windows the probe allocated a visible console window
+	// that closed itself when the probe finished (the reported "cmd opens
+	// and closes instantly" class). Hide makes the spawn console-less on
+	// Windows and is a no-op elsewhere (the proc package contract).
+	proc.Hide(cmd)
 	cmd.Env = sanitizedHelpEnv()
 	out, err := cmd.CombinedOutput()
 	if err != nil || len(out) == 0 {

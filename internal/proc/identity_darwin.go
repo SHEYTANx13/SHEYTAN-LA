@@ -1065,6 +1065,16 @@ func processArgsExePathImpl(pid int) (string, error) {
 //     as proc_pidpath, and TestListeningProcessDeadOwnerRefused's recycled-
 //     incarnation policy explicitly anticipates this sentinel here — the
 //     untyped default made that branch unreachable and the test fail loudly).
+//
+// Run 46175462800 repair: a SHORT non-negative answer (0 < n < sizeof)
+// with a cleared errno is the kernel's degenerate mid-reap/mid-recycle
+// answer — observed on BOTH hosted darwin lanes for a just-reaped probe
+// pid ("returned 1 of 136 bytes"). PROC_PIDTBSDINFO is a fixed-size
+// flavor: a live inspectable process always answers the full structure,
+// so a short answer carries NO start identity and describes no inspectable
+// incarnation. The honest typed class is ErrProcessNotFound — never a
+// fabricated timestamp and never the previous UNTYPED error that broke
+// the dead-owner contract (TestListeningProcessDeadOwnerRefused pins it).
 func processStartTimeImpl(pid int) (time.Time, error) {
 	if pid <= 0 {
 		return time.Time{}, ErrProcessNotFound
@@ -1094,8 +1104,9 @@ func processStartTimeImpl(pid int) (time.Time, error) {
 	}
 
 	if ret != 0 {
-		// A short PROC_PIDTBSDINFO answer carries NO start identity.
-		return time.Time{}, fmt.Errorf("darwin start-time probe for pid %d returned %d of %d bytes", pid, ret, int(C.c_bsdinfo_size()))
+		// A short PROC_PIDTBSDINFO answer carries NO start identity —
+		// the typed not-found class (run 46175462800 repair).
+		return time.Time{}, fmt.Errorf("%w (pid %d): short PROC_PIDTBSDINFO answer %d of %d bytes — no start identity answerable", ErrProcessNotFound, pid, ret, int(C.c_bsdinfo_size()))
 	}
 
 	return time.Unix(int64(sec), int64(usec)*1_000).UTC(), nil

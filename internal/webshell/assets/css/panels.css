@@ -68,6 +68,19 @@
   min-height: 28px;
 }
 
+/* Run 46175462800 repair (the reported Windows UI/UX breakage): the
+   backdrop's display:flex sits in the AUTHOR origin, which overrides the
+   user-agent [hidden] { display: none } regardless of specificity — the
+   element carries the hidden attribute until the palette is opened, but
+   the flex rule still rendered it: a full-viewport dimmed overlay whose
+   ONLY interactive element is the palette input ("one search box that
+   works above everything and nothing else"). The hidden state is
+   re-enforced here at author level; the open state below stays the sole
+   visible composition. */
+.palette-backdrop[hidden] {
+  display: none;
+}
+
 .palette-backdrop {
   position: fixed;
   inset: 0;

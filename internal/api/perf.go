@@ -43,6 +43,7 @@ import (
 	"github.com/SHEYTANx13/SHEYTAN-LA/internal/hardware"
 	"github.com/SHEYTANx13/SHEYTAN-LA/internal/llm"
 	"github.com/SHEYTANx13/SHEYTAN-LA/internal/logging"
+	"github.com/SHEYTANx13/SHEYTAN-LA/internal/proc"
 	"github.com/SHEYTANx13/SHEYTAN-LA/internal/sysinfo"
 	"github.com/SHEYTANx13/SHEYTAN-LA/internal/tools"
 	"github.com/SHEYTANx13/SHEYTAN-LA/internal/updater"
@@ -115,10 +116,15 @@ func (p *perfHandler) sampleGPU() (pct, memUsed, memTotal float64, ok bool) {
 	ctx, cancel := context.WithTimeout(context.Background(), gpuSampleInterval)
 	defer cancel()
 
-	out, err := exec.CommandContext(ctx, bin,
+	probe := exec.CommandContext(ctx, bin,
 		"--query-gpu=utilization.gpu,memory.used,memory.total",
 		"--format=csv,noheader,nounits",
-	).Output()
+	)
+	// Run 46175462800 repair: the GPU probe binary (nvidia-smi) is a
+	// console-subsystem program — spawn it console-less on Windows; the
+	// periodic probe must never flash a console window.
+	proc.Hide(probe)
+	out, err := probe.Output()
 	if err != nil || len(out) == 0 {
 		return 0, 0, 0, false
 	}
