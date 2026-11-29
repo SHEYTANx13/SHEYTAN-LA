@@ -95,8 +95,14 @@ phase="${1:-}"
 case "$phase" in
   gofmt)
     # SCOPE PARITY: the ONE canonical scope, identical to every lane's
-    # gofmt gate: cmd internal ui scripts.
-    unformatted="$(gofmt -l cmd internal ui scripts)" || fail_gate "gofmt (enforced)" "gofmt invocation failed"
+    # gofmt gate: cmd internal scripts.
+    # Run 46208038529 ROOT CAUSE: the scope still listed `ui` after the
+    # 2026-11-29 Go-GUI removal deleted the ui/ tree, so gofmt itself
+    # exited 2 ("lstat ui: no such file or directory") on ALL FOUR lanes
+    # and the package gate reported gofmt invocation failed. The scope
+    # must list only directories that exist in the tree; `ui` is retired
+    # (docs/retired.md) and stays out of every gate scope.
+    unformatted="$(gofmt -l cmd internal scripts)" || fail_gate "gofmt (enforced)" "gofmt invocation failed"
     if [ -n "$unformatted" ]; then
       printf 'toolchain: %s\nfiles:\n%s\n' "$(go version)" "$unformatted" | tee ci-logs/linux-gofmt.log
       fail_gate "gofmt (enforced)" "gofmt violations — run gofmt -w on the files in ci-logs/linux-gofmt.log"

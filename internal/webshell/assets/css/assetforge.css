@@ -140,3 +140,218 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* The professional export surface: ONE primary button + ONE sub-button */
+/* that opens every other format (run 46208038529: the export row never */
+/* eats half the screen).                                               */
+/* ------------------------------------------------------------------ */
+
+.export-menu-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.export-more {
+  min-width: 44px;
+}
+
+.export-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 30;
+  min-width: 230px;
+  display: grid;
+  gap: 2px;
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface, #17161a);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+}
+
+.export-menu[hidden] {
+  display: none;
+}
+
+.export-menu button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: calc(var(--touch-floor) - 8px);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: calc(var(--radius) - 2px);
+  background: transparent;
+  color: var(--fg);
+  cursor: pointer;
+  text-align: left;
+}
+
+.export-menu button:hover,
+.export-menu button:focus-visible {
+  background: var(--accent-dim, #38221f);
+  outline: none;
+}
+
+/* ------------------------------------------------------------------ */
+/* Live editing surface (frontend assets editable in place; the core    */
+/* re-validates every kept edit at export time).                        */
+/* ------------------------------------------------------------------ */
+
+.asset-editor {
+  margin-top: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--space-3);
+}
+
+.asset-editor .card-head {
+  margin-bottom: var(--space-2);
+}
+
+.asset-editor h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+#asset-edit-area {
+  width: 100%;
+  min-height: 220px;
+  resize: vertical;
+  font-size: 12.5px;
+  line-height: 1.5;
+  tab-size: 2;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-deep, #101014);
+  color: var(--fg);
+  padding: var(--space-3);
+}
+
+.chip.edited {
+  border-style: dashed;
+  border-color: var(--accent, #e0483c);
+}
+
+.asset-html-stage {
+  width: 100%;
+  min-height: 320px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: #fff;
+}
+
+/* ------------------------------------------------------------------ */
+/* Session bar (merge / mix / clear) and the gallery's per-row controls */
+/* ------------------------------------------------------------------ */
+
+.asset-session-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  margin: var(--space-3) 0;
+}
+
+#asset-history li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.asset-pick {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent, #e0483c);
+  flex: none;
+}
+
+.btn.small {
+  min-height: calc(var(--touch-floor) - 12px);
+  padding: 0 var(--space-3);
+  font-size: 0.85rem;
+}
+
+.btn.danger {
+  border-color: var(--accent, #e0483c);
+  color: var(--accent, #e0483c);
+}
+
+.btn.danger:hover,
+.btn.danger:focus-visible {
+  background: var(--accent-dim, #38221f);
+}
+
+/* The bounded generation trace (debug catching surfaced in the stage). */
+
+.asset-trace {
+  margin-top: var(--space-2);
+}
+
+.asset-trace li {
+  display: flex;
+  gap: var(--space-3);
+  align-items: baseline;
+}
+
+/* ------------------------------------------------------------------ */
+/* Focus mode: maximum focus on the task in hand — everything that is   */
+/* not the active creator stage dims until the mode is toggled off.     */
+/* ------------------------------------------------------------------ */
+
+body.asset-focus .asset-grid > .card:not(.asset-stage),
+body.asset-focus main .view:not(#view-assetforge) .card,
+body.asset-focus nav.rail {
+  opacity: 0.28;
+  transition: opacity 160ms ease;
+}
+
+body.asset-focus .asset-stage {
+  box-shadow: 0 0 0 1px var(--accent, #e0483c);
+}
+
+/* The developer link at the end of the page: one openable GitHub icon. */
+
+.dev-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-floor);
+  padding: 0 var(--space-2);
+  color: var(--fg);
+  border-radius: var(--radius);
+}
+
+.dev-link:hover,
+.dev-link:focus-visible {
+  color: var(--accent, #e0483c);
+  outline: none;
+}
+
+/* The horned sigil: the two upper points carry their own horn paths so
+   reduced-motion freezes them with the star, as one mark. */
+
+.sigil-horn {
+  opacity: 0.92;
+}
+
+/* Narrow composition: the export menu aligns to the row, the editor
+   textarea keeps its floor height, the session bar wraps. */
+@media (max-width: 599.98px) {
+  .export-menu {
+    min-width: 200px;
+  }
+  .asset-session-bar .btn {
+    flex: 1 1 auto;
+  }
+  #asset-edit-area {
+    min-height: 180px;
+  }
+}
+
+@media (pointer: coarse) {
+  .export-menu button { min-height: var(--touch-floor); }
+  .export-more { min-height: var(--touch-floor); }
+}

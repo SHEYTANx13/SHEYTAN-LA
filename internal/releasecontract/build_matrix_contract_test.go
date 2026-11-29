@@ -15,7 +15,8 @@
 //   - Windows x64 and Linux x64 each defined exactly once;
 //   - macOS Intel and Apple Silicon: DISTINCT targets, DISTINCT runner
 //     images, DISTINCT artifact names;
-//   - Android and the iOS simulator each defined exactly once;
+//   - the webworkspace-era android-arm64 target defined exactly once (the
+//     2026-11-29 restoration, run 46208038529 work order);
 //   - no platform-to-platform needs chain (platform-build has no needs);
 //   - strategy.fail-fast present and EXPLICITLY false;
 //   - no other active platform-build workflow YAML in .github/workflows
@@ -37,10 +38,11 @@ import (
 // about (GOOS, GOARCH) — the pair that must never be produced by two
 // matrix entries with the same runner image and artifact.
 var matrixBuildIdentity = map[string][2]string{
-	"windows-x64": {"windows", "amd64"},
-	"linux-x64":   {"linux", "amd64"},
-	"macos-arm64": {"darwin", "arm64"},
-	"macos-x64":   {"darwin", "amd64"},
+	"windows-x64":   {"windows", "amd64"},
+	"linux-x64":     {"linux", "amd64"},
+	"macos-arm64":   {"darwin", "arm64"},
+	"macos-x64":     {"darwin", "amd64"},
+	"android-arm64": {"android", "arm64"},
 }
 
 // loadBuildMatrix parses the real build.yml platform-build matrix for
@@ -146,12 +148,15 @@ func TestBuildMatrixDesktopTargetsExactlyOnce(t *testing.T) {
 	}
 }
 
-// TestBuildMatrixHasNoMobileTargets pins the retired mobile half of the
-// matrix: the Android lane was removed WITH the go-gui mobile shell
-// (2026-11-29, docs/retired.md) and the iOS lanes were retired earlier
-// (run 45323044820) — NEITHER may reappear as a matrix target or under a
-// retired artifact spelling.
-func TestBuildMatrixHasNoMobileTargets(t *testing.T) {
+// TestBuildMatrixMobileTargetsCurrentPins pins the mobile half of the
+// matrix after the 2026-11-29 restoration (run 46208038529 work order,
+// owner direction: "add android build to it too"): the android-arm64
+// lane is BACK as the webworkspace-era pure-Go cross-compile target — present
+// EXACTLY once, with its own portable artifact name — while the retired
+// iOS lanes (run 45323044820) must NEVER reappear. The retired
+// gomobile/go-gui packaging tokens must not ride along with the
+// restored lane.
+func TestBuildMatrixMobileTargetsCurrentPins(t *testing.T) {
 	include := loadBuildMatrix(t)
 
 	count := map[string]int{}
@@ -159,11 +164,18 @@ func TestBuildMatrixHasNoMobileTargets(t *testing.T) {
 		count[e.Target]++
 	}
 
-	// 2026-11-29 removal (owner direction: "Remove Go-GUI and gogpu from
-	// the app repo completely"): the Android lane is gone with the mobile
-	// shell.
-	if count["android-arm64"] != 0 {
-		t.Errorf("retired matrix target android-arm64 defined %d times, want ABSENT (2026-11-29 removal, docs/retired.md)", count["android-arm64"])
+	// 2026-11-29 restoration: the android-arm64 target exists EXACTLY
+	// once and carries its own portable DEVELOPMENT/TEST artifact name.
+	if count["android-arm64"] != 1 {
+		t.Errorf("matrix target android-arm64 defined %d times, want EXACTLY once (2026-11-29 webworkspace-era restoration, run 46208038529 work order)", count["android-arm64"])
+	}
+	for _, e := range include {
+		if e.Target == "android-arm64" && e.Artifact != AndroidPackageArtifactName {
+			t.Errorf("android-arm64 artifact %q, want %q — the restored lane must keep its own portable package identity", e.Artifact, AndroidPackageArtifactName)
+		}
+		if e.Target == "android-arm64" && e.OS == "macos-15" || e.Target == "android-arm64" && e.OS == "windows-2025" {
+			t.Errorf("android-arm64 runner %q is outside the linux-lane runner class", e.OS)
+		}
 	}
 
 	// Run 45323044820 repair: the iOS lanes are retired (owner direction).

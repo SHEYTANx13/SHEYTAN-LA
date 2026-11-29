@@ -61,11 +61,18 @@ const (
 	// KindThreeScene: a three.js 3D scene delivered as a validated spec
 	// plus a Go-composed ES module (never model-authored code).
 	KindThreeScene Kind = "three-scene"
+
+	// KindMotionLoop: a code-only looping animation — the model authors
+	// a validated MOTION SPEC (shapes, colors, periodic primitives) and
+	// Go composes every frame; the export ships a seamlessly looping
+	// animated GIF (run 46208038529 work order: video by only codes,
+	// .gif export, perfect looping, multi-asset mixing).
+	KindMotionLoop Kind = "motion-loop"
 )
 
 // Kinds returns the ordered, UI-stable list of asset families.
 func Kinds() []Kind {
-	return []Kind{KindSVGIcon, KindUIKit, KindWebComponent, KindThreeScene}
+	return []Kind{KindSVGIcon, KindUIKit, KindWebComponent, KindThreeScene, KindMotionLoop}
 }
 
 // Valid reports whether k is a known asset family.
@@ -85,6 +92,7 @@ var extensions = map[Kind]map[string]bool{
 	KindUIKit:        {".html": true, ".css": true, ".js": true, ".svg": true},
 	KindWebComponent: {".js": true, ".css": true, ".html": true, ".svg": true},
 	KindThreeScene:   {".js": true, ".json": true},
+	KindMotionLoop:   {".json": true},
 }
 
 // extensionsFor returns the allowlist of k (kind must already be Valid).
@@ -120,6 +128,7 @@ var (
 	ErrBadSceneSpec     = errors.New("assetforge: the 3D scene spec failed validation")
 	ErrNoEngine         = errors.New("assetforge: no generation engine is wired in this process")
 	ErrEngineFailed     = errors.New("assetforge: the generation engine failed")
+	ErrQueueFull        = errors.New("assetforge: the generation queue is full — wait for a running job to finish")
 )
 
 // Brief is one validated generation request.
@@ -174,6 +183,8 @@ func buildPrompt(b Brief) string {
 		sb.WriteString("kind must be \"web-component\". Deliver a vanilla ES module .js (no framework, no build step) plus an optional .css and a small .html usage demo.\n")
 	case KindThreeScene:
 		sb.WriteString(`kind must be "three-scene". Deliver exactly TWO files: "scene.json" whose content is a JSON spec of this shape — {"camera":{"fov":45,"position":[x,y,z]},"background":"#hex","objects":[{"type":"box|sphere|torus|cone|cylinder|plane|icosahedron|torusKnot","position":[x,y,z],"rotation":[x,y,z],"scale":[x,y,z],"material":{"color":"#hex","metalness":0,"roughness":0,"emissive":"#hex","wireframe":false,"opacity":1}}],"lights":[{"type":"ambient|directional|point","color":"#hex","intensity":1,"position":[x,y,z]}],"ground":false} — and "scene.js" whose content is that same spec JSON literal (and nothing else). Do NOT write renderer code; the laboratory composes the three.js module itself from the validated spec.` + "\n")
+	case KindMotionLoop:
+		sb.WriteString(`kind must be "motion-loop". Deliver exactly ONE file: "motion.json" whose content is a JSON spec of this shape — {"width":512,"height":512,"fps":15,"frames":30,"background":"#0a0a0a","shapes":[{"shape":"circle|ring|square|triangle|star|pentagram","color":"#hex","motion":"rotate|orbit|pulse|oscillate","size":0.3,"speed":1.0,"phase":0.0,"envelope":"filled|outline"}]} — bounds: canvas edges 64..512 px, fps 5..30, frames 8..96, 1..12 shapes, size 0.05..0.95, speed 0.25..4, phase 0..6.283. The laboratory composes every frame itself and ships a seamlessly looping GIF; do NOT write renderer code.` + "\n")
 	}
 
 	if len(b.Palette) > 0 {

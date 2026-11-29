@@ -17,12 +17,13 @@ type OutFile struct {
 
 // ModelResult is the validated, bounds-checked result of one generation.
 type ModelResult struct {
-	Name    string     `json:"name"`
-	Kind    Kind       `json:"kind"`
-	Notes   string     `json:"notes,omitempty"`
-	Files   []OutFile  `json:"files"`
-	Scene   *SceneSpec `json:"scene,omitempty"` // set for KindThreeScene
-	Palette []string   `json:"palette,omitempty"`
+	Name    string      `json:"name"`
+	Kind    Kind        `json:"kind"`
+	Notes   string      `json:"notes,omitempty"`
+	Files   []OutFile   `json:"files"`
+	Scene   *SceneSpec  `json:"scene,omitempty"`  // set for KindThreeScene
+	Motion  *MotionSpec `json:"motion,omitempty"` // set for KindMotionLoop
+	Palette []string    `json:"palette,omitempty"`
 }
 
 // modelEnvelope is the wire shape the model is required to answer with.
@@ -143,7 +144,96 @@ func ParseModelResult(raw []byte, kind Kind) (*ModelResult, error) {
 		res.Scene = spec
 	}
 
+	if kind == KindMotionLoop {
+		var specRaw []byte
+		for _, f := range files {
+			if f.Path == "motion.json" {
+				specRaw = []byte(f.Content)
+
+				break
+			}
+		}
+
+		if specRaw == nil {
+			return nil, fmt.Errorf("%w: a motion-loop result must carry motion.json", ErrBadOutput)
+		}
+
+		spec, err := ParseMotionSpec(specRaw)
+		if err != nil {
+			return nil, err
+		}
+
+		res.Motion = spec
+	}
+
+	// The AUTOMATIC LOW-QUALITY GATE (run 46208038529 work order): every
+	// result must clear the structural quality review BEFORE it can enter
+	// the history or an export — low-quality output is rejected here,
+	// never shown with a warning sticker.
+	if err := ReviewQuality(res); err != nil {
+		return nil, err
+	}
+
 	return res, nil
+}
+
+// ValidateEditedFiles re-validates operator-edited files through the
+// exact same file pipeline the model output passes (paths, extension
+// allowlist, bounds, non-empty, per-file safety review). It is the
+// live-editing path's entry to the core — the presentation never
+// validates, the core owns every refusal.
+func ValidateEditedFiles(files []OutFile, kind Kind) ([]OutFile, error) {
+	if len(files) == 0 {
+		return nil, fmt.Errorf("%w: no files", ErrBadOutput)
+	}
+
+	if len(files) > MaxFilesPerResult {
+		return nil, fmt.Errorf("%w: %d files exceeds the %d file bound", ErrBadOutput, len(files), MaxFilesPerResult)
+	}
+
+	allowed := extensionsFor(kind)
+	seen := map[string]bool{}
+	total := 0
+
+	out := make([]OutFile, 0, len(files))
+	for _, f := range files {
+		clean, err := safeAssetPath(f.Path, allowed)
+		if err != nil {
+			return nil, err
+		}
+
+		if seen[clean] {
+			return nil, fmt.Errorf("%w: duplicate file path %q", ErrBadOutput, clean)
+		}
+
+		seen[clean] = true
+
+		if int64(len(f.Content)) > MaxFileBytes {
+			return nil, fmt.Errorf("%w: file %q exceeds the %d byte bound", ErrBadOutput, clean, MaxFileBytes)
+		}
+
+		total += len(f.Content)
+		if total > MaxTotalBytes {
+			return nil, fmt.Errorf("%w: total payload exceeds the %d byte bound", ErrBadOutput, MaxTotalBytes)
+		}
+
+		if strings.TrimSpace(f.Content) == "" {
+			return nil, fmt.Errorf("%w: file %q is empty", ErrBadOutput, clean)
+		}
+
+		out = append(out, OutFile{Path: clean, Language: strings.TrimSpace(f.Language), Content: f.Content})
+	}
+
+	// Per-family structural safety review (same as model output).
+	for _, f := range out {
+		if strings.HasSuffix(f.Path, ".svg") {
+			if err := ReviewSVG([]byte(f.Content)); err != nil {
+				return nil, err
+			}
+		}
+	}
+
+	return out, nil
 }
 
 // safeAssetPath enforces the traversal-proof path rules and the per-kind

@@ -130,6 +130,12 @@ const (
 	LinuxPackageArtifactName      = "SHEYTAN-LA-ALPHA-linux-x64-portable"
 	MacOSArm64PackageArtifactName = "SHEYTAN-LA-ALPHA-macos-arm64-portable"
 	MacOSX64PackageArtifactName   = "SHEYTAN-LA-ALPHA-macos-x64-portable"
+	// AndroidPackageArtifactName is the webworkspace-era android-arm64 lane's
+	// portable DEVELOPMENT/TEST package (2026-11-29 restoration, run
+	// 46208038529 work order: the lane returns WITHOUT the retired
+	// gomobile/go-gui stack — a pure-Go android/arm64 cross-compile of
+	// the ONE core binary, never an APK claim).
+	AndroidPackageArtifactName = "SHEYTAN-LA-ALPHA-android-arm64-portable"
 )
 
 // MatrixPackageArtifactSlot is the ONE permitted upload-artifact name in
@@ -162,15 +168,19 @@ type PlatformMatrixTarget struct {
 // PlatformMatrixTargets is the EXACT five-entry matrix the platform-build
 // job must carry: unique targets, unique (target, os, artifact) triples,
 // the two macOS architectures on DISTINCT runner images, and the
-// windows/linux runners pinned per the v1.11.1 runner policy. The iOS
-// lanes are RETIRED (run 45323044820 repair, owner direction: iOS is not
-// a current delivery target): an ios-* matrix target is a contract
+// windows/linux runners pinned per the v1.11.1 runner policy. The
+// android-arm64 target is the 2026-11-29 restoration (run 46208038529
+// work order, owner direction) — the webworkspace-era pure-Go cross-compile
+// lane WITHOUT the retired gomobile/go-gui stack. The iOS lanes are
+// RETIRED (run 45323044820 repair, owner direction: iOS is not a
+// current delivery target): an ios-* matrix target is a contract
 // violation, never a lane.
 var PlatformMatrixTargets = []PlatformMatrixTarget{
 	{"windows-x64", "windows-2025", WindowsPackageArtifactName, "zip"},
 	{"linux-x64", "ubuntu-26.04", LinuxPackageArtifactName, "targz"},
 	{"macos-arm64", "macos-15", MacOSArm64PackageArtifactName, "appzip"},
 	{"macos-x64", "macos-15-intel", MacOSX64PackageArtifactName, "appzip"},
+	{"android-arm64", "ubuntu-26.04", AndroidPackageArtifactName, "targz"},
 }
 
 // PlatformBuildJobKey / CollectorJobKey are the YAML job keys of the
@@ -190,14 +200,15 @@ const (
 //     needs must be empty or absent (no platform-to-platform needs
 //     chain: every matrix instance is an independent gate);
 //   - strategy.fail-fast is present and EXPLICITLY false;
-//   - strategy.matrix.include contains EXACTLY the four contracted
-//     targets (windows-x64, linux-x64, macos-arm64, macos-x64 — the
-//     Android lane retired with the go-gui mobile shell, 2026-11-29),
-//     each once, with unique (target, os, artifact) triples
-//     (the two macOS architectures must stay on DISTINCT images);
+//   - strategy.matrix.include contains EXACTLY the five contracted
+//     targets (windows-x64, linux-x64, macos-arm64, macos-x64 and the
+//     2026-11-29 webworkspace-era android-arm64 restoration — the retired
+//     gomobile/go-gui stack stays banned), each once, with unique
+//     (target, os, artifact) triples (the two macOS architectures must
+//     stay on DISTINCT images);
 //   - the workflow's concurrency block never carries
 //     cancel-in-progress: true (evidence is never cancelled);
-//   - the job set is exactly the four contracted jobs (a stray job with
+//   - the job set is exactly the contracted jobs (a stray job with
 //     a needs chain into the matrix would recreate a platform DAG).
 func ValidatePlatformMatrixStructure(workflowText string) error {
 	doc, err := parseWorkflow(workflowText)
@@ -232,7 +243,7 @@ func ValidatePlatformMatrixStructure(workflowText string) error {
 	include := job.Strategy.Matrix.Include
 	if len(include) != len(PlatformMatrixTargets) {
 		errs = append(errs, fmt.Sprintf(
-			"matrix.include has %d entries, want EXACTLY %d (the four contracted platform targets)",
+			"matrix.include has %d entries, want EXACTLY %d (the five contracted platform targets)",
 			len(include), len(PlatformMatrixTargets),
 		))
 	}
@@ -241,7 +252,7 @@ func ValidatePlatformMatrixStructure(workflowText string) error {
 	seenTriple := map[string]int{}
 	for _, e := range include {
 		if prev, dup := seenTarget[e.Target]; dup {
-			errs = append(errs, fmt.Sprintf("matrix target %q is defined %d times — each of the four targets must appear EXACTLY once", e.Target, prev+1))
+			errs = append(errs, fmt.Sprintf("matrix target %q is defined %d times — each of the five targets must appear EXACTLY once", e.Target, prev+1))
 		}
 		seenTarget[e.Target]++
 
@@ -1099,9 +1110,11 @@ func ValidatePlatformPackageUploadContract(workflowText string) error {
 // ValidateMobileArtifactUploadContract enforces the section 6.3 upload
 // surface of the mobile lanes against the ONE workflow's matrix:
 // the macOS arm64/x64 portable zips resolve to DISTINCT artifacts on
-// DISTINCT runner images, and the retired mobile lanes (iOS 2026-11-24,
-// Android 2026-11-29 with the go-gui mobile shell) never reappear as
-// matrix targets, and the retired name fragments never reappear.
+// DISTINCT runner images, the android-arm64 lane is the 2026-11-29
+// webworkspace-era restoration with its OWN portable artifact name (run
+// 46208038529 work order) and never carries the retired gomobile/go-gui
+// packaging tokens, and the retired iOS lanes (2026-11-24) never
+// reappear as matrix targets.
 func ValidateMobileArtifactUploadContract(workflowText string) error {
 	var errs []string
 
@@ -1123,11 +1136,25 @@ func ValidateMobileArtifactUploadContract(workflowText string) error {
 		}
 	}
 
-	// 2026-11-29: the Android lane was retired WITH the go-gui mobile
-	// shell (docs/retired.md) — the same absence posture as the iOS
-	// lanes below. A reappearance recreates a removed lane.
-	if androidOK {
-		errs = append(errs, fmt.Sprintf("matrix target %q is retired (2026-11-29, docs/retired.md) and must not reappear in the platform matrix", android.Target))
+	// 2026-11-29 (run 46208038529 work order, owner direction): the
+	// Android lane is RESTORED as the webworkspace-era target — same runner
+	// class as the linux lane, its OWN portable artifact name, and the
+	// retired gomobile/go-gui packaging tokens must NOT ride along with
+	// it (the go-gui mobile shell stays retired in docs/retired.md).
+	if !androidOK {
+		errs = append(errs, "the android-arm64 matrix target must be present (2026-11-29 webworkspace-era restoration, run 46208038529 work order)")
+	} else {
+		if android.Artifact != AndroidPackageArtifactName {
+			errs = append(errs, fmt.Sprintf("android-arm64 artifact %q, want %q", android.Artifact, AndroidPackageArtifactName))
+		}
+		if android.OS != "ubuntu-26.04" {
+			errs = append(errs, fmt.Sprintf("android-arm64 runner %q, want the linux-lane runner class \"ubuntu-26.04\"", android.OS))
+		}
+	}
+	for _, retiredToken := range []string{"gomobile", "gobind", "cmd/sheytan-mobile", "fyne package"} {
+		if strings.Contains(workflowText, retiredToken) {
+			errs = append(errs, fmt.Sprintf("the restored android lane must not reference the retired go-gui/gomobile packaging token %q (docs/retired.md)", retiredToken))
+		}
 	}
 
 	// Run 45323044820 repair: the iOS lanes are retired. An ios-* matrix

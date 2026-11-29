@@ -62,9 +62,27 @@
   grid-area: statusbar;
   display: flex;
   justify-content: space-between;
-  gap: var(--space-4);
+  flex-wrap: wrap;
+  min-width: 0;
+  gap: var(--space-2) var(--space-4);
   padding: var(--space-2) var(--space-4) calc(var(--space-2) + env(safe-area-inset-bottom));
   border-top: 1px solid var(--border);
   background: var(--bg-raised);
   font-size: 12px;
+}
+
+/* Run 46208038529 (all-screens UI): the status text truncates instead of
+   pushing the bar past the viewport on narrow/vertical compositions —
+   the bar measured 442px against a 390px viewport before this rule (the
+   overflow reproduces identically on the pre-run base). */
+.statusbar span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.statusbar .dev-link {
+  flex: none;
+  margin-left: auto;
 }

@@ -119,6 +119,18 @@ jobs:
             os: macos-15-intel
             artifact: SHEYTAN-LA-ALPHA-macos-x64-portable
             kind: appzip
+          # 2026-11-29 (run 46208038529 work order, owner direction):
+          # the Android lane is BACK — as the webworkspace-era target, not
+          # the retired mobile-shell packaging stack (that stays banned in
+          # docs/retired.md and the removal contracts). The lane builds
+          # the ONE Go binary cross-compiled for the REAL
+          # GOOS=android GOARCH=arm64 target (headless core), packaged
+          # as a portable DEVELOPMENT/TEST tar.gz — evidence-honest,
+          # no APK and no on-device runtime claims.
+          - target: android-arm64
+            os: ubuntu-26.04
+            artifact: SHEYTAN-LA-ALPHA-android-arm64-portable
+            kind: targz
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -899,6 +911,89 @@ jobs:
       # An intentionally absent package is never uploaded; no evidence
       # upload exists at all anymore (run 44835425398 policy).
       # ------------------------------------------------------------------
+
+      # ==================================================================
+      # ANDROID LANE (target android-arm64) - restored 2026-11-29 by
+      # owner direction (run 46208038529 work order) as the webworkspace-era
+      # lane: the retired mobile-shell packaging stays banned; this
+      # lane cross-compiles the ONE Go binary for the REAL android/arm64
+      # target and packages the DEVELOPMENT/TEST portable archive,
+      # dispatched per-phase to scripts/build/android.sh.
+      # ==================================================================
+      - name: gofmt (enforced)
+        if: matrix.target == 'android-arm64'
+        shell: bash
+        run: |
+          if ! bash scripts/build/android.sh gofmt; then echo "::error::gofmt gate failed"; echo "gofmt (enforced)" > ci-logs/android-arm64-upstream-failure.txt; exit 1; fi
+
+      - name: Headless core suite (android lane host)
+        if: matrix.target == 'android-arm64'
+        shell: bash
+        run: |
+          if ! bash scripts/build/android.sh headless-tests; then echo "::error::headless core suite failed"; echo "Headless core suite (android lane host)" > ci-logs/android-arm64-upstream-failure.txt; exit 1; fi
+
+      - name: Release-contract suite (android lane host)
+        if: matrix.target == 'android-arm64'
+        shell: bash
+        run: |
+          if ! bash scripts/build/android.sh release-contract; then echo "::error::release-contract suite failed"; echo "Release-contract suite (android lane host)" > ci-logs/android-arm64-upstream-failure.txt; exit 1; fi
+
+      - name: Build the core binary (android/arm64 cross-compile)
+        if: matrix.target == 'android-arm64'
+        shell: bash
+        run: |
+          if ! bash scripts/build/android.sh build; then echo "::error::android/arm64 cross build failed"; echo "Build the core binary (android/arm64)" > ci-logs/android-arm64-upstream-failure.txt; exit 1; fi
+
+      - name: Verify the ELF (ARM aarch64, executable bit)
+        if: matrix.target == 'android-arm64'
+        shell: bash
+        run: |
+          if ! bash scripts/build/android.sh verify-elf; then echo "::error::android/arm64 ELF verification failed"; echo "Verify the android/arm64 ELF" > ci-logs/android-arm64-upstream-failure.txt; exit 1; fi
+
+      - name: Write BUILD-INFO.txt and the honest packaging README
+        if: matrix.target == 'android-arm64'
+        shell: bash
+        run: |
+          if ! bash scripts/build/android.sh build-info; then echo "::error::BUILD-INFO writes failed"; echo "Write BUILD-INFO.txt and the honest packaging README" > ci-logs/android-arm64-upstream-failure.txt; exit 1; fi
+
+      - name: Create the portable archive (DEVELOPMENT/TEST package)
+        if: matrix.target == 'android-arm64'
+        shell: bash
+        run: |
+          if ! bash scripts/build/android.sh archive; then echo "::error::android-arm64 portable archive creation failed"; echo "Create the android-arm64 portable archive" > ci-logs/android-arm64-upstream-failure.txt; exit 1; fi
+
+      - name: Verify the portable archive (fail-closed)
+        if: matrix.target == 'android-arm64'
+        shell: bash
+        run: |
+          if ! bash scripts/build/android.sh verify-archive; then echo "::error::android-arm64 archive verification failed"; echo "Verify the android-arm64 portable archive" > ci-logs/android-arm64-upstream-failure.txt; exit 1; fi
+
+      - name: Repo-cleanliness guard (android lane)
+        if: matrix.target == 'android-arm64'
+        shell: bash
+        run: |
+          if ! bash scripts/build/android.sh cleanliness; then echo "::error::repo-cleanliness guard failed"; echo "Repo-cleanliness guard (android lane)" > ci-logs/android-arm64-upstream-failure.txt; exit 1; fi
+
+      - name: Android package gate (root-cause reporter)
+        if: always() && matrix.target == 'android-arm64'
+        shell: bash
+        run: |
+          set -uo pipefail
+          archive="dist/SHEYTAN-LA-ALPHA-android-arm64-portable.tar.gz"
+          if [ -f ci-logs/android-arm64-upstream-failure.txt ]; then
+            gate="$(cat ci-logs/android-arm64-upstream-failure.txt)"
+            echo "::error::package: BLOCKED_BY_UPSTREAM_TEST_FAILURE - first upstream failure: job 'Platform build (android-arm64)' gate '${gate}'"
+            echo "PACKAGE_GATE_RESULT BLOCKED_BY_UPSTREAM_TEST_FAILURE ${gate}"
+            exit 1
+          fi
+          if [ ! -f "$archive" ]; then
+            echo "::error::the android-arm64 portable package was not produced - see the FIRST failed step of this job for the root cause (this gate intentionally reports the missing package once, with cause context)"
+            echo "PACKAGE_GATE_RESULT PACKAGE_MISSING ${archive}"
+            exit 1
+          fi
+          echo "PACKAGE_GATE_RESULT OK ${archive}"
+          echo "package gate: reached"
+
       - name: Determine package upload eligibility (explicit step output)
         id: package-eligibility
         if: always()

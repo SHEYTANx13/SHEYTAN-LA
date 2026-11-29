@@ -15,18 +15,22 @@ One Go process owns the entire runtime (runs, tools, sessions, memory, approvals
 > **Product stage: ALPHA.** The numeric build identifier (1.11.1) is
 > internal metadata; the user-facing identity is SHEYTAN-LA ALPHA.
 >
-> **Honest four-platform status (2026-11-29 update):** the headless
-> core suite and the release/contract suites are verified locally on
-> linux/amd64 (Go 1.27.4); the CI topology is ONE platform-build
-> workflow with a FOUR-target matrix — Windows x64, Linux x64 and macOS
-> (arm64/x64) — but **hosted execution for this candidate is NOT RUN**
-> (no push has been authorized). Portable archives only; there are no
-> installers. The iOS lanes are RETIRED (owner direction —
-> `docs/retired.md`), and the Android lane was retired WITH the go-gui
-> mobile shell in the same 2026-11-29 removal (owner direction:
-> "Remove Go-GUI and gogpu completely" — `docs/retired.md`). The
-> desktop shell is the adaptive web shell (internal/webshell) rendered
-> by the Wails v3 web workspace host — the ONE production UI.
+> **Honest five-platform status (2026-11-29 update, run 46208038529
+> work order):** the headless core suite and the release/contract
+> suites are verified locally on linux/amd64 (Go 1.27.4); the CI
+> topology is ONE platform-build workflow with a FIVE-target matrix —
+> Windows x64, Linux x64, macOS (arm64/x64) and Android arm64 — but
+> **hosted execution for this candidate is NOT RUN** (no push has been
+> authorized). Portable archives only; there are no installers. The
+> iOS lanes are RETIRED (owner direction — `docs/retired.md`). The
+> Android arm64 lane is the 2026-11-29 Wails-era restoration: the ONE
+> Go binary cross-compiled for GOOS=android GOARCH=arm64 (headless
+> core, CGO disabled) as a portable DEVELOPMENT/TEST package — the
+> retired mobile-shell packaging (gomobile/go-gui) stays banned
+> (`docs/retired.md`); the lane is build evidence, not an APK or an
+> on-device runtime claim. The desktop shell is the adaptive web shell
+> (internal/webshell) rendered by the Wails v3 web workspace host —
+> the ONE production UI.
 
 Licensed under a conservative mixed model — Apache-2.0 for explicitly designated open components, the **Proprietary License** for SHEYTAN-specific material. The complete licensing picture lives in `LICENSE.md`.
 

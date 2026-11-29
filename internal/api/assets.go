@@ -147,52 +147,105 @@ func (s *Server) handleAssetsImageClear(w http.ResponseWriter, r *http.Request) 
 	writeJSON(w, map[string]bool{"cleared": true})
 }
 
-// handleAssetsJob observes one generation.
+// handleAssetsJob observes one generation (GET) or deletes one finished
+// asset from the session store (DELETE — the delete option for created
+// assets, run 46208038529 work order).
 func (s *Server) handleAssetsJob(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		writeErr(w, http.StatusMethodNotAllowed, errMethodNotAllowed())
-		return
-	}
-
 	id := strings.TrimPrefix(r.URL.Path, "/api/assets/job/")
 	if id == "" {
 		writeErr(w, http.StatusBadRequest, errors.New("the job id is required"))
 		return
 	}
 
-	job, ok := s.assets.Job(id)
-	if !ok {
-		writeErr(w, http.StatusNotFound, assetforge.ErrJobNotFound)
+	switch r.Method {
+	case http.MethodGet:
+		job, ok := s.assets.Job(id)
+		if !ok {
+			writeErr(w, http.StatusNotFound, assetforge.ErrJobNotFound)
+			return
+		}
+
+		writeJSON(w, job)
+	case http.MethodDelete:
+		if err := s.assets.Delete(id); err != nil {
+			writeErr(w, assetErrStatus(err), err)
+			return
+		}
+
+		writeJSON(w, map[string]bool{"deleted": true})
+	default:
+		writeErr(w, http.StatusMethodNotAllowed, errMethodNotAllowed())
+	}
+}
+
+// handleAssetsHistoryClear empties the session store (finished and
+// failed assets; in-flight generations are preserved).
+func (s *Server) handleAssetsHistoryClear(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeErr(w, http.StatusMethodNotAllowed, errMethodNotAllowed())
 		return
 	}
 
-	writeJSON(w, job)
+	writeJSON(w, map[string]int{"removed": s.assets.Clear()})
 }
 
-// handleAssetsHistory lists the tracked generations (bounded store).
-func (s *Server) handleAssetsHistory(w http.ResponseWriter, r *http.Request) {
+// handleAssetsQueue reports the observable generation-queue posture
+// (depth, running, workers) — the debugging surface of the workload
+// queuing (run 46208038529 work order).
+func (s *Server) handleAssetsQueue(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		writeErr(w, http.StatusMethodNotAllowed, errMethodNotAllowed())
 		return
 	}
 
-	writeJSON(w, map[string]any{"jobs": s.assets.History()})
+	writeJSON(w, s.assets.Posture())
 }
 
-// handleAssetsExport streams one finished job's zip bundle.
+// handleAssetsExport streams one finished job's zip bundle. GET exports
+// the generated files; POST exports the LIVE-EDITED files (the edited
+// payload re-validates through the exact same pipeline — the
+// presentation never validates, the core owns every refusal).
 func (s *Server) handleAssetsExport(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		writeErr(w, http.StatusMethodNotAllowed, errMethodNotAllowed())
-		return
-	}
-
 	id := strings.TrimPrefix(r.URL.Path, "/api/assets/export/")
 	if id == "" {
 		writeErr(w, http.StatusBadRequest, errors.New("the job id is required"))
 		return
 	}
 
-	name, data, err := s.assets.Export(id)
+	var (
+		name string
+		data []byte
+		err  error
+	)
+
+	switch r.Method {
+	case http.MethodGet:
+		name, data, err = s.assets.Export(id)
+	case http.MethodPost:
+		r.Body = http.MaxBytesReader(w, r.Body, assetforge.MaxTotalBytes+4096)
+
+		var req struct {
+			Name  string               `json:"name,omitempty"`
+			Kind  string               `json:"kind"`
+			Files []assetforge.OutFile `json:"files"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			writeErr(w, http.StatusBadRequest, errors.New("the export request must be one JSON object (kind, files)"))
+			return
+		}
+
+		name, data, err = s.assets.ExportCustom(id, req.Name, assetforge.Kind(req.Kind), req.Files)
+		if err != nil && (errors.Is(err, assetforge.ErrBadOutput) || errors.Is(err, assetforge.ErrInvalidKind)) {
+			// The edited payload is CLIENT input: a shape/safety refusal
+			// is a request 400 (the job-lookup failures stay 404/422).
+			writeErr(w, http.StatusBadRequest, err)
+			return
+		}
+	default:
+		writeErr(w, http.StatusMethodNotAllowed, errMethodNotAllowed())
+		return
+	}
+
 	if err != nil {
 		writeErr(w, assetErrStatus(err), err)
 		return
@@ -204,6 +257,95 @@ func (s *Server) handleAssetsExport(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Length", strconv.Itoa(len(data)))
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(data)
+}
+
+// handleAssetsMerge composes ONE bundle from several finished assets
+// (the merging/mixing option). The response is the zip directly.
+func (s *Server) handleAssetsMerge(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeErr(w, http.StatusMethodNotAllowed, errMethodNotAllowed())
+		return
+	}
+
+	r.Body = http.MaxBytesReader(w, r.Body, 4096)
+
+	var req struct {
+		IDs []string `json:"ids"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeErr(w, http.StatusBadRequest, errors.New("the merge request must be one JSON object (ids)"))
+		return
+	}
+
+	// The id list is a request-shape contract: fewer than two (or more
+	// than the bundle bound) is a 400 BEFORE the core is consulted.
+	if len(req.IDs) < 2 || len(req.IDs) > assetforge.MaxFilesPerResult {
+		writeErr(w, http.StatusBadRequest, errors.New("merging needs 2..8 finished asset ids"))
+		return
+	}
+
+	name, data, err := s.assets.Merge(req.IDs)
+	if err != nil {
+		writeErr(w, assetErrStatus(err), err)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/zip")
+	w.Header().Set("Content-Disposition", "attachment; filename=\""+name+"\"")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Content-Length", strconv.Itoa(len(data)))
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(data)
+}
+
+// handleAssetsMotion composes a code-only looping animation DIRECTLY
+// (no engine, no job): the validated spec renders into the seamless GIF
+// bytes. This is also the mixing lane — the merge/mix action derives one
+// shape per selected asset and POSTs the spec here. The response IS the
+// GIF (image/gif).
+func (s *Server) handleAssetsMotion(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeErr(w, http.StatusMethodNotAllowed, errMethodNotAllowed())
+		return
+	}
+
+	r.Body = http.MaxBytesReader(w, r.Body, 16384)
+
+	raw, err := io.ReadAll(r.Body)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, errors.New("the motion spec could not be read"))
+		return
+	}
+
+	spec, err := assetforge.ParseMotionSpec(raw)
+	if err != nil {
+		// The spec is CLIENT input here (never model output), so a
+		// validation failure is a request-shape 400, not a 422.
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+
+	gifBytes, err := assetforge.ComposeMotionGIF(spec)
+	if err != nil {
+		writeErr(w, assetErrStatus(err), err)
+		return
+	}
+
+	w.Header().Set("Content-Type", "image/gif")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Content-Length", strconv.Itoa(len(gifBytes)))
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(gifBytes)
+}
+
+// handleAssetsHistory lists the tracked generations (bounded store).
+func (s *Server) handleAssetsHistory(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		writeErr(w, http.StatusMethodNotAllowed, errMethodNotAllowed())
+		return
+	}
+
+	writeJSON(w, map[string]any{"jobs": s.assets.History()})
 }
 
 // handleAssetsEngine reports which grounding/engine posture the surface

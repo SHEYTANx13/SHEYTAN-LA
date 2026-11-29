@@ -30,7 +30,7 @@ go 1.26.0
 toolchain go1.27.4
 
 // CI: actions/checkout@<40-hex-sha> # v7  — never a mutable tag`,
-    checkpoint: "`gofmt -l cmd internal ui scripts` is empty on a fresh clone, and a grep for @latest in scripts/ finds nothing.",
+    checkpoint: "`gofmt -l cmd internal scripts` is empty on a fresh clone, and a grep for @latest in scripts/ finds nothing.",
   },
   {
     id: "core-config",

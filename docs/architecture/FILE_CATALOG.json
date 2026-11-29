@@ -2254,6 +2254,25 @@
     "status": "active"
   },
   {
+    "path": "internal/assetforge/motion.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Implementation file in internal/assetforge — GUI Asset Creator core: brief validation, strict model-output parsing, SVG safety review, palette grounding, 3D spec composition and zip export",
+    "layer": "domain",
+    "subsystem": "internal/assetforge",
+    "status": "active"
+  },
+  {
+    "path": "internal/assetforge/motion_test.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Tests for internal/assetforge (deterministic, table-driven where applicable)",
+    "layer": "domain",
+    "subsystem": "internal/assetforge",
+    "testOnly": true,
+    "status": "test"
+  },
+  {
     "path": "internal/assetforge/palette.go",
     "type": "go",
     "language": "Go",
@@ -2264,6 +2283,15 @@
   },
   {
     "path": "internal/assetforge/parse.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Implementation file in internal/assetforge — GUI Asset Creator core: brief validation, strict model-output parsing, SVG safety review, palette grounding, 3D spec composition and zip export",
+    "layer": "domain",
+    "subsystem": "internal/assetforge",
+    "status": "active"
+  },
+  {
+    "path": "internal/assetforge/quality.go",
     "type": "go",
     "language": "Go",
     "purpose": "Implementation file in internal/assetforge — GUI Asset Creator core: brief validation, strict model-output parsing, SVG safety review, palette grounding, 3D spec composition and zip export",
@@ -8530,6 +8558,16 @@
     "layer": "packaging",
     "subsystem": "packaging",
     "runtimeAsset": true,
+    "sideEffects": "executes (writes logs/fixtures under its own contract when run)",
+    "status": "active"
+  },
+  {
+    "path": "scripts/build/android.sh",
+    "type": "script",
+    "language": "bash",
+    "purpose": "The Android lane of the platform-build matrix: pinned gomobile/gobind, fail-closed NDK, debug-signed APK/AAB packaging and structural verification",
+    "layer": "ci-tooling",
+    "subsystem": "scripts",
     "sideEffects": "executes (writes logs/fixtures under its own contract when run)",
     "status": "active"
   },

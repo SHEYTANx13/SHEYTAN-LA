@@ -218,9 +218,14 @@ jobs:
   # defect is absent". A red analyze matrix no longer suppresses the
   # report the way it used to suppress all CodeQL evidence.
 
-  # This report exports the complete alert inventory for the analyzed ref.
-  # The Code Scanning API returns alert states (open/fixed/dismissed/closed)
-  # without a state filter; pagination ensures that no later pages are omitted.
+  # This report exports the OPEN alert inventory for the analyzed ref.
+  # Owner directive (2026-11-29): code-scanning-alerts.txt lists ONLY open
+  # issues from now on — the artifact is the fix queue, not an archive.
+  # The fetch still retrieves every state (no state filter; pagination
+  # ensures no later pages are omitted) so the SUMMARY BY STATE section
+  # proves the inventory was fetched completely, but the ALERT INVENTORY
+  # listing carries state=open alerts only; fixed/dismissed/closed alerts
+  # remain visible exclusively in that state summary.
   export-alert-report:
     name: Export complete CodeQL alert report
     needs: analyze
@@ -374,11 +379,16 @@ jobs:
 
           alerts.sort(key=sort_key)
           states = Counter((alert.get("state") or "unknown").lower() for alert in alerts)
+          # Owner directive (2026-11-29): the inventory listing and the
+          # severity summary describe OPEN alerts only — the report is the
+          # fix queue. The state summary above still accounts for every
+          # fetched record so completeness stays verifiable.
+          open_alerts = [alert for alert in alerts if (alert.get("state") or "unknown").lower() == "open"]
           severities = Counter(
               (alert.get("rule") or {}).get("security_severity_level")
               or (alert.get("rule") or {}).get("severity")
               or "unknown"
-              for alert in alerts
+              for alert in open_alerts
           )
 
           generated = datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -393,8 +403,10 @@ jobs:
               f"Generated UTC: {generated}",
               "CodeQL query suite: security-and-quality",
               "API filter: tool_name=CodeQL; all returned alert states (state filter omitted)",
+              "Inventory scope: OPEN alerts only (owner directive 2026-11-29)",
               f"API pages received: {len(pages)}",
               f"Total alert records: {len(alerts)}",
+              f"Open alert records (listed below): {len(open_alerts)}",
               f"Distinct alert IDs: {len(alert_ids)}",
               f"Duplicate page records collapsed: {duplicate_records}",
               "",
@@ -413,14 +425,15 @@ jobs:
 
           lines.extend([
               "",
-              "ALERT INVENTORY",
-              "================",
-              "Each GitHub CodeQL alert is listed once. Distinct alert IDs are preserved.",
-              "The report includes every severity and every API-returned alert state.",
+              "ALERT INVENTORY (OPEN ISSUES ONLY)",
+              "===================================",
+              "Each OPEN GitHub CodeQL alert is listed once. Distinct alert IDs are preserved.",
+              "Fixed/dismissed/closed alerts are NOT listed here; their counts appear",
+              "in SUMMARY BY STATE only (owner directive 2026-11-29).",
               "",
           ])
 
-          for alert in alerts:
+          for alert in open_alerts:
               rule = alert.get("rule") or {}
               instance = alert.get("most_recent_instance") or {}
               location = instance.get("location") or {}
@@ -493,15 +506,15 @@ jobs:
 
               lines.append("")
 
-          if not alerts:
+          if not open_alerts:
               lines.extend([
-                  "No CodeQL alerts were returned for this ref by GitHub's Code Scanning API.",
+                  "No OPEN CodeQL alerts were returned for this ref by GitHub's Code Scanning API.",
                   "This is a valid zero-alert report, not evidence that every possible defect is absent.",
               ])
 
           destination.parent.mkdir(parents=True, exist_ok=True)
           destination.write_text("\n".join(lines).rstrip() + "\n", encoding="utf-8", newline="\n")
-          print(f"Generated {destination} with {len(alerts)} distinct CodeQL alerts from {len(pages)} API page(s).")
+          print(f"Generated {destination} with {len(open_alerts)} open CodeQL alerts listed ({len(alerts)} records fetched) from {len(pages)} API page(s).")
           PY
 
       - name: Upload plain-text report (not ZIP-compressed)
@@ -533,7 +546,7 @@ jobs:
           {
             echo "## CodeQL alert verdict"
             echo ""
-            echo "Open alerts: **${open_count}** (an open alert fails this job; the report artifact lists every alert with its rule, severity and location)"
+            echo "Open alerts: **${open_count}** (an open alert fails this job; the report artifact lists every open alert with its rule, severity and location)"
           } >> "$GITHUB_STEP_SUMMARY"
           if [ "$open_count" -gt 0 ]; then
             echo "::error::${open_count} CodeQL alert(s) are OPEN on this ref — see the code-scanning-alerts.txt artifact for rule, severity and location, then fix the flagged source"

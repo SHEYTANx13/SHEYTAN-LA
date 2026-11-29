@@ -436,6 +436,10 @@ func TestUploadArtifactContractFixtures(t *testing.T) {
             os: macos-15-intel
             artifact: SHEYTAN-LA-ALPHA-macos-x64-portable
             kind: appzip
+          - target: android-arm64
+            os: ubuntu-26.04
+            artifact: SHEYTAN-LA-ALPHA-android-arm64-portable
+            kind: targz
     steps:
       - name: Upload the platform package
         uses: actions/upload-artifact@v7

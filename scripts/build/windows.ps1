@@ -73,8 +73,11 @@ switch ($Phase) {
     if ($LASTEXITCODE -ne 0) { Fail-Gate "gofmt (enforced)" "go version failed for gofmt evidence" }
     "toolchain: $gov" | Set-Content -Path "ci-logs/win-gofmt.log" -Encoding utf8NoBOM
     # SCOPE PARITY (run 44378562071 section 4.3.3): the ONE canonical
-    # scope, identical to every lane's gofmt gate: cmd internal ui scripts.
-    $unformatted = gofmt -l cmd internal ui scripts
+    # scope, identical to every lane's gofmt gate: cmd internal scripts.
+    # Run 46208038529 ROOT CAUSE (same as linux.sh): `ui` stayed in the
+    # scope after the Go-GUI removal deleted the ui/ tree - gofmt exited
+    # 2 at invocation on every lane. `ui` is retired, never re-listed.
+    $unformatted = gofmt -l cmd internal scripts
     if ($LASTEXITCODE -ne 0) { Fail-Gate "gofmt (enforced)" "gofmt invocation failed" }
     if ($unformatted) {
       $unformatted | Add-Content -Path "ci-logs/win-gofmt.log" -Encoding utf8NoBOM

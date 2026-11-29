@@ -1,13 +1,16 @@
 // five_platform_contract_test.go — master work order §10/§14 (as carried
 // into the CI consolidation): the per-lane build scripts must exist
 // as real definitions under scripts/build/, be dispatched by the ONE
-// platform-build workflow's four-target matrix, and be REQUIRED by its
+// platform-build workflow's five-target matrix, and be REQUIRED by its
 // final verdict. The iOS lane script is retired with its lane (run
 // 45323044820 repair, owner direction) — the FIVE platform targets are
-// windows-x64, linux-x64, macos-arm64, macos-x64, android-arm64. A lane that exists but is not dispatched (or a red lane
-// that floats outside the verdict) is a green-washing hazard (§1 rule
-// 12: never obtain green status by skipping or masking a gate), so the
-// wiring is pinned here, not just the file names.
+// windows-x64, linux-x64, macos-arm64, macos-x64 and the 2026-11-29
+// webworkspace-era android-arm64 restoration (run 46208038529 work order; the
+// retired gomobile implementation stays gone). A lane that exists but is
+// not dispatched (or a red lane that floats outside the verdict) is a
+// green-washing hazard (§1 rule 12: never obtain green status by
+// skipping or masking a gate), so the wiring is pinned here, not just
+// the file names.
 
 package releasecontract
 
@@ -20,11 +23,14 @@ import (
 
 // platformLaneScripts — the exact §10 lane-script set (the successors of
 // the retired reusable workflow files; the retired ios.sh belongs to the
-// retired iOS lanes and must NOT reappear).
+// retired iOS lanes and must NOT reappear). android.sh is the 2026-11-29
+// webworkspace-era restoration (run 46208038529 work order) — its retired
+// gomobile implementation is gone for good.
 var platformLaneScripts = []string{
 	"windows.ps1",
 	"linux.sh",
 	"macos.sh",
+	"android.sh",
 }
 
 // retiredLaneScripts — lane scripts that must never reappear in the
@@ -32,7 +38,6 @@ var platformLaneScripts = []string{
 var retiredLaneScripts = []string{
 	"ios.sh",
 	"ios-device.sh",
-	"android.sh",
 }
 
 // TestPlatformLaneScriptsAreRealDefinitions pins that each §10 lane
@@ -52,7 +57,7 @@ func TestPlatformLaneScriptsAreRealDefinitions(t *testing.T) {
 		rel := filepath.Join("scripts", "build", name)
 		raw, err := os.ReadFile(filepath.Join(root, rel))
 		if err != nil {
-			t.Errorf("§10 lane script %s is missing — the four-target matrix is not deliverable", rel)
+			t.Errorf("§10 lane script %s is missing — the five-target matrix is not deliverable", rel)
 			continue
 		}
 		text := string(raw)
@@ -88,7 +93,7 @@ func TestPlatformMatrixTargetsDispatchTheLanesAndRequiredByTheVerdict(t *testing
 	// Structural matrix validation (five targets, unique triples,
 	// fail-fast false, no cancel-in-progress).
 	if err := ValidatePlatformMatrixStructure(text); err != nil {
-		t.Fatalf("four-target matrix contract: %v", err)
+		t.Fatalf("five-target matrix contract: %v", err)
 	}
 
 	// Every lane script must be dispatched by the workflow.

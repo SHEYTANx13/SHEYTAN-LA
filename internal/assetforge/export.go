@@ -53,16 +53,19 @@ func Bundle(res *ModelResult, generatedAt time.Time) ([]byte, error) {
 	root := SanitizeName(res.Name)
 
 	var manifest struct {
-		Name        string     `json:"name"`
-		Kind        Kind       `json:"kind"`
-		Tag         string     `json:"tag"`
-		License     string     `json:"license"`
-		Notes       string     `json:"notes,omitempty"`
-		Palette     []string   `json:"palette,omitempty"`
-		Scene       *SceneSpec `json:"scene,omitempty"`
-		Files       []string   `json:"files"`
-		GeneratedAt string     `json:"generatedAt"`
-		Generator   string     `json:"generator"`
+		Name        string      `json:"name"`
+		Kind        Kind        `json:"kind"`
+		Tag         string      `json:"tag"`
+		License     string      `json:"license"`
+		Notes       string      `json:"notes,omitempty"`
+		Palette     []string    `json:"palette,omitempty"`
+		Scene       *SceneSpec  `json:"scene,omitempty"`
+		Motion      *MotionSpec `json:"motion,omitempty"`
+		Files       []string    `json:"files"`
+		Sources     []string    `json:"sources,omitempty"`
+		Deployment  string      `json:"deployment,omitempty"`
+		GeneratedAt string      `json:"generatedAt"`
+		Generator   string      `json:"generator"`
 	}
 
 	manifest.Name = res.Name
@@ -72,8 +75,23 @@ func Bundle(res *ModelResult, generatedAt time.Time) ([]byte, error) {
 	manifest.Notes = res.Notes
 	manifest.Palette = res.Palette
 	manifest.Scene = res.Scene
+	manifest.Motion = res.Motion
 	manifest.GeneratedAt = generatedAt.UTC().Format(time.RFC3339)
 	manifest.Generator = "SHEYTAN-LA GUI Asset Creator"
+
+	// Merge provenance: a merged bundle records its sources in the notes
+	// (the merge composer puts the source list there deterministically).
+	if strings.HasPrefix(res.Notes, "Merged by the SHEYTAN GUI Asset Creator") {
+		manifest.Sources = mergedSourceNames(res.Notes)
+	}
+
+	// GitHub deployment: web-deployable kinds carry the ONE ready-to-push
+	// deployment workflow so the exported folder can be pushed to a
+	// repository and served (run 46208038529 work order: "add github
+	// build files to the app bundle for github deployment").
+	if deployable(res.Kind) {
+		manifest.Deployment = "GitHub Pages workflow included (.github/workflows/deploy-pages.yml) — push the bundle root to a repository and enable Actions"
+	}
 
 	// A three-scene result always exports the COMPOSED module — the model
 	// never authors renderer code.
@@ -110,6 +128,30 @@ func Bundle(res *ModelResult, generatedAt time.Time) ([]byte, error) {
 		manifest.Files = append(manifest.Files, f.Path)
 	}
 
+	// A motion-loop result always exports the COMPOSED looping GIF — the
+	// model never authors video code (the code-only video engine owns
+	// every frame; perfect loop by construction).
+	if res.Kind == KindMotionLoop && res.Motion != nil {
+		gifBytes, err := ComposeMotionGIF(res.Motion)
+		if err != nil {
+			return nil, err
+		}
+
+		h := &zip.FileHeader{Name: root + "/motion.gif", Method: zip.Store} // GIF is already compressed — storing keeps it deterministic
+		h.SetModTime(time.Time{})
+
+		w, err := zw.CreateHeader(h)
+		if err != nil {
+			return nil, fmt.Errorf("%w: zip entry motion.gif: %v", ErrBadOutput, err)
+		}
+
+		if _, err := w.Write(gifBytes); err != nil {
+			return nil, fmt.Errorf("%w: zip entry motion.gif: %v", ErrBadOutput, err)
+		}
+
+		manifest.Files = append(manifest.Files, "motion.gif")
+	}
+
 	if err := writeJSONEntry(zw, root+"/manifest.json", manifest); err != nil {
 		return nil, err
 	}
@@ -121,6 +163,19 @@ func Bundle(res *ModelResult, generatedAt time.Time) ([]byte, error) {
 
 	if err := writeZipEntry(zw, root+"/LICENSE-SHEYTAN.txt", []byte(LicenseNotice)); err != nil {
 		return nil, err
+	}
+
+	// GitHub deployment files (run 46208038529 work order): web-deployable
+	// bundles ship the ONE ready-to-push Pages workflow + deployment guide,
+	// so "push the folder to a repository" is the whole deployment story.
+	if deployable(res.Kind) {
+		if err := writeZipEntry(zw, root+"/.github/workflows/deploy-pages.yml", []byte(deployPagesWorkflow())); err != nil {
+			return nil, err
+		}
+
+		if err := writeZipEntry(zw, root+"/DEPLOY.md", []byte(deployGuide(res))); err != nil {
+			return nil, err
+		}
 	}
 
 	if err := zw.Close(); err != nil {
@@ -204,4 +259,98 @@ func writeJSONEntry(zw *zip.Writer, name string, v any) error {
 	}
 
 	return writeZipEntry(zw, name, data)
+}
+
+// deployable reports whether the kind produces web-deployable output
+// (an HTML demo page that GitHub Pages can serve directly).
+func deployable(k Kind) bool {
+	return k == KindUIKit || k == KindWebComponent
+}
+
+// mergedSourceNames extracts the merge provenance the merge composer
+// writes into the notes ("Merged by the SHEYTAN GUI Asset Creator from:
+// a, b, c").
+func mergedSourceNames(notes string) []string {
+	const marker = " from: "
+	idx := strings.Index(notes, marker)
+	if idx < 0 {
+		return nil
+	}
+
+	raw := strings.Split(strings.TrimSpace(notes[idx+len(marker):]), ", ")
+	out := make([]string, 0, len(raw))
+
+	for _, n := range raw {
+		if t := strings.TrimSpace(n); t != "" {
+			out = append(out, t)
+		}
+	}
+
+	return out
+}
+
+// deployPagesWorkflow is the ONE canonical GitHub Actions workflow an
+// exported web bundle carries: static Pages deployment from the bundle
+// root, pinned actions, no secrets.
+func deployPagesWorkflow() string {
+	return `# GitHub Pages deployment for this SHEYTAN(TM) GUI Asset Creator export.
+# Push this folder to a repository and enable Actions; the workflow
+# publishes the bundle root as a static site — no build step, no secrets.
+name: Deploy static site to GitHub Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+`
+}
+
+// deployGuide is the DEPLOY.md shipped with web-deployable bundles.
+func deployGuide(res *ModelResult) string {
+	var sb strings.Builder
+
+	sb.WriteString("# Deploying this SHEYTAN(TM) export to GitHub Pages\n\n")
+	sb.WriteString("The bundle carries `.github/workflows/deploy-pages.yml` — a pinned, secretless\n")
+	sb.WriteString("static deployment workflow. The bundle root is the site root.\n\n")
+	sb.WriteString("1. Create a repository and push this folder (the files, `.github/`, `README.md`).\n")
+	sb.WriteString("2. Settings → Pages → Source: **GitHub Actions**.\n")
+	sb.WriteString("3. The workflow publishes the bundle on every push to `main`.\n\n")
+	sb.WriteString("Entry point: `" + demoEntry(res.Kind) + "`.\n\n")
+	sb.WriteString("Developer: https://github.com/SHEYTANx13\n")
+
+	return sb.String()
+}
+
+// demoEntry names the HTML file a browser should open for the kind.
+func demoEntry(k Kind) string {
+	switch k {
+	case KindUIKit, KindWebComponent:
+		return "the bundle's `.html` demo page"
+	default:
+		return "the exported asset"
+	}
 }

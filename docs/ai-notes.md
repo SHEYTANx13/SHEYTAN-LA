@@ -10,7 +10,64 @@ session; rewrite this note so it stays true.
 
 ---
 
-## CURRENT HANDOFF — CodeQL #366 provably closed, the CodeQL evidence surface fixed, Go-GUI/GoGPU removed, GUI Asset Creator + Builder Blueprint shipped (2026-11-29) — supersedes all handoffs below
+## CURRENT HANDOFF — run 46208038529 repaired (gofmt scope, alert #368, open-only alert report), the Android lane restored as the webworkspace-era cross-compile, the code-only video engine + live editing + merging shipped (2026-11-29) — supersedes all handoffs below
+
+Read this BEFORE touching the asset surface, the platform matrix or the
+CodeQL workflow again. The decisive facts:
+
+1. **THE GOFMT GATE SCOPE IS `cmd internal scripts` — NEVER re-list a
+   retired directory.** Run 46208038529 failed all four lanes because the
+   scope still carried `ui` after the tree deletion: gofmt exits 2 at
+   INVOCATION (`lstat ui: no such file or directory`), which reads as
+   "gofmt invocation failed", not as a formatting violation. Every lane
+   script (linux.sh, macos.sh, windows.ps1) and the Builder Blueprint's
+   checkpoint text carry the corrected scope; keep them in parity.
+2. **CODEQL #368 (js/xss-through-dom) — the barrier is `encodeURI` at the
+   sink.** The query (XssThroughDomQuery.qll) taints the RESULT of
+   `URL.createObjectURL(file)` from its threat-model source (file input)
+   via an EXPLICIT additional flow step, and `thumb.src` is a
+   WriteUrlSink; the ignore-pair only covers `.src`-read sources. The
+   query's own sanitizer set (UriEncodingSanitizer) is
+   `encodeURI`/`encodeURIComponent`/`escape` — the shell assigns
+   `thumb.src = encodeURI(afImageURL)` (a byte-for-byte no-op on blob:
+   URLs). Do not remove the wrapper and do not assign DOM-derived values
+   to URL sinks raw anywhere else.
+3. **THE ALERT REPORT LISTS OPEN ISSUES ONLY** (owner directive, 2026-11-29).
+   The fetch stays unfiltered so SUMMARY BY STATE proves completeness; the
+   ALERT INVENTORY section and the severity summary describe state=open
+   alerts only. The open-alert verdict step still fails the job on any
+   open alert — do not weaken it.
+4. **THE PLATFORM MATRIX IS FIVE TARGETS AGAIN** — windows-x64,
+   linux-x64, macos-arm64, macos-x64 and android-arm64 (run 46208038529
+   work order). The android lane is the webworkspace-era pure-Go
+   cross-compile (`scripts/build/android.sh`: GOOS=android GOARCH=arm64,
+   CGO disabled, headless tags; portable DEVELOPMENT/TEST tar.gz with
+   BUILD-INFO + honest README). It is NOT the retired mobile-shell
+   packaging: gomobile/gobind/cmd/sheytan-mobile stay banned
+   (mobile_dependency_contract_test.go pins those tokens and paths), and
+   the iOS lanes stay banned. Never claim APK or on-device runtime for
+   the android artifact — the lane's README states the boundary.
+5. **THE CREATOR'S NEW CORE SURFACES.** motion.go is the code-only video
+   engine: a validated spec (hard bounds, DisallowUnknownFields) renders
+   DETERMINISTIC frames into a seamlessly looping GIF (loop count 0;
+   every primitive is periodic with period 2π). quality.go is the
+   automatic low-quality gate — ReviewQuality runs inside
+   ParseModelResult AND ExportCustom AND Merge; a rejected result is
+   typed ErrLowQuality, never sticker-warned. service.go drains ONE
+   bounded queue (64) with a FIXED 2-worker pool; jobs are
+   queued/running/done/failed with observable positions and a bounded
+   event trace; Delete refuses in-flight jobs; Clear keeps them.
+   ExportCustom re-validates operator edits through ValidateEditedFiles
+   — the presentation never validates, the core owns every refusal.
+   The shell records video through MediaRecorder with honest capability
+   detection (MP4 only when truly produced, else WebM, said as such).
+6. **THE SHELL CSP SCAN ALLOWS ONE EXTERNAL SPELLING**: navigation anchors
+   with rel="noopener" (the footer GitHub link,
+   https://github.com/SHEYTANx13). Everything else remote stays a hard
+   test failure (webshell_test.go TestShellAssetContract). Keep new
+   external references inside that exact shape.
+
+## CURRENT HANDOFF — CodeQL #366 provably closed, the CodeQL evidence surface fixed, Go-GUI/GoGPU removed, GUI Asset Creator + Builder Blueprint shipped (2026-11-29) (superseded)
 
 Read this BEFORE touching the web shell, the CodeQL workflow, the renderer
 registry or the asset surface again. The decisive facts:

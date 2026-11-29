@@ -570,12 +570,12 @@ grep -q 'name: Upload the errors/warnings report' "$workflow" || yml_ok=0
 # goes to the Actions step summary (local, not an artifact).
 grep -q 'Collector verdict (fail the job on coverage gaps)' "$workflow" || yml_ok=0
 grep -q 'GITHUB_STEP_SUMMARY' "$workflow" || yml_ok=0
-# Consolidation topology: each of the FOUR matrix targets defined EXACTLY
+# Consolidation topology: each of the FIVE matrix targets defined EXACTLY
 # ONCE in the single matrix.include list (the successor of the five
 # reusable-lane invocations; the iOS lanes are retired, run 45323044820
-# repair; the Android lane is retired with the go-gui mobile shell,
-# 2026-11-29).
-for target in windows-x64 linux-x64 macos-arm64 macos-x64; do
+# repair; the android-arm64 lane is the 2026-11-29 webworkspace-era restoration,
+# run 46208038529 work order).
+for target in windows-x64 linux-x64 macos-arm64 macos-x64 android-arm64; do
   [ "$(grep -c "^[[:space:]]*- target: ${target}$" "$workflow")" = "1" ] || yml_ok=0
 done
 [ "$(grep -c '^      fail-fast: false$' "$workflow")" = "1" ] || yml_ok=0

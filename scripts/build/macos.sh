@@ -126,8 +126,11 @@ phase="${1:-}"
 case "$phase" in
   gofmt)
     # SCOPE PARITY: the ONE canonical scope, identical to every lane's
-    # gofmt gate: cmd internal ui scripts.
-    unformatted="$(gofmt -l cmd internal ui scripts)" || fail_gate "gofmt (enforced)" "gofmt invocation failed"
+    # gofmt gate: cmd internal scripts.
+    # Run 46208038529 ROOT CAUSE (same as linux.sh): `ui` stayed in the
+    # scope after the Go-GUI removal deleted the ui/ tree — gofmt exited
+    # 2 at invocation on every lane. `ui` is retired, never re-listed.
+    unformatted="$(gofmt -l cmd internal scripts)" || fail_gate "gofmt (enforced)" "gofmt invocation failed"
     if [ -n "$unformatted" ]; then
       printf 'toolchain: %s\nfiles:\n%s\n' "$(go version)" "$unformatted" | tee ci-logs/macos-gofmt.log
       fail_gate "gofmt (enforced)" "gofmt violations - run gofmt -w on the files in ci-logs/macos-gofmt.log"

@@ -24,7 +24,9 @@
         <div class="sigil-ring r2"></div>
         <div class="sigil-ring r3"></div>
         <svg class="sigil-star" viewBox="0 0 48 48" focusable="false">
-          <path d="M24 43 L14.4 9.9 L41.3 29.8 L6.7 29.8 L33.6 9.9 Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+          <path d="M24 43 L14.4 12.6 L41.3 29.8 L6.7 29.8 L33.6 12.6 Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+          <path class="sigil-horn" d="M15.2 14.2 C8.2 11.6, 4.6 6.4, 9.8 1.8 C8.9 6.2, 11.4 9.9, 16.8 11.9 Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+          <path class="sigil-horn" d="M32.8 14.2 C39.8 11.6, 43.4 6.4, 38.2 1.8 C39.1 6.2, 36.6 9.9, 31.2 11.9 Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
           <circle cx="24" cy="24" r="21.5" fill="none" stroke="currentColor" stroke-width="1" opacity="0.55"/>
         </svg>
       </div>
@@ -204,6 +206,7 @@
         <div class="card asset-ask">
           <div class="card-head"><h2>Ask to create</h2><span class="badge" id="asset-posture">…</span></div>
           <div class="chiprow" id="asset-kinds" role="radiogroup" aria-label="Asset kind"></div>
+          <div class="chiprow" id="asset-presets" role="group" aria-label="Presets and templates"></div>
           <label class="visually-hidden" for="asset-prompt">Asset brief</label>
           <textarea id="asset-prompt" rows="3" placeholder="Describe the asset — e.g. a hellish red loader ring set for a game HUD, or a 3D demonic gate for a website hero"></textarea>
           <div class="asset-image-row">
@@ -219,17 +222,49 @@
           </div>
         </div>
         <div class="card asset-stage">
-          <div class="card-head"><h2 id="asset-result-title">Result</h2><div class="btnrow" id="asset-export-row" hidden>
-            <button class="btn" id="asset-copy" type="button">Copy code</button>
-            <button class="btn" id="asset-png" type="button">Export PNG 4K</button>
-            <button class="btn primary" id="asset-zip" type="button">Export .zip</button>
-          </div></div>
+          <div class="card-head"><h2 id="asset-result-title">Result</h2>
+            <div class="btnrow" id="asset-export-row" hidden>
+              <button class="btn" id="asset-edit-toggle" type="button" title="Live-edit the generated source — every element you keep ships in the export" aria-pressed="false">Live edit</button>
+              <button class="btn primary" id="asset-zip" type="button" title="Export the verified bundle: files + manifest + README + SHEYTAN license (+ deployment workflow for web kinds)">Export .zip</button>
+              <div class="export-menu-wrap">
+                <button class="btn export-more" id="asset-export-more" type="button" title="All export options — image formats, video formats and live edits" aria-haspopup="menu" aria-expanded="false">More &#9662;<span class="visually-hidden"> export options</span></button>
+                <div class="export-menu" id="asset-export-menu" role="menu" aria-label="Export formats" hidden>
+                  <button role="menuitem" data-export="copy" type="button" title="Copy the entry file's source to the clipboard">Copy source</button>
+                  <button role="menuitem" data-export="png-1" type="button" title="Raster PNG at 512 px">PNG &#183; 512px</button>
+                  <button role="menuitem" data-export="png-2" type="button" title="Raster PNG at 2048 px">PNG &#183; 2K</button>
+                  <button role="menuitem" data-export="png-4" type="button" title="Raster PNG at 3840&#215;2160">PNG &#183; 4K</button>
+                  <button role="menuitem" data-export="jpg" type="button" title="JPG raster at 4K — flattened on the shell background">JPG &#183; 4K</button>
+                  <button role="menuitem" data-export="webp" type="button" title="WebP raster at 4K — smallest raster">WebP &#183; 4K</button>
+                  <button role="menuitem" data-export="gif" type="button" title="The core-composed, perfectly looping GIF (motion assets)">GIF loop</button>
+                  <button role="menuitem" data-export="video" type="button" title="Record the loop as video — MP4 when this platform's recorder supports it, WebM otherwise">Video &#183; WebM/MP4</button>
+                  <button role="menuitem" data-export="edits" type="button" title="Export the zip with your live-edited files — re-validated by the core first">Export with edits</button>
+                </div>
+              </div>
+            </div>
+          </div>
           <div class="asset-preview" id="asset-preview"><span class="muted">Every generated asset lands here for review before you export it.</span></div>
+          <div class="asset-editor" id="asset-editor" hidden>
+            <div class="card-head"><h3>Live edit</h3>
+              <div class="btnrow">
+                <button class="btn" id="asset-edit-revert" type="button" title="Discard every live edit and return to the generated source">Revert</button>
+                <button class="btn primary" id="asset-edit-apply" type="button" title="Re-render the preview from the edited source">Apply &amp; re-render</button>
+              </div>
+            </div>
+            <div class="chiprow" id="asset-edit-tabs" role="tablist" aria-label="Files of this asset"></div>
+            <label class="visually-hidden" for="asset-edit-area">Asset source editor</label>
+            <textarea id="asset-edit-area" class="mono" spellcheck="false" aria-label="Live asset source editor" rows="10"></textarea>
+            <p class="muted small">Edits stay in the shell until you export — the core re-validates every edited file through the same safety and quality gates before the bundle is written.</p>
+          </div>
           <ul class="list asset-files" id="asset-files" aria-live="polite"></ul>
         </div>
         <div class="card asset-gallery">
           <div class="card-head"><h2>Generated assets</h2>
             <div class="chiprow" id="asset-filters" role="group" aria-label="Filter generated assets"></div>
+          </div>
+          <div class="asset-session-bar">
+            <button class="btn" id="asset-merge" type="button" title="Merge the selected assets into ONE bundle — name collisions resolve into namespaced folders">Merge selected</button>
+            <button class="btn" id="asset-mix" type="button" title="Compose ONE looping video from the selected assets — each palette becomes a shape in the core-composed loop">Mix into loop</button>
+            <button class="btn danger" id="asset-clear" type="button" title="Delete every finished asset in this session folder (in-flight generations are kept)">Clear session</button>
           </div>
           <ul class="list" id="asset-history" aria-live="polite"></ul>
         </div>
@@ -350,6 +385,9 @@
   <footer class="statusbar" id="statusbar">
     <span id="status-left" class="muted">SHEYTAN&#8482; Local-Agent — the model proposes, the tools execute, the laboratory verifies.</span>
     <span id="status-right" class="muted mono"></span>
+    <a class="dev-link" href="https://github.com/SHEYTANx13" target="_blank" rel="noopener noreferrer" aria-label="Developer on GitHub: SHEYTANx13" title="Developer on GitHub: SHEYTANx13">
+      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+    </a>
   </footer>
 </div>
 
@@ -361,7 +399,9 @@
     <div class="sigil-ring r2"></div>
     <div class="sigil-ring r3"></div>
     <svg class="sigil-star" viewBox="0 0 48 48" focusable="false">
-      <path d="M24 43 L14.4 9.9 L41.3 29.8 L6.7 29.8 L33.6 9.9 Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M24 43 L14.4 12.6 L41.3 29.8 L6.7 29.8 L33.6 12.6 Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+      <path class="sigil-horn" d="M15.2 14.2 C8.2 11.6, 4.6 6.4, 9.8 1.8 C8.9 6.2, 11.4 9.9, 16.8 11.9 Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+      <path class="sigil-horn" d="M32.8 14.2 C39.8 11.6, 43.4 6.4, 38.2 1.8 C39.1 6.2, 36.6 9.9, 31.2 11.9 Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
       <circle cx="24" cy="24" r="21.5" fill="none" stroke="currentColor" stroke-width="1" opacity="0.55"/>
     </svg>
   </div>
