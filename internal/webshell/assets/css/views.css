@@ -14,7 +14,7 @@
 .view-host::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
 
 .view-head { margin-bottom: var(--space-4); }
-.view-head h1 { margin: 0 0 var(--space-1); font-size: 22px; }
+.view-head h1 { margin: 0 0 var(--space-1); font-size: var(--fs-h1); }
 .view-sub { margin: 0; color: var(--fg-muted); }
 
 .grid.two {
@@ -39,7 +39,7 @@
   gap: var(--space-3);
   margin-bottom: var(--space-3);
 }
-.card-head h2 { margin: 0; font-size: 15px; }
+.card-head h2 { margin: 0; font-size: var(--fs-body); }
 
 .stack { display: flex; flex-direction: column; gap: var(--space-2); }
 .btnrow { display: flex; gap: var(--space-2); margin-top: var(--space-3); flex-wrap: wrap; }
@@ -76,7 +76,7 @@
 .list li:hover { background: var(--bg-hover); }
 .list li:active { background: var(--bg-active); }
 .list li .grow { flex: 1; min-width: 0; }
-.list li .sub { color: var(--fg-muted); font-size: 12px; }
+.list li .sub { color: var(--fg-muted); font-size: var(--fs-small); }
 
 /* Coarse-pointer floor (run 46131092469 update): a tappable list row
    reaches the full touch floor on touch input. */
@@ -94,5 +94,5 @@
 .kv .k { color: var(--fg-muted); }
 .kv .v { text-align: right; word-break: break-word; }
 
-.small { font-size: 12px; line-height: 1.45; }
+.small { font-size: var(--fs-small); line-height: 1.45; }
 .muted.small { margin: var(--space-2) 0 0; }

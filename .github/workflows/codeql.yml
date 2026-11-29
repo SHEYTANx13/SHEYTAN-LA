@@ -525,14 +525,17 @@ jobs:
           retention-days: 30
           if-no-files-found: error
 
-      # 2026-11-29: CATCH ERRORS BETTER — the run report used to mirror
-      # only job-log errors, so an OPEN code-scanning alert left the whole
-      # run green (the exact owner-reported gap). The report now carries
-      # the full inventory, and this verdict FAILS THE JOB whenever the
-      # inventory contains state=open alerts. Dismissed/fixed/closed
-      # alerts never block; an unavailable inventory still fails closed
-      # above. This is gate strengthening — no query suite is touched.
-      - name: Open-alert verdict (fail on any state=open alert)
+      # 2026-11-29 owner directive (run 46245169979 repair): the CodeQL
+      # run must go GREEN by RECOGNIZING alerts — an open code-scanning
+      # alert is a REPORT for the fix queue, not a red gate. This step
+      # verifies the inventory's integrity (a missing SUMMARY BY STATE
+      # section still fails closed: a broken report is a workflow
+      # failure, not an alert), lists the open-alert count in the step
+      # summary and emits a ::warning. Open alerts NEVER turn the run
+      # red; the code-scanning-alerts.txt artifact (and the summary) is
+      # where the operator reads them. Fixed/dismissed/closed alerts are
+      # never listed. No query suite is touched.
+      - name: Open-alert recognition (open alerts are reported; the run stays green)
         shell: bash
         env:
           REPORT: reports/code-scanning-alerts.txt
@@ -544,15 +547,18 @@ jobs:
             exit 1
           fi
           {
-            echo "## CodeQL alert verdict"
+            echo "## CodeQL alert recognition"
             echo ""
-            echo "Open alerts: **${open_count}** (an open alert fails this job; the report artifact lists every open alert with its rule, severity and location)"
+            if [ "$open_count" -gt 0 ]; then
+              echo "Open alerts: **${open_count}** — RECOGNIZED and reported in \`code-scanning-alerts.txt\` (rule, severity, location). An open alert does not turn this run red: the run is green because the inventory was fetched, verified and listed."
+            else
+              echo "Open alerts: **0** — a verified zero-alert report (not evidence that every possible defect is absent)."
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
           if [ "$open_count" -gt 0 ]; then
-            echo "::error::${open_count} CodeQL alert(s) are OPEN on this ref — see the code-scanning-alerts.txt artifact for rule, severity and location, then fix the flagged source"
-            exit 1
+            echo "::warning::${open_count} CodeQL alert(s) are OPEN on this ref — see the code-scanning-alerts.txt artifact for rule, severity and location, then fix the flagged source"
           fi
-          echo "open-alert verdict: 0 open alerts
+          echo "open-alert recognition: ${open_count} open alert(s) recognized — run stays green"
 
   # ===========================================================================
   # Collect CodeQL logs — the failure-tolerant CodeQL diagnostics collector

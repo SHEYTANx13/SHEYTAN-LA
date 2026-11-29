@@ -15,7 +15,7 @@
 }
 
 .rail-heading {
-  font-size: 11px;
+  font-size: var(--fs-label);
   text-transform: uppercase;
   letter-spacing: 0.8px;
   color: var(--fg-muted);
@@ -40,7 +40,7 @@
   width: 100%;
   touch-action: manipulation;
 }
-.rail-item svg { width: 18px; height: 18px; flex: none; }
+.rail-item svg { width: var(--icon-rail); height: var(--icon-rail); flex: none; }
 .rail-item:hover { background: var(--bg-hover); color: var(--fg); }
 .rail-item:active { background: var(--bg-active); color: var(--fg); }
 .rail-item.active { background: var(--bg-active); color: var(--fg); font-weight: 600; }
@@ -48,14 +48,14 @@
 .rail-item .kbd {
   margin-left: auto;
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: var(--fs-label);
   color: var(--fg-muted);
 }
 
 .rail-foot {
   margin-top: auto;
   padding: var(--space-3);
-  font-size: 11px;
+  font-size: var(--fs-label);
   color: var(--fg-muted);
 }
 

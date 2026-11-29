@@ -16,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/SHEYTANx13/SHEYTAN-LA/internal/config"
@@ -43,7 +44,7 @@ type deviceBlock struct {
 	CPU      hardware.CPU     `json:"cpu"`
 	RAM      hardware.RAM     `json:"ram"`
 	Storage  hardware.Storage `json:"storage"`
-	GPUs     []hardware.GPU   `json:"gpus"`
+	GPUs     []gpuView        `json:"gpus"`
 	NPU      *sysinfo.NPUInfo `json:"npu,omitempty"`
 	Backend  hardware.Backend `json:"backend"`
 	Identity platformIdentity `json:"identity"`
@@ -51,6 +52,58 @@ type deviceBlock struct {
 	// DeepReady (v1.2.6): false while GPU/NPU/driver facts are still being
 	// probed in the background — the UI keeps the fast view and refreshes.
 	DeepReady bool `json:"deepReady"`
+}
+
+// gpuView (2026-11-29, operator direction "the app reads system information
+// and can check for driver updates"): the probed GPU facts plus the honest
+// update-check affordance — the VENDOR'S OFFICIAL driver page per adapter.
+// The app never installs, downloads or versions OS drivers itself; the check
+// hands the operator the exact official source and the currently installed
+// driver version to compare against. Apple adapters carry no URL: their GPU
+// drivers ship inside macOS software updates, so the note points at the
+// system updater instead of an invented support page.
+type gpuView struct {
+	hardware.GPU
+	DriverUpdate *driverUpdate `json:"driverUpdate,omitempty"`
+}
+
+type driverUpdate struct {
+	URL  string `json:"url,omitempty"`
+	Note string `json:"note"`
+}
+
+// driverUpdateFor maps a detected adapter to its official driver-update
+// surface. Vendor matching is substring-based on the probed vendor/name
+// strings ("NVIDIA Corporation", "Advanced Micro Devices, Inc.",
+// "Intel® Arc™ Graphics"); anything unmatched gets the honest manual note
+// with no URL at all.
+func driverUpdateFor(g hardware.GPU) *driverUpdate {
+	hay := strings.ToLower(g.Vendor + " " + g.Name)
+	switch {
+	case strings.Contains(hay, "nvidia"):
+		return &driverUpdate{
+			URL:  "https://www.nvidia.com/en-us/drivers/",
+			Note: "NVIDIA's official driver download page — compare the installed driver version above, then install through the vendor or the OS updater. The app never installs drivers itself.",
+		}
+	case strings.Contains(hay, "advanced micro devices"), strings.Contains(hay, "radeon"), strings.Contains(hay, "ati "):
+		return &driverUpdate{
+			URL:  "https://www.amd.com/en/support",
+			Note: "AMD's official driver download page — compare the installed driver version above, then install through the vendor or the OS updater. The app never installs drivers itself.",
+		}
+	case strings.Contains(hay, "intel"):
+		return &driverUpdate{
+			URL:  "https://www.intel.com/content/www/us/en/download-center/home.html",
+			Note: "Intel's official Download Center — compare the installed driver version above, then install through the vendor or the OS updater. The app never installs drivers itself.",
+		}
+	case strings.Contains(hay, "apple"):
+		return &driverUpdate{
+			Note: "Apple GPU drivers ship inside macOS software updates — use System Settings → General → Software Update. The app never installs drivers itself.",
+		}
+	default:
+		return &driverUpdate{
+			Note: "No official driver page mapped for this adapter — check the vendor's own support site. The app never installs drivers itself.",
+		}
+	}
 }
 
 type platformIdentity struct {
@@ -161,7 +214,7 @@ func (s *Server) handleEnvironment(w http.ResponseWriter, r *http.Request) {
 			CPU:       hw.CPU,
 			RAM:       hw.RAM,
 			Storage:   hw.Storage,
-			GPUs:      hw.GPUs,
+			GPUs:      gpuViews(hw.GPUs),
 			NPU:       hw.NPU,
 			Backend:   hw.Backend,
 			DeepReady: hw.DeepReady,
@@ -401,6 +454,16 @@ func gpuNames(hw hardware.Profile) string {
 		names += g.Name
 	}
 	return names
+}
+
+// gpuViews enriches every probed adapter with its driver-update surface.
+// A nil-safe passthrough: an empty probe stays an empty list.
+func gpuViews(gpus []hardware.GPU) []gpuView {
+	out := make([]gpuView, 0, len(gpus))
+	for _, g := range gpus {
+		out = append(out, gpuView{GPU: g, DriverUpdate: driverUpdateFor(g)})
+	}
+	return out
 }
 
 func humanGB(n int64) string {

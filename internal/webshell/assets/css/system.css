@@ -27,7 +27,7 @@
   border-radius: 999px;
   background: var(--bg-hover);
   border: 1px solid var(--border);
-  font-size: 12px;
+  font-size: var(--fs-chip);
 }
 
 .opt-row {
@@ -55,4 +55,117 @@
   width: 20px;
   height: 20px;
   accent-color: var(--accent);
+}
+
+/* ------------------------------------------------------------------ */
+/* 2026-11-29 additions: composer tools (attach + model select), the   */
+/* attach strip, the LM Studio-style load-option sections, the topbar  */
+/* text-size cluster. Same token language as every surface.            */
+/* ------------------------------------------------------------------ */
+
+.composer-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.composer-tool-label {
+  color: var(--fg-muted);
+  font-size: var(--fs-label);
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+}
+
+.model-select {
+  max-width: 260px;
+  min-width: 0;
+  font-size: var(--fs-small);
+  color: var(--fg);
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+  padding: var(--space-1) var(--space-2);
+  min-height: calc(var(--touch-floor) - 14px);
+  touch-action: manipulation;
+}
+.model-select:focus-visible { outline: 2px solid var(--accent); }
+
+.attach-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.attach-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+  padding: 2px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-hover);
+  font-size: var(--fs-chip);
+}
+
+.attach-chip .name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.attach-chip .size { color: var(--fg-muted); flex: none; }
+
+.attach-chip .remove {
+  border: 0;
+  background: none;
+  color: var(--fg-muted);
+  cursor: pointer;
+  font-size: var(--fs-body);
+  line-height: 1;
+  min-width: 24px;
+  min-height: 24px;
+  border-radius: 999px;
+}
+.attach-chip .remove:hover, .attach-chip .remove:focus-visible { color: var(--danger); }
+
+.opt-section { margin-bottom: var(--space-3); }
+
+.opt-heading {
+  margin: 0 0 var(--space-2);
+  font-size: var(--fs-label);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.7px;
+  color: var(--fg-muted);
+}
+
+.opt-row select {
+  max-width: 200px;
+  font-family: var(--mono);
+  font-size: var(--fs-small);
+}
+
+.topbar-tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+
+.topbar-a {
+  font-size: var(--fs-small);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+/* Narrow composition: the topbar tools collapse away — the full text
+   and icon size controls stay on Settings → Appearance. */
+@media (max-width: 899.98px) {
+  .topbar-tools { display: none; }
 }

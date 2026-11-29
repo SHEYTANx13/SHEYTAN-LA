@@ -1030,7 +1030,9 @@ async function afExportVideo(base) {
   const mime = afVideoMime();
   if (!mime) throw new Error("this platform exposes no MediaRecorder — export the GIF loop instead");
 
-  const res = afResult.result;
+  /* CodeQL #369 repair (js/unused-local-variable): the `res` local read
+     nothing — the recording surface is the composed GIF + the motion
+     spec, both fetched below; the result object is not needed here. */
   const spec = JSON.parse(await afMotionSpecJSON());
   const blob = await afFetchGIF();
   const url = URL.createObjectURL(blob);
@@ -1185,7 +1187,9 @@ async function afApplyEdits() {
     files: (res.files || []).map((f) => ({ path: f.path, content: afEdits[f.path] !== undefined ? afEdits[f.path] : f.content })),
   };
 
-  const editedJob = { result: current };
+  /* CodeQL #370 repair (js/unused-local-variable): the `editedJob`
+     wrapper was a refactor leftover — the preview re-render consumes
+     `current` directly, so the dead wrapper is removed. */
   const svgFile = current.files.find((f) => f.path.endsWith(".svg"));
   const motionFile = current.files.find((f) => f.path === "motion.json");
   const sceneFile = current.files.find((f) => f.path === "scene.json");

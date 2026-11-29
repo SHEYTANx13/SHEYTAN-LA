@@ -10,7 +10,7 @@
   margin: 0;
   max-height: 460px;
   overflow: auto;
-  font-size: 12.5px;
+  font-size: var(--fs-mono);
   white-space: pre-wrap;
   word-break: break-word;
   -webkit-overflow-scrolling: touch;
@@ -52,7 +52,7 @@
   border-radius: var(--radius-small);
   padding: var(--space-2) var(--space-3);
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
-  font-size: 13.5px;
+  font-size: var(--fs-ui);
 }
 .toast.ok { border-left-color: var(--ok); }
 .toast.warn { border-left-color: var(--warn); }
@@ -63,7 +63,7 @@
   background: none;
   color: var(--fg-muted);
   cursor: pointer;
-  font-size: 15px;
+  font-size: var(--fs-body);
   min-width: 28px;
   min-height: 28px;
 }

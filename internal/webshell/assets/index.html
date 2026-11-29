@@ -48,6 +48,10 @@
       <span class="status-dot" id="core-dot" aria-hidden="true"></span>
       <span id="core-state">connecting</span>
     </div>
+    <div class="topbar-tools">
+      <button class="iconbtn" id="topbar-font-dec" type="button" aria-label="Decrease text size" title="Decrease text size (Settings carries the full controls)"><span class="topbar-a" aria-hidden="true">A&minus;</span></button>
+      <button class="iconbtn" id="topbar-font-inc" type="button" aria-label="Increase text size" title="Increase text size (Settings carries the full controls)"><span class="topbar-a" aria-hidden="true">A+</span></button>
+    </div>
     <button class="iconbtn" id="palette-open" type="button" aria-label="Command palette" title="Command palette (Ctrl+K)"></button>
   </header>
 
@@ -73,9 +77,18 @@
           <div class="card-head"><h2 id="chat-title">Conversation</h2><span class="badge" id="chat-session-badge"></span></div>
           <div class="chat-log" id="chat-log" aria-live="polite"></div>
           <form class="composer" id="composer" autocomplete="off">
+            <div class="attach-strip" id="attach-strip" hidden aria-live="polite"></div>
             <label class="visually-hidden" for="composer-input">Message</label>
             <textarea id="composer-input" rows="2" placeholder="Message the laboratory"></textarea>
             <div class="composer-row">
+              <div class="composer-tools">
+                <button class="iconbtn" id="attach-open" type="button" aria-label="Attach files" title="Attach files — staged by the core, sent with the message"></button>
+                <input id="attach-input" type="file" multiple class="visually-hidden" tabindex="-1" aria-hidden="true">
+                <label class="composer-tool-label" for="chat-model">Model</label>
+                <select id="chat-model" class="model-select" aria-label="Model for this conversation" title="Model for this conversation — selection drives the core's engine chain">
+                  <option value="">auto</option>
+                </select>
+              </div>
               <span class="muted" id="composer-hint">Enter sends · Shift+Enter breaks the line</span>
               <button class="btn primary" type="submit" id="composer-send">Send</button>
             </div>
@@ -123,6 +136,12 @@
             <button class="btn primary" type="submit">Search</button>
           </form>
           <ul class="list" id="ws-results" aria-live="polite"></ul>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>Model files</h2>
+            <span class="muted small">the managed models folder — pick without leaving the workspace</span>
+          </div>
+          <ul class="list" id="ws-models" aria-live="polite"></ul>
         </div>
       </div>
     </section>
@@ -177,6 +196,28 @@
 
     <section class="view" data-view="settings" id="view-settings" aria-labelledby="nav-settings" hidden>
       <header class="view-head"><h1>Settings</h1><p class="view-sub">Configuration is owned and validated by the core.</p></header>
+      <div class="card">
+        <div class="card-head"><h2>Appearance — icons and fonts</h2>
+          <button class="btn" id="appearance-reset" type="button" title="Restore the default type and icon sizes">Reset</button>
+        </div>
+        <div class="stack" id="appearance-body">
+          <div class="opt-row"><span>Text size</span>
+            <div class="btnrow" style="margin-top:0">
+              <button class="btn" id="font-dec" type="button" aria-label="Decrease text size" title="Decrease text size">A&minus;</button>
+              <span class="mono" id="font-scale-label" aria-live="polite">100%</span>
+              <button class="btn" id="font-inc" type="button" aria-label="Increase text size" title="Increase text size">A+</button>
+            </div>
+          </div>
+          <div class="opt-row"><span>Icon size</span>
+            <div class="btnrow" style="margin-top:0">
+              <button class="btn" id="icon-dec" type="button" aria-label="Decrease icon size" title="Decrease icon size">&minus;</button>
+              <span class="mono" id="icon-scale-label" aria-live="polite">100%</span>
+              <button class="btn" id="icon-inc" type="button" aria-label="Increase icon size" title="Increase icon size">+</button>
+            </div>
+          </div>
+        </div>
+        <p class="muted small">Scales apply instantly across every surface and persist on this machine. Hit targets and spacing stay at their accessible sizes when you shrink text or icons.</p>
+      </div>
       <div class="card">
         <div class="card-head"><h2>Configuration</h2><button class="btn" id="settings-reload" type="button">Reload</button></div>
         <div class="stack" id="settings-body"></div>
@@ -313,21 +354,36 @@
       <header class="view-head"><h1>Models</h1><p class="view-sub">Installed models, selection and launch-time load options — every value is validated and stored by the core.</p></header>
       <div class="grid two">
         <div class="card">
-          <div class="card-head"><h2>Installed</h2><button class="btn" id="models-refresh" type="button">Refresh</button></div>
-          <ul class="list" id="models-list" aria-live="polite"></ul>
-        </div>
-        <div class="card">
-          <div class="card-head"><h2>Load options</h2></div>
-          <div class="stack">
-            <label class="opt-row" for="opt-threads"><span>Compute threads</span><input id="opt-threads" type="number" min="0" step="1" inputmode="numeric" placeholder="auto"></label>
-            <label class="opt-row" for="opt-gpulayers"><span>GPU offload layers</span><input id="opt-gpulayers" type="number" min="0" step="1" inputmode="numeric" placeholder="auto"></label>
-            <label class="opt-row opt-check" for="opt-flash"><span>Flash attention</span><input id="opt-flash" type="checkbox"></label>
-            <label class="opt-row opt-check" for="opt-autooffload"><span>GPU auto-offload posture</span><input id="opt-autooffload" type="checkbox"></label>
-            <div class="btnrow">
-              <button class="btn primary" id="opt-apply" type="button">Apply</button>
-              <span class="muted" id="opt-state" role="status" aria-live="polite"></span>
+          <div class="card-head"><h2>Installed</h2>
+            <div class="btnrow" style="margin-top:0">
+              <select id="models-select" class="model-select" aria-label="Select model" title="Select the model the core loads"></select>
+              <button class="btn" id="models-refresh" type="button">Refresh</button>
             </div>
           </div>
+          <ul class="list" id="models-list" aria-live="polite"></ul>
+          <div class="btnrow">
+            <button class="btn" id="models-import" type="button" title="Open the platform file explorer, pick .gguf files and import them into the managed models directory">Import from file explorer…</button>
+            <span class="muted" id="models-import-state" role="status" aria-live="polite"></span>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>Load options</h2>
+            <span class="muted small" id="opt-current"></span>
+          </div>
+          <div class="opt-section">
+            <h3 class="opt-heading">Hardware &amp; context — applied when the model loads</h3>
+            <div class="stack" id="opt-hardware"></div>
+          </div>
+          <div class="opt-section">
+            <h3 class="opt-heading">Sampling — every generation</h3>
+            <div class="stack" id="opt-sampling"></div>
+          </div>
+          <div class="btnrow">
+            <button class="btn primary" id="opt-apply" type="button">Apply</button>
+            <button class="btn" id="opt-reset" type="button" title="Restore every control from the core's stored configuration">Discard changes</button>
+            <span class="muted" id="opt-state" role="status" aria-live="polite"></span>
+          </div>
+          <p class="muted small">Every value is validated by the core before it is stored — invalid sampling combinations are refused with the exact reason. Empty numeric fields mean "auto": the core's measured hardware defaults apply.</p>
         </div>
         <div class="card">
           <div class="card-head"><h2>Recommendations</h2></div>

@@ -97,7 +97,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: var(--space-3);
-  font-size: 12.5px;
+  font-size: var(--fs-mono);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -214,14 +214,14 @@
 
 .asset-editor h3 {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--fs-body);
 }
 
 #asset-edit-area {
   width: 100%;
   min-height: 220px;
   resize: vertical;
-  font-size: 12.5px;
+  font-size: var(--fs-mono);
   line-height: 1.5;
   tab-size: 2;
   border: 1px solid var(--border);
@@ -272,7 +272,7 @@
 .btn.small {
   min-height: calc(var(--touch-floor) - 12px);
   padding: 0 var(--space-3);
-  font-size: 0.85rem;
+  font-size: var(--fs-small);
 }
 
 .btn.danger {

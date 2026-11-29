@@ -32,6 +32,19 @@ same category, one home; the merged pages are retired from the tree.
   `--radius*`, `--space-1..5`, `--touch-floor: 44px`) mirror the product
   token roles. A view may change density and arrangement, never the
   token language; no element file hardcodes a role outside a token.
+- Type and icon density are operator-owned (2026-11-29, run
+  46245169979): every typographic size in the shell derives from the
+  `--fs-*` tokens, which multiply `--font-scale`; the iconography derives
+  from `--icon-rail`/`--icon-btn`, which multiply `--icon-scale`. The
+  scales (0.85–1.5) are set ONLY by the appearance controls
+  (Settings → Appearance + the topbar A−/A+ cluster), persist in
+  `localStorage` (`sheytan.ui.fontScale` / `sheytan.ui.iconScale`), and
+  never touch `--touch-floor`, spacing or hit targets — shrinking text
+  or icons can never break the touch floors. The brand mark keeps its
+  fixed 22px identity anchor. Icon SIZES belong to the cascade: the
+  `icon()` helper declares no inline width/height (the inline
+  `width:100%` regression that oversized every rail icon and blew the
+  topbar palette button to 612px is structurally gone).
 - The per-element cascade (`assets/css/*.css`: tokens, base, layout,
   controls, rail, views, chat, panels, loading, system, adaptive,
   motion) is entered through ONE `app.css` of comments + ordered
@@ -80,10 +93,44 @@ column when needed); scroll containers carry `overscroll-behavior:
 contain` and `-webkit-overflow-scrolling: touch`; clipping, overlap and
 accidental horizontal scrolling are defects, not styles.
 
+Frame tracks use `minmax(0, 1fr)`, never a bare `1fr`: a bare `1fr`
+carries an AUTO minimum (the widest item's min-content), so a single
+nowrap text row pushed the whole grid past a 390px viewport (measured
+546px on run 46245169979 before the fix). With the zeroed track minimum
+the frame clamps to the viewport and the ellipsis rules inside the
+topbar (`brand-name`, `core-state`) and statusbar actually bite — the
+narrow composition fits 390px exactly (verified in headless Chrome).
+
 ## 4. Interaction contracts (carried onto the web shell)
 
 1. **Composer: Enter sends, Shift+Enter breaks the line** (hint rendered
    beside the send action).
+1a. **Composer attachments** (2026-11-29): the paperclip opens the
+   WebView file picker; every picked file streams through the core's
+   staging pipeline (`POST /api/attachments` — validate → safe staging →
+   inspect → chunk → cache), renders as a removable chip with name and
+   size, and the staged ids travel on `/api/run` as `attachmentIds`.
+   Failed files surface the core's exact refusal; the strip clears on
+   send and the association lives in the session context — the UI never
+   touches staging paths itself.
+1b. **Model selection is reachable from every working surface**
+   (2026-11-29): a model dropdown sits in the composer (chat), the
+   Models header carries a selector, and the Workspace surface lists the
+   managed models folder as files with per-file Select actions —
+   selection always drives the core's one chain (analyze → configure →
+   load → verify) through `/api/models/select`; `.gguf` files import
+   through the core's native platform picker
+   (`/api/models/import/pick`), never a browser folder walk.
+1c. **The LM Studio-style load-options panel** (2026-11-29) exposes the
+   FULL validated surface — hardware & context (context length, batches,
+   threads, GPU offload layers, flash attention, KV-cache quantization,
+   mlock, cache reuse, batch threads, the GPU auto-offload posture,
+   performance mode, projector offload) and sampling (temperature,
+   top-P/K, min-P, max tokens, seed, repeat penalty/last-N,
+   presence/frequency penalties, mirostat trio, stop) — every row
+   mapping to a REAL `/api/config` field. The core validates before it
+   stores; an invalid value is refused ON THE PANEL with the exact
+   violated rule and fix. Empty numeric fields mean "auto".
 2. **One destination renders once**: the route registry drives exactly
    one rail entry per view; `show()` resolves the loader through the
    typed `Map.get` allowlist (the CodeQL #366 unvalidated-dynamic-call

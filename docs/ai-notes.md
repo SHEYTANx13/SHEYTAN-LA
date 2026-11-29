@@ -10,7 +10,54 @@ session; rewrite this note so it stays true.
 
 ---
 
-## CURRENT HANDOFF — run 46208038529 repaired (gofmt scope, alert #368, open-only alert report), the Android lane restored as the webworkspace-era cross-compile, the code-only video engine + live editing + merging shipped (2026-11-29) — supersedes all handoffs below
+## CURRENT HANDOFF — run 46245169979 repaired (CodeQL #369/#370, open-alert recognition, THE desktop-UI root cause) + the operator's desktop surface shipped (attachments, model selection everywhere, LM Studio-style load options, text/icon scales, driver-update truth) (2026-11-29) — supersedes all handoffs below
+
+Read this BEFORE touching the shell assets, the CodeQL workflow or the
+Models surface again. The decisive facts:
+
+1. **ICON SIZES BELONG TO THE CASCADE — `icon()` must NEVER set inline
+   width/height.** The inline `width/height:100%` on every SVG overrode
+   `.rail-item svg`/`.iconbtn svg`; indefinite containers then resolved
+   the replaced element to 300×150 (rail icons ~200px, palette button
+   612px) — THE reported "desktop UI is still broken". If you add an
+   icon context, size it in CSS (`--icon-*` tokens), never inline.
+2. **The CodeQL run goes GREEN by RECOGNIZING alerts** (owner directive,
+   run 46245169979): the export job's "Open-alert recognition" step
+   verifies the report's `SUMMARY BY STATE` (missing = fail closed — a
+   broken report, not an alert), warns with the count, exits 0. Do NOT
+   reintroduce exit-1-on-open; also do NOT touch the query suites. The
+   prior verdict step carried a malformed unterminated `echo` that broke
+   at zero alerts — keep the final line quoted.
+3. **Frame tracks are `minmax(0, 1fr)`** (layout.css + adaptive.css). A
+   bare `1fr` track's auto minimum is the widest min-content; the nowrap
+   statusbar text pushed the whole grid to 546px at 390px. Keep the
+   ellipsis truncation on `.brand-name` / `#core-state` / statusbar
+   spans — they are load-bearing, verified at 390px exactly.
+4. **The shell's load-options panel is DATA-DRIVEN** (`LOAD_OPTION_SPEC`
+   in app.js): rows and the patch builder come from ONE spec keyed to
+   real `/api/config` fields; numbers are coerced to the stored field
+   type (the core's json decoder rejects string-into-int). The sampling
+   gate answers invalid values with the exact rule — rendered on
+   `#opt-state`, not only a toast.
+5. **Attachments flow through the core's staging pipeline only**: the
+   composer uploads multipart to `/api/attachments?sessionId=`, chips
+   render `{id,name,size}`, ids ride `/api/run` as `attachmentIds`, the
+   association lands in the session context. Never touch staging paths
+   in the UI.
+6. **Background pollers are QUIET** (`api(path, {quiet:true})` never
+   toasts) and the download poll runs only on the Engines surface or
+   while a download is in flight (`downloadPollNeeded()`).
+7. **Driver-update truth ships in `/api/environment`** (`gpuView` embeds
+   `hardware.GPU` + `driverUpdate{url,note}`; `driverUpdateFor` maps
+   vendor → official page; Apple/unknown = guidance only, no invented
+   URL; the JSON shape is pinned by `TestGPUViewJSONKeepsFieldShape`).
+8. The two CodeQL alerts on `765aed6` (#369 unused `res` @1033, #370
+   unused `editedJob` @1188) are closed by removal; the icon cascade fix
+   + the feature block are verified live (headless Chrome + a real core
+   through a same-origin bridge). Hosted CI on the candidate: NOT RUN
+   (no push authorized) — RED naming applies to this candidate.
+
+## CURRENT HANDOFF (SUPERSEDED 2026-11-29 by the run 46245169979 handoff above) — run 46208038529 repaired (gofmt scope, alert #368, open-only alert report), the Android lane restored as the webworkspace-era cross-compile, the code-only video engine + live editing + merging shipped (2026-11-29) — supersedes all handoffs below
 
 Read this BEFORE touching the asset surface, the platform matrix or the
 CodeQL workflow again. The decisive facts:

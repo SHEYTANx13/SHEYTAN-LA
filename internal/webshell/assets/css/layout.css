@@ -4,8 +4,13 @@
 .app {
   display: grid;
   height: 100%;
-  grid-template-columns: var(--rail-width) 1fr;
-  grid-template-rows: var(--topbar-height) 1fr auto;
+  /* Run 46245169979 (narrow overflow): a bare 1fr track carries an AUTO
+     minimum — the min-content of the widest item. The nowrap statusbar
+     text (520 px) pushed the WHOLE grid to 546 px against a 390 px
+     viewport. minmax(0, 1fr) makes the track's minimum 0 so the frame
+     clamps to the viewport and the ellipsis rules inside actually bite. */
+  grid-template-columns: var(--rail-width) minmax(0, 1fr);
+  grid-template-rows: var(--topbar-height) minmax(0, 1fr) auto;
   grid-template-areas:
     "topbar topbar"
     "rail view"
@@ -28,12 +33,23 @@
   gap: var(--space-2);
   font-weight: 600;
   letter-spacing: 0.2px;
+  /* Narrow-composition repair (run 46245169979): the brand row may
+     shrink — the name truncates with an ellipsis instead of pushing the
+     topbar (measured 442px against a 390px viewport before this). */
+  min-width: 0;
+}
+
+.brand-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .brand-mark { display: inline-flex; width: 22px; height: 22px; }
 .brand-mark svg { width: 100%; height: 100%; }
 .brand-stage {
-  font-size: 11px;
+  font-size: var(--fs-label);
   font-weight: 600;
   color: var(--accent);
   border: 1px solid var(--accent);
@@ -47,7 +63,17 @@
   align-items: center;
   gap: var(--space-2);
   color: var(--fg-muted);
-  font-size: 13px;
+  font-size: var(--fs-ui);
+  min-width: 0;
+}
+
+/* Run 46245169979 (narrow topbar overflow): the status text is the
+   first thing pushed past a narrow viewport — it may shrink and
+   truncate instead of widening the row. */
+.topbar-status #core-state {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .status-dot {
@@ -68,7 +94,7 @@
   padding: var(--space-2) var(--space-4) calc(var(--space-2) + env(safe-area-inset-bottom));
   border-top: 1px solid var(--border);
   background: var(--bg-raised);
-  font-size: 12px;
+  font-size: var(--fs-small);
 }
 
 /* Run 46208038529 (all-screens UI): the status text truncates instead of

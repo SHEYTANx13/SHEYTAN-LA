@@ -17,27 +17,24 @@ Hardware claims use five distinct classes everywhere: hardware **detected** (a p
 - Frozen AI-System revision binding — goals run against their frozen system revision; revised systems fail typed instead of silently substituting
 - One-authority runtime: single engine lifecycle, run registry, session store, tool registry, scheduler, downloader, memory manager, Runtime Governor
 
-### Desktop (one-Go-UI)
-- Single Go + Fyne desktop application running in-process over secured local IPC
-- ONE canonical platform-aware IPC client dial (`internal/localipc.DialContext` — Windows named pipe / Unix domain socket) shared by the Fyne HTTP and WebSocket transports; source-contract tests pin the single-dial/no-TCP rule, and production CoreClient integration suites drive the real `localipc.Serve` endpoint on both platforms (v1.11.1; `ui/fyne/client_source_contract_test.go`, `ipc_integration_test.go`, `ipc_integration_windows_test.go` — the Windows suite is the hosted runtime authority)
-- IPC connection surface — Connecting / Connected / Disconnected status, the typed connection error, and a single-flight Retry action; structured handshake records in app.log name the transport without ever logging the account-derived endpoint or key (v1.11.1; `shell_status_test.go`)
-- Honest Logs panel — loading, empty (only after a successful fetch), typed error (never "no entries" for a failed request), one request at a time with a stale-response guard, and the resolved log directory + sink health from `/api/logs` (v1.11.1; `logs_panel_test.go`)
-- Observable log catcher — sink health API, bounded emergency ring when the app sink fails, rollback of partial opens, rotation/write/close failure reporting, per-user private fallback announced at startup (v1.11.1; `internal/logging/sinkhealth_test.go`)
-- Button fit — short labels with adjacent wrapped captions, wrapped card captions, stacked action groups, and the chat/agent adaptive one-column compact layout; the full logical-size fit matrix asserts no clipped labels and no unreachable actions (v1.11.1; `button_fit_test.go`)
-- Responsive three-zone navigation (wide rail / medium compact rail / narrow scrollable strip) with ONE-parent object ownership — every navigation destination renders exactly once per viewport width (v1.11.1; tree-identity regression tests)
-- Grouped utility navigation — History / Models / My Tools / Logs render as a visually subordinate Utilities section in the rail and through the compact strip's More menu (v1.11.1; reachable at every width 360–1920)
-- Engine Gallery (v1.11.1 renderer convergence) — the ninth primary destination (Ctrl+9) renders the renderer registry truthfully: every engine's version, maturity badge, runtime state WITH reason, this-platform verification line, capability rows and known gaps; not-built engines show disabled actions carrying their reason — never a fake launch button; a compact-width escape defect was caught and fixed by the button-fit matrix during development (`view_engines_test.go`)
-- Six live themes, one window (v1.11.1 renderer convergence) — the shared token catalog (`internal/theme`; WCAG-contrast-gated: Hellish premium default, Obsidian carrying the pre-token identity verbatim, Graphite, Light, High Contrast at the AAA floor, OLED Black) with live preview on select, Save as the only persistence path, Cancel restoring the saved theme; switching repaints in place and never resets navigation or touches session data (`tokens_test.go`, `view_engines_test.go`)
-- Window controls with honest states (v1.11.1 renderer convergence) — Close SHEYTAN-LA routes through the one graceful shutdown coordinator (Enter/Space/Tap, all tested); minimize and send-to-tray render disabled WITH their visible technical reasons (no Fyne v2.8.2 API; the native OS titlebar is the real path); every control guarantees the 44×44 DIP touch floor structurally (`window_controls.go`)
-- Non-destructive model browsing + explicit "Use this model" action — row selection only renders facts; the engine transaction is single-flight, generation-guarded, and renders the backend's LIVE selection phases while the POST runs (v1.11.1)
-- Truthful model row markers — SERVING (engine-loaded) and SELECTED (authoritative selection) are separate badges, never merged (v1.11.1)
-- Engine updates surface — Check now against the official ggml-org/llama.cpp releases (read-only, exact-asset resolution, honest offline / no-asset / error classes) with a USER-CONTROLLED install through the core's engine-update transaction and live progress (v1.11.1)
-- Zero-session Send — deleting the final session leaves a usable zero-session state; Send creates and activates a session
-- Session-list generation guard — every list write goes through one monotonic generation
+### Desktop (the adaptive web shell, rendered by the web workspace host)
+- ONE production desktop UI: the adaptive web shell (`internal/webshell`) rendered in the primary window by the Wails v3 web workspace host — no second UI toolkit; the registry IA is contract-pinned on both the Go and JS sides (`internal/webshell` contract suite)
+- Same-origin CSP shell (`default-src 'self'`, no remote origin anywhere in the assets — pinned by the CSP scan) with security headers beyond the policy, a boot splash that cannot trap the operator (first healthy core read + 6s safety timeout), first-paint skeletons and `aria-busy` in-flight states
+- Composer attachments — the paperclip streams picked files through the core's staging pipeline (`internal/api/attachments.go`: validate → safe staging → inspect → chunk → cache), removable chips render name + size, and the staged ids travel on `/api/run` as `attachmentIds`; the association lands in the session context (E2E-verified against a live core, 2026-11-29)
+- Model selection from every working surface — composer dropdown (chat), Models header selector, and the Workspace model-files explorer with per-file Select actions; `.gguf` import through the core's native platform picker (`/api/models/import/pick`); all selection flows drive the ONE `/api/models/select` chain (analyze → configure → load → verify)
+- LM Studio-style per-model load options — 27 validated knobs across hardware & context (context length, batches, threads, GPU offload layers, flash attention, KV-cache quantization, mlock, cache reuse, batch threads, GPU auto-offload posture, performance mode, projector offload) and sampling (temperature, top-P/K, min-P, max tokens, seed, repeat penalty/last-N, presence/frequency penalties, mirostat trio, stop), every row a real `/api/config` field; the core refuses invalid values with the exact rule (E2E-verified: `repeatPenalty=0` refused, stored value untouched)
+- Operator-owned appearance — independent text-size (0.85–1.5) and icon-size (0.85–1.5) scales from Settings → Appearance + the topbar A−/A+ cluster, persisted in `localStorage`, applied before first paint through the `--font-scale`/`--icon-scale` tokens; touch floors and spacing never scale
+- Command palette (Ctrl+K) — navigation + global commands over the registry, dialog-modal, Escape closes, arrow-key selection
+- Engine truth surface — managed engine state, rediscovery, and the USER-CONTROLLED update check against the official ggml-org/llama.cpp releases with live download progress (read-only check, honest offline/no-asset/error classes)
+- Token authority — the WCAG-contrast-gated theme catalog (`internal/theme`) is the ONE token source; the shell's hellish composition mirrors it role-for-role
+- Zero-session Send — a usable zero-session state; Send creates and activates a session
 - Live streaming that cannot wedge (triple-boundary flush + server-side conflation-aware queue)
 - Four-level reasoning-depth control (Low / Mid / High / Ultra) with real numeric thinking-token budgets
-- Show/Hide Thinking control (presentation only)
+- Driver truth + update check — the System surface renders each detected adapter (vendor, name, driver version, VRAM) with its official vendor driver-update surface in the `/api/environment` payload (`gpuView`/`driverUpdateFor`, unit-tested incl. the JSON field-shape contract); the app never installs OS drivers itself
+- Quiet background polling — the download progress poll runs only on the Engines surface or while a download is in flight; pollers never toast (failures surface once, on user-initiated actions)
 - Optional 3D Studio — read-only live system topology map (loopback-only, per-launch token, strict CSP, embedded Three.js)
+- GUI Asset Creator — model-authored SVG marks, UI kits, web components, 3D scenes and code-only looping video, reviewed through the automatic quality gate, live-editable in the shell and exportable at 4K (the core owns every refusal)
+- Builder Blueprint — the 0-to-100 build guide rendered from the core's step registry with progress tracking
 - Hybrid presentation contract — versioned, bounded, kind-validated block envelopes (`internal/presentation`) with deterministic surface selection and safe degradation of unknown kinds
 - On-demand Web Workspace — browser-hosted read-only rich viewer (`internal/workspace`: markdown/code/diff/table/chart-spec), loopback-only bind, per-launch fragment token, strict CSP, offline embedded assets, zero command endpoints
 - Native settled-artifact card (Chat + Agent) — the latest settled rich block surfaces in the native shell with a short excerpt, the truthful Workspace state, and an Open-in-Workspace action; stale references degrade visibly and the entry stays non-actionable until a settled artifact exists
@@ -60,11 +57,10 @@ Hardware claims use five distinct classes everywhere: hardware **detected** (a p
 - Memory, recall, and continuum machinery
 
 ### CI & packaging
-- Full Go build/test/smoke gates on Windows (MSYS2 UCRT64 CGO) and Linux
-- Fyne UI suite + real-window Xvfb smoke on Linux
-- Consolidated one-file run-log artifact on every CI run (stable artifact names — run-attempt suffixes retired; reruns replace the same name via overwrite; attempt stays report-internal metadata) (v1.11.1)
-- Portable ZIPs and NSIS installer (Windows)
-- Minimal installed root — executable + launcher + Uninstall.exe at the root, static package content consolidated under resources/docs and resources/brand, mutable user data under data/; real install/uninstall round-trip smoke with user-data sentinel preservation (v1.11.1)
+- ONE platform-build workflow (`.github/workflows/build.yml`) with the FIVE-target matrix — Windows x64, Linux x64, macOS arm64/x64, Android arm64 (the headless cross-compile, a build-evidence lane; no APK, no on-device claim) — plus the consolidated one-file run-log collector and the per-run errors/warnings report artifact
+- ONE CodeQL workflow (`.github/workflows/codeql.yml`) — five analyze legs (actions/cpp/go/javascript-typescript/python), the OPEN-alert report artifact, and open-alert RECOGNITION: an open alert is reported, never a red gate (2026-11-29 owner directive); a broken report still fails closed
+- Portable archives only — no installers are produced
+- Consolidated one-file run-log artifact on every CI run (stable artifact names — run-attempt suffixes retired; reruns replace the same name via overwrite; attempt stays report-internal metadata)
 
 ---
 
@@ -89,7 +85,7 @@ Only items tracked in [`ROADMAP.md`](ROADMAP.md) at HEAD, in its wording and ord
 
 ## Verification map and maintenance rule
 
-- **Go evidence**: `go test -race` on critical packages, broad `go test ./internal/...`, `go vet`, `gofmt -l` — all green at HEAD.
-- **CI evidence**: `.github/workflows/build-desktop.yml` gates; the annotations and accounting line are the anonymous run-page contract.
+- **Go evidence**: `go test -race` on critical packages, broad `go test ./internal/...`, `go vet`, `gofmt -l cmd internal scripts` — all green at HEAD.
+- **CI evidence**: `.github/workflows/build.yml` and `.github/workflows/codeql.yml` gates; the annotations and accounting line are the anonymous run-page contract.
 - **Hardware claims**: the engine pipeline reports detected/available, the config selects, a run executes, and only a hosted green gate verifies.
 - **Maintenance rule**: a line moves from “Coming” to “Implemented” only when the source **and** the test/CI evidence exist at HEAD. This file is never a second roadmap and never carries release history.

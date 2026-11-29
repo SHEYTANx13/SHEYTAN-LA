@@ -126,14 +126,14 @@
 .sigil-overlay-text {
   color: var(--fg);
   font-family: var(--mono);
-  font-size: 13px;
+  font-size: var(--fs-ui);
   letter-spacing: 0.02em;
 }
 
 .splash-stage {
   color: var(--fg-muted);
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: var(--fs-small);
   min-height: 16px;
 }
 

@@ -11,9 +11,14 @@
 /* ------------------------------------------------------------------ */
 
 const ICONS = {
-  chat: "M4 5h16v10H9l-5 4V5zm2 2v8l2.4-2H18V7H6z",
+  /* 2026-11-29 (icon polish, operator direction): every glyph redrawn on
+     one consistent 24-grid — rounded joins, round caps, 1.6 stroke. The
+     models icon previously carried zero-length `v0` segments (degenerate,
+     drew nothing); the command palette misused the tools glyph and the
+     nav toggle misused the logs glyph — both now have their own mark. */
+  chat: "M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H10l-4.4 3.5c-.5.4-1.2 0-1.2-.6L4.4 16H4V6z",
   agent: "M12 3l2.2 4.9L19 9l-4.8 1.1L12 15l-2.2-4.9L5 9l4.8-1.1L12 3zm6 10l1.2 2.4L22 16l-2.8.6L18 19l-1.2-2.4L14 16l2.8-.6L18 13zM5 14l.9 1.8L8 16l-2.1.4L5 18l-.9-1.6L2 16l2.1-.2L5 14z",
-  workspace: "M3 5h8l2 2h8v12H3V5zm2 4v8h14V9H5z",
+  workspace: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7zm2 4v6h14v-6H5z",
   lab: "M9 3h6v5l4 9a2 2 0 0 1-1.8 3H6.8A2 2 0 0 1 5 17l4-9V3zm2 2v3.6L9.1 13h5.8L13 8.6V5h-2z",
   automation: "M4 6h16v3H4V6zm0 5h10v3H4v-3zm0 5h16v3H4v-3zm13-8l3 1.5L17 11V8z",
   system: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-1 5h2v6h-2V7zm0 8h2v2h-2v-2z",
@@ -21,11 +26,14 @@ const ICONS = {
   studio: "M12 2l9 5v10l-9 5-9-5V7l9-5zm0 2.3L5 8v8l7 3.9 7-3.9V8l-7-3.7z",
   engines: "M7 4h10v3h3v10h-3v3H7v-3H4V7h3V4zm2 2v3H6v6h3v3h6v-3h3V9h-3V6H9z",
   history: "M13 3a9 9 0 1 1-8.5 12h2.2A7 7 0 1 0 13 5v3H8l5 5 5-5h-3V3h-2zm-2 7v6h-2v-6h2z",
-  models: "M4 6h16v4H4V6zm0 8h16v4H4v-4zm3-6v0m0 10v0m3-10v0m0 10v0",
+  models: "M12 3l8 4.4-8 4.4-8-4.4L12 3zm-8 8.8l8 4.4 8-4.4M4 16.2l8 4.4 8-4.4",
   tools: "M21 7l-4-4-2 2 4 4 2-2zM11 9l2 2-7 7-2 1 1-2 7-7zM3 21h8v-1H3v1z",
   logs: "M5 3h14v18H5V3zm2 2v2h10V5H7zm0 4v2h10V9H7zm0 4v2h6v-2H7z",
   assetforge: "M12 21 L6.7 4.7 L20.6 14.8 L3.4 14.8 L17.3 4.7 Z",
-  blueprint: "M6 3h12v18H6V3zm2 4h8m-8 4h8m-8 4h5"
+  blueprint: "M6 3h12v18H6V3zm2 4h8m-8 4h8m-8 4h5",
+  palette: "M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zm3 4l-2 3 2 3m8-6l2 3-2 3m-4-7v1m0 4v1",
+  menu: "M4 7h16M4 12h16M4 17h16",
+  attach: "M8.1 12.4l6-6a3.2 3.2 0 0 1 4.5 4.5l-7.8 7.8a4.8 4.8 0 0 1-6.8-6.8l7.1-7.1"
 };
 
 const REGISTRY = [
@@ -68,13 +76,19 @@ function icon(name) {
      the HTML parser routes <svg> into SVG foreign content automatically. */
   holder.innerHTML =
     '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor"' +
-    ' stroke-width="1.6" stroke-linejoin="round"><path d="' +
+    ' stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="' +
     (ICONS[name] || ICONS.system) +
     '"></path></svg>';
-  const svg = holder.firstChild;
-  svg.style.width = "100%";
-  svg.style.height = "100%";
-  return svg;
+  /* 2026-11-29 (run 46245169979 — THE reported "desktop UI is still
+     broken"): the svg used to carry INLINE width/height:100%, which
+     overrides every per-context CSS rule (.rail-item svg 18px, .iconbtn
+     svg 20px, .brand-mark svg). Inside containers with an indefinite
+     width — every rail item, every icon button — the replaced element
+     then resolves to its default object size (300×150): rail icons
+     rendered ~200px wide and pushed their labels out of the 220px rail,
+     and the topbar palette button measured 612px. Sizes belong to the
+     cascade; the SVG itself declares none. */
+  return holder.firstChild;
 }
 
 function humanBytes(n) {
@@ -129,6 +143,72 @@ function notify(kind, text) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Appearance: the operator owns type and icon density. Text size and  */
+/* icon size scale independently (0.85–1.5), persist in localStorage   */
+/* and drive the --font-scale / --icon-scale tokens the whole cascade  */
+/* consumes (css/tokens.css). Hit targets and spacing stay fixed so    */
+/* shrinking never breaks the touch floors.                            */
+/* ------------------------------------------------------------------ */
+
+const FONT_SCALE_KEY = "sheytan.ui.fontScale";
+const ICON_SCALE_KEY = "sheytan.ui.iconScale";
+const FONT_SCALE_MIN = 0.85, FONT_SCALE_MAX = 1.5, FONT_SCALE_STEP = 0.05;
+const ICON_SCALE_MIN = 0.85, ICON_SCALE_MAX = 1.5, ICON_SCALE_STEP = 0.1;
+
+function storageGet(key) {
+  try { return window.localStorage.getItem(key); } catch (err) { return null; }
+}
+
+function storageSet(key, value) {
+  try { window.localStorage.setItem(key, value); } catch (err) { /* private mode: session-only */ }
+}
+
+function storageDel(key) {
+  try { window.localStorage.removeItem(key); } catch (err) { /* no-op */ }
+}
+
+function clampScale(value, lo, hi) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return 1;
+  return Math.min(hi, Math.max(lo, Math.round(n * 100) / 100));
+}
+
+function applyAppearance() {
+  const font = clampScale(storageGet(FONT_SCALE_KEY) || 1, FONT_SCALE_MIN, FONT_SCALE_MAX);
+  const icon = clampScale(storageGet(ICON_SCALE_KEY) || 1, ICON_SCALE_MIN, ICON_SCALE_MAX);
+  document.documentElement.style.setProperty("--font-scale", String(font));
+  document.documentElement.style.setProperty("--icon-scale", String(icon));
+  const fl = $("#font-scale-label");
+  if (fl) fl.textContent = Math.round(font * 100) + "%";
+  const il = $("#icon-scale-label");
+  if (il) il.textContent = Math.round(icon * 100) + "%";
+}
+
+function bumpScale(key, delta, lo, hi) {
+  const next = clampScale(clampScale(storageGet(key) || 1, lo, hi) + delta, lo, hi);
+  storageSet(key, String(next));
+  applyAppearance();
+}
+
+function resetAppearance() {
+  storageDel(FONT_SCALE_KEY);
+  storageDel(ICON_SCALE_KEY);
+  applyAppearance();
+  notify("ok", "text and icon sizes restored to the defaults");
+}
+
+function setupAppearance() {
+  applyAppearance();
+  bindOnce("#font-inc", () => bumpScale(FONT_SCALE_KEY, FONT_SCALE_STEP, FONT_SCALE_MIN, FONT_SCALE_MAX));
+  bindOnce("#font-dec", () => bumpScale(FONT_SCALE_KEY, -FONT_SCALE_STEP, FONT_SCALE_MIN, FONT_SCALE_MAX));
+  bindOnce("#icon-inc", () => bumpScale(ICON_SCALE_KEY, ICON_SCALE_STEP, ICON_SCALE_MIN, ICON_SCALE_MAX));
+  bindOnce("#icon-dec", () => bumpScale(ICON_SCALE_KEY, -ICON_SCALE_STEP, ICON_SCALE_MIN, ICON_SCALE_MAX));
+  bindOnce("#appearance-reset", resetAppearance);
+  bindOnce("#topbar-font-inc", () => bumpScale(FONT_SCALE_KEY, FONT_SCALE_STEP, FONT_SCALE_MIN, FONT_SCALE_MAX));
+  bindOnce("#topbar-font-dec", () => bumpScale(FONT_SCALE_KEY, -FONT_SCALE_STEP, FONT_SCALE_MIN, FONT_SCALE_MAX));
+}
+
+/* ------------------------------------------------------------------ */
 /* API layer: same-origin JSON. Errors surface as notifications.       */
 /* ------------------------------------------------------------------ */
 
@@ -138,11 +218,16 @@ async function api(path, options) {
     opts.headers["Content-Type"] = "application/json";
     opts.body = JSON.stringify(opts.body);
   }
+  /* quiet: true — background pollers (sessions, health, models, download
+     progress…) never toast. A poll failure repeats every few seconds and
+     a dead core used to bury the operator under identical toasts; user-
+     initiated actions keep the loud answer. */
+  const quiet = !!opts.quiet;
   let res;
   try {
     res = await fetch(path, opts);
   } catch (err) {
-    notify("danger", "core unreachable: " + err.message);
+    if (!quiet) notify("danger", "core unreachable: " + err.message);
     throw err;
   }
   const text = await res.text();
@@ -154,8 +239,10 @@ async function api(path, options) {
   }
   if (!res.ok) {
     const why = data && (data.error || data.message) ? String(data.error || data.message) : res.status + " " + res.statusText;
-    notify("danger", path + " refused: " + why);
-    throw new Error(why);
+    if (!quiet) notify("danger", path + " refused: " + why);
+    const e = new Error(why);
+    e.status = res.status;
+    throw e;
   }
   return data;
 }
@@ -246,7 +333,7 @@ async function refreshHealth() {
   const dot = $("#core-dot");
   const label = $("#core-state");
   try {
-    const h = await api("/api/health");
+    const h = await api("/api/health", { quiet: true });
     if (dot) dot.className = "status-dot ok";
     if (label) label.textContent = "core " + (h && h.status ? h.status : "ok");
     setStatusRight(h);
@@ -312,9 +399,19 @@ function renderDownload(d) {
   return running;
 }
 
+/* The download poll runs ONLY where it can change what the operator
+   sees: the Engines surface, or while a download is actually in flight.
+   The old behavior fetched /api/engine/update/check every 1.5 s from
+   every surface for the whole session — background chatter the core
+   answers forever (run 46245169979: speed and stability). */
+function downloadPollNeeded() {
+  return currentRoute() === "engines" || (dlPhase !== "idle" && dlPhase !== "done" && dlPhase !== "error");
+}
+
 async function pollDownload() {
+  if (document.hidden || !downloadPollNeeded()) return;
   try {
-    const d = await api(UpdateCheckPath);
+    const d = await api(UpdateCheckPath, { quiet: true });
     renderDownload(d);
   } catch (err) {
     renderDownload(null);
@@ -365,13 +462,130 @@ let currentSession = "";
 
 loaders.set("chat", () => {
   every(5000, loadSessions);
+  refreshChatModelPicker();
 });
+
+/* --- attachments: staged by the core, sent with the message ---------- */
+
+let pendingAttachments = [];
+
+function renderAttachStrip() {
+  const strip = $("#attach-strip");
+  if (!strip) return;
+  strip.textContent = "";
+  strip.hidden = pendingAttachments.length === 0;
+  for (const a of pendingAttachments) {
+    const chip = el("span", "attach-chip");
+    const name = el("span", "name", a.name || a.id);
+    name.title = (a.name || a.id) + (a.kind ? " · " + a.kind : "");
+    chip.appendChild(name);
+    chip.appendChild(el("span", "size", a.size ? humanBytes(Number(a.size)) : ""));
+    const rm = el("button", "remove", "\u00d7");
+    rm.type = "button";
+    rm.setAttribute("aria-label", "Remove attachment " + (a.name || a.id));
+    rm.title = "Remove this attachment from the message";
+    rm.addEventListener("click", () => withBusy(rm, async () => {
+      await api("/api/attachments/" + encodeURIComponent(a.id), { method: "DELETE" });
+      pendingAttachments = pendingAttachments.filter((x) => x.id !== a.id);
+      renderAttachStrip();
+    }));
+    chip.appendChild(rm);
+    strip.appendChild(chip);
+  }
+}
+
+/* Upload through the core's staging pipeline (validate → safe staging →
+   inspect → chunk → cache → associate). Failed files come back with
+   their exact refusal reason — the core owns every rejection. */
+function setupAttach() {
+  const btn = $("#attach-open");
+  const input = $("#attach-input");
+  if (!btn || !input) return;
+  btn.appendChild(icon("attach"));
+  btn.addEventListener("click", () => input.click());
+  input.addEventListener("change", async () => {
+    const files = Array.from(input.files || []);
+    input.value = "";
+    if (!files.length) return;
+    const fd = new FormData();
+    for (const f of files) fd.append("files", f, f.name);
+    await withBusy(btn, async () => {
+      try {
+        const q = currentSession ? "?sessionId=" + encodeURIComponent(currentSession) : "";
+        const res = await fetch("/api/attachments" + q, { method: "POST", body: fd });
+        const text = await res.text();
+        let data = null;
+        try { data = text ? JSON.parse(text) : null; } catch (err) { data = null; }
+        if (!res.ok) {
+          throw new Error(data && (data.error || data.message) ? String(data.error || data.message) : res.status + " " + res.statusText);
+        }
+        const staged = data && Array.isArray(data.attachments) ? data.attachments : [];
+        const failed = data && Array.isArray(data.failed) ? data.failed : [];
+        pendingAttachments = pendingAttachments.concat(staged);
+        renderAttachStrip();
+        if (staged.length) notify("ok", staged.length + " file(s) staged — they send with your next message");
+        for (const f of failed) notify("warn", (f.name || "a file") + " refused: " + (f.error || "unknown reason"));
+      } catch (err) {
+        notify("danger", "attach failed: " + String(err.message || err));
+      }
+    });
+  });
+}
+
+/* --- the composer's model picker -------------------------------------- */
+
+let chatModelBound = false;
+
+async function refreshChatModelPicker() {
+  const sel = $("#chat-model");
+  if (!sel) return;
+  let current = "";
+  try {
+    const cfg = await api("/api/config", { quiet: true });
+    current = cfg && cfg.llm && cfg.llm.model ? cfg.llm.model : "";
+  } catch (err) { /* core down — the picker still fills when it returns */ }
+  try {
+    await fillModelSelect(sel, current);
+  } catch (err) { /* models list unavailable */ }
+  if (!chatModelBound) {
+    chatModelBound = true;
+    sel.addEventListener("change", () => withBusy(sel, async () => {
+      if (!sel.value) {
+        notify("warn", "'auto' keeps the core's current selection — pick a model to switch");
+        await refreshChatModelPicker();
+        return;
+      }
+      await selectModel(sel.value);
+    }));
+  }
+}
+
+async function fillModelSelect(sel, currentModel) {
+  const data = await api("/api/models", { quiet: true });
+  const models = Array.isArray(data && data.local) ? data.local : [];
+  sel.textContent = "";
+  const auto = el("option", null, "auto — keep current");
+  auto.value = "";
+  sel.appendChild(auto);
+  for (const m of models.slice(0, 60)) {
+    const o = el("option", null, m.name || m.id || "model");
+    o.value = m.name || m.id || "";
+    sel.appendChild(o);
+  }
+  sel.value = currentModel || "";
+  if (sel.value !== (currentModel || "")) sel.value = "";
+}
+
+async function selectModel(name) {
+  await api("/api/models/select", { method: "POST", body: { model: name } });
+  notify("ok", "model selected: " + name + " — the core validates, configures, loads and verifies it");
+}
 
 async function loadSessions() {
   const list = $("#chat-session-list");
   if (!list) return;
   skeleton(list, 4);
-  const data = await api("/api/sessions");
+  const data = await api("/api/sessions", { quiet: true });
   const sessions = Array.isArray(data) ? data : data && data.sessions ? data.sessions : [];
   list.textContent = "";
   if (!sessions.length) {
@@ -453,7 +667,16 @@ async function setupComposer() {
         log.appendChild(div);
         log.scrollTop = log.scrollHeight;
       }
-      const res = await api("/api/run", { method: "POST", body: { sessionId: currentSession, message: text } });
+      const res = await api("/api/run", {
+        method: "POST",
+        body: {
+          sessionId: currentSession,
+          message: text,
+          attachmentIds: pendingAttachments.map((a) => a.id),
+        },
+      });
+      pendingAttachments = [];
+      renderAttachStrip();
       if (res && res.sessionId) currentSession = res.sessionId;
       notify("ok", "run " + (res && res.runId ? res.runId : "") + " " + (res && res.state ? res.state : "accepted"));
       let polls = 0;
@@ -544,7 +767,7 @@ async function loadGoals() {
   const list = $("#goal-list");
   if (!list) return;
   skeleton(list, 3);
-  const data = await api("/api/goals");
+  const data = await api("/api/goals", { quiet: true });
   const goals = Array.isArray(data) ? data : data && data.goals ? data.goals : [];
   list.textContent = "";
   if (!goals.length) {
@@ -563,7 +786,7 @@ async function loadGoals() {
 async function loadPaused() {
   const host = $("#agent-run-state");
   if (!host) return;
-  const data = await api("/api/run/paused");
+  const data = await api("/api/run/paused", { quiet: true });
   const runs = Array.isArray(data) ? data : data && data.runs ? data.runs : [];
   host.textContent = "";
   host.appendChild(el("div", "kv")).append(el("span", "k", "paused runs"), el("span", "v", String(runs.length)));
@@ -595,13 +818,50 @@ loaders.set("workspace", () => {
     }
   });
   every(20000, loadRepoIndex);
+  loadWorkspaceModels();
 });
+
+/* The model-files explorer: the managed models folder listed right on the
+   Workspace surface (operator direction: "add model selector from the file
+   explorer so it would be much easier to work with the app") — pick the
+   engine's model without leaving the working file surface. */
+async function loadWorkspaceModels() {
+  const list = $("#ws-models");
+  if (!list) return;
+  try {
+    const data = await api("/api/models", { quiet: true });
+    const local = Array.isArray(data && data.local) ? data.local : [];
+    list.textContent = "";
+    if (!local.length) {
+      list.appendChild(el("li", "muted", "no model files in the managed folder yet — import one from the Models surface"));
+      return;
+    }
+    for (const m of local.slice(0, 30)) {
+      const li = el("li");
+      li.appendChild(el("div", "grow mono", m.name || m.id || "model"));
+      li.appendChild(el("span", "sub", m.sizeBytes ? humanBytes(Number(m.sizeBytes)) : ""));
+      const selectBtn = el("button", "btn small");
+      selectBtn.type = "button";
+      selectBtn.textContent = "Select";
+      selectBtn.title = "Select this model — the core runs analyze → configure → load → verify";
+      selectBtn.addEventListener("click", () => withBusy(selectBtn, async () => {
+        await selectModel(m.name || m.id);
+        loadWorkspaceModels();
+      }));
+      li.appendChild(selectBtn);
+      list.appendChild(li);
+    }
+  } catch (err) {
+    list.textContent = "";
+    list.appendChild(el("li", "muted", "models folder unavailable"));
+  }
+}
 
 async function loadRepoIndex() {
   const host = $("#ws-index-state");
   if (!host) return;
   try {
-    const data = await api("/api/repo/index");
+    const data = await api("/api/repo/index", { quiet: true });
     renderKV(host, data);
   } catch (err) {
     host.textContent = "";
@@ -619,7 +879,7 @@ loaders.set("lab", () => {
 async function loadLab() {
   const host = $("#lab-state");
   if (!host) return;
-  const data = await api("/api/lab");
+  const data = await api("/api/lab", { quiet: true });
   host.textContent = "";
   const items = Array.isArray(data) ? data : data && data.experiments ? data.experiments : [];
   if (!items.length) {
@@ -644,7 +904,7 @@ loaders.set("automation", () => {
 async function loadAutomation() {
   const list = $("#automation-list");
   if (list) {
-    const data = await api("/api/automation/tasks");
+    const data = await api("/api/automation/tasks", { quiet: true });
     const tasks = Array.isArray(data) ? data : data && data.tasks ? data.tasks : [];
     list.textContent = "";
     if (!tasks.length) list.appendChild(el("li", "muted", "no tasks"));
@@ -661,7 +921,7 @@ async function loadAutomation() {
   }
   const artifacts = $("#artifact-list");
   if (artifacts) {
-    const data = await api("/api/automation/artifacts");
+    const data = await api("/api/automation/artifacts", { quiet: true });
     const arts = Array.isArray(data) ? data : data && data.artifacts ? data.artifacts : [];
     artifacts.textContent = "";
     if (!arts.length) artifacts.appendChild(el("li", "muted", "no artifacts"));
@@ -688,11 +948,12 @@ loaders.set("system", () => {
 });
 
 /* Hardware & driver facts: the REAL GPU probe payload (vendor, name,
- * driver version, VRAM) rendered as readable cards. The honesty
- * contract is the product's own: detection is the first stage of
+ * driver version, VRAM) rendered as readable cards, each carrying its
+ * official driver-update surface. The honesty contract is the product's
+ * own: detection is the first stage of
  * DETECTED → AVAILABLE → SELECTED → EXECUTED → VERIFIED, and OS driver
- * installation is never performed by this app — update checks happen
- * against official upstream sources on the Engines surface. */
+ * installation is never performed by this app — the check hands the
+ * operator the vendor's official page and the installed version. */
 function renderGpus(host, env) {
   if (!host) return;
   host.textContent = "";
@@ -706,17 +967,37 @@ function renderGpus(host, env) {
     const facts = el("div", "chiprow");
     facts.appendChild(el("span", "chip mono", g.driverVer ? "driver " + g.driverVer : "driver version unknown"));
     if (g.vramBytes) facts.appendChild(el("span", "chip mono", humanBytes(Number(g.vramBytes))));
+    /* 2026-11-29 (operator direction: check for driver updates): the
+       official vendor driver page per detected adapter — the URL comes
+       from the core's probe payload, never hardcoded here, and the app
+       NEVER installs drivers itself. */
+    if (g.driverUpdate) {
+      if (g.driverUpdate.url) {
+        const a = document.createElement("a");
+        a.className = "chip driver-link";
+        a.href = g.driverUpdate.url;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        a.textContent = "check driver updates";
+        a.title = g.driverUpdate.note || "The vendor's official driver page";
+        facts.appendChild(a);
+      } else {
+        const hint = el("span", "chip", "driver check");
+        hint.title = g.driverUpdate.note || "";
+        facts.appendChild(hint);
+      }
+    }
     card.appendChild(facts);
     host.appendChild(card);
   }
-  host.appendChild(el("p", "muted small", "Driver facts come from the system probe. Engine and driver update checks run against official upstream sources (Engines surface); the app never installs operating-system drivers itself."));
+  host.appendChild(el("p", "muted small", "Driver facts come from the system probe. “Check driver updates” opens the vendor's OFFICIAL page in your browser so you can compare the installed version above; the app never installs operating-system drivers itself."));
 }
 
 async function loadSystem() {
   const health = $("#sys-health");
   if (health) {
     try {
-      renderKV(health, await api("/api/health"));
+      renderKV(health, await api("/api/health", { quiet: true }));
     } catch (err) {
       renderKV(health, { status: "unreachable" });
     }
@@ -724,7 +1005,7 @@ async function loadSystem() {
   const env = $("#sys-environment");
   if (env) {
     try {
-      const envData = await api("/api/environment");
+      const envData = await api("/api/environment", { quiet: true });
       renderKV(env, envData, ["gpus"]);
       renderGpus($("#sys-gpus"), envData);
     } catch (err) {
@@ -736,7 +1017,7 @@ async function loadSystem() {
   const perf = $("#sys-perf");
   if (perf) {
     try {
-      renderKV(perf, await api("/api/perf"));
+      renderKV(perf, await api("/api/perf", { quiet: true }));
     } catch (err) {
       perf.textContent = "";
       perf.appendChild(el("span", "muted", "performance data unavailable"));
@@ -807,7 +1088,11 @@ async function saveSettings() {
     notify("warn", "nothing changed");
     return;
   }
-  await api("/api/config", { method: "PATCH", body: patch });
+  /* POST, not PATCH: handleConfig accepts GET/PUT/POST — a PATCH hits
+     the 405 default (the Settings Save button has never worked). Same
+     defect class as the load-options Apply button, fixed in the same
+     pass (run 46245169979). */
+  await api("/api/config", { method: "POST", body: patch });
   notify("ok", "configuration updated (the core validated it)");
   loadSettings();
 }
@@ -830,7 +1115,7 @@ async function loadStudio() {
   const host = $("#studio-state");
   if (!host) return;
   try {
-    renderKV(host, await api("/api/studio/state"));
+    renderKV(host, await api("/api/studio/state", { quiet: true }));
   } catch (err) {
     host.textContent = "";
     host.appendChild(el("span", "muted", "studio state unavailable"));
@@ -867,8 +1152,8 @@ async function loadEngines() {
   const host = $("#engine-state");
   if (!host) return;
   try {
-    const engine = await api("/api/engine");
-    const llama = await api("/api/llama").catch(() => null);
+    const engine = await api("/api/engine", { quiet: true });
+    const llama = await api("/api/llama", { quiet: true }).catch(() => null);
     host.textContent = "";
     renderKV(host, Object.assign({}, engine, llama || {}));
   } catch (err) {
@@ -907,69 +1192,214 @@ loaders.set("history", () => {
 loaders.set("models", () => {
   bindOnce("#models-refresh", loadModels);
   bindOnce("#opt-apply", applyLoadOptions);
+  bindOnce("#opt-reset", loadModelOptions);
+  bindOnce("#models-import", importModelsFromExplorer);
   every(20000, loadModels);
   loadModelOptions();
 });
 
-/* Model load options: the launch-time knobs the core owns (threads, GPU
- * offload layers, flash attention, the GPU posture switch). Every field
- * maps to a REAL /api/config patch field (mergeConfigPatch deep-merges
- * the llm object; gpuAutoOffload marks the explicit-user posture), so
- * the controls are live — never decorative. */
+/* LM Studio-style per-model load options (operator direction: "100%
+   customization for each model"). EVERY row maps to a REAL validated
+   configuration field — the same /api/config PATCH the core's own
+   settings surface uses, with the sampling gate rejecting invalid
+   values with the exact reason. The spec is declarative so the panel
+   and the patch builder can never drift apart. */
+const LOAD_OPTION_SPEC = [
+  // hardware & context — applied when the model loads
+  { key: "numCtx", host: "llm", label: "Context length (tokens)", kind: "number", step: 1, where: "hardware", title: "The context window the model loads with. Empty = the core's measured default." },
+  { key: "numBatch", host: "llm", label: "Logical batch size", kind: "number", step: 1, where: "hardware", title: "Prompt-processing batch size." },
+  { key: "ubatchSize", host: "root", label: "Physical batch size (ubatch)", kind: "number", step: 1, where: "hardware", title: "Physical micro-batch the engine splits prompt processing into." },
+  { key: "numThread", host: "llm", label: "CPU threads", kind: "number", step: 1, where: "hardware", title: "Compute threads for CPU execution. Empty = every logical core." },
+  { key: "numGpu", host: "llm", label: "GPU offload layers", kind: "number", step: 1, where: "hardware", title: "How many model layers run on the GPU. 0 forces CPU execution; empty = the core's auto decision from measured hardware." },
+  { key: "flashAttention", host: "root", label: "Flash attention", kind: "check", where: "hardware", title: "Faster attention kernels where the engine build supports them." },
+  { key: "kvCacheQuant", host: "root", label: "KV cache quantization", kind: "select", where: "hardware", options: [["", "auto (model default)"], ["f16", "f16"], ["q8_0", "q8_0"], ["q4_0", "q4_0"]], title: "Quantize the KV cache to trade context memory for quality." },
+  { key: "mlock", host: "root", label: "Lock model in RAM (mlock)", kind: "check", where: "hardware", title: "Prevent the model from being paged out — steadier latency, higher RAM pinning." },
+  { key: "cacheReuse", host: "root", label: "KV cache reuse (tokens)", kind: "number", step: 1, where: "hardware", title: "How much of the previous context is reused between runs." },
+  { key: "threadsBatch", host: "root", label: "Batch threads", kind: "number", step: 1, where: "hardware", title: "Threads used for prompt processing." },
+  { key: "gpuAutoOffload", host: "root", label: "GPU auto-offload posture", kind: "check", where: "hardware", title: "Let the core decide GPU offload from measured hardware; an explicit value here is always honored." },
+  { key: "performanceMode", host: "root", label: "Performance mode", kind: "select", where: "hardware", options: [["auto", "auto — measured calibration"], ["manual", "manual — keep my values"]], title: "auto recalculates the profile on model change; manual never silently overwrites your settings." },
+  { key: "visionMmprojOffload", host: "root", label: "Projector GPU offload", kind: "select", where: "hardware", options: [["auto", "auto"], ["on", "on"], ["off", "off"]], title: "GPU offload for the vision projector when a vision model is loaded." },
+  // sampling — every generation
+  { key: "temperature", host: "llm", label: "Temperature", kind: "number", step: 0.05, where: "sampling", title: "Higher = more random, lower = more deterministic." },
+  { key: "topP", host: "llm", label: "Top-P", kind: "number", step: 0.01, where: "sampling" },
+  { key: "topK", host: "llm", label: "Top-K", kind: "number", step: 1, where: "sampling" },
+  { key: "minP", host: "llm", label: "Min-P", kind: "number", step: 0.01, where: "sampling" },
+  { key: "maxTokens", host: "llm", label: "Max tokens per reply", kind: "number", step: 1, where: "sampling", title: "Empty = the engine default reply length." },
+  { key: "seed", host: "llm", label: "Seed", kind: "number", step: 1, where: "sampling", title: "Deterministic sampling seed. Empty = random." },
+  { key: "repeatPenalty", host: "llm", label: "Repeat penalty", kind: "number", step: 0.05, where: "sampling", title: "Must be finite and greater than 0 — the engine rejects 0 outright." },
+  { key: "repeatLastN", host: "llm", label: "Repeat last N tokens", kind: "number", step: 1, where: "sampling" },
+  { key: "presencePenalty", host: "llm", label: "Presence penalty", kind: "number", step: 0.05, where: "sampling" },
+  { key: "frequencyPenalty", host: "llm", label: "Frequency penalty", kind: "number", step: 0.05, where: "sampling" },
+  { key: "mirostat", host: "llm", label: "Mirostat mode", kind: "select", where: "sampling", options: [[0, "0 — off"], [1, "1"], [2, "2"]], title: "Adaptive perplexity control; 0 disables it." },
+  { key: "mirostatTau", host: "llm", label: "Mirostat tau", kind: "number", step: 0.1, where: "sampling" },
+  { key: "mirostatEta", host: "llm", label: "Mirostat eta", kind: "number", step: 0.01, where: "sampling" },
+  { key: "stop", host: "llm", label: "Stop sequence", kind: "text", where: "sampling", title: "A generation-stopping string. Empty = none." },
+];
+
+let loadOptionsCfg = null;
+
+function loadOptionRow(spec, values) {
+  const row = el("label", spec.kind === "check" ? "opt-row opt-check" : "opt-row");
+  const label = el("span", null, spec.label);
+  if (spec.title) label.title = spec.title;
+  row.appendChild(label);
+  const current = values[spec.key];
+  let input;
+  if (spec.kind === "check") {
+    input = document.createElement("input");
+    input.type = "checkbox";
+    input.checked = !!current;
+  } else if (spec.kind === "select") {
+    input = document.createElement("select");
+    for (const pair of spec.options) {
+      const o = el("option", null, String(pair[1]));
+      o.value = String(pair[0]);
+      input.appendChild(o);
+    }
+    const asString = current === undefined || current === null ? "" : String(current);
+    let matched = false;
+    for (const o of input.options) {
+      if (o.value === asString) { matched = true; break; }
+    }
+    input.value = matched ? asString : String(spec.options[0][0]);
+  } else {
+    input = document.createElement("input");
+    input.type = spec.kind === "number" ? "number" : "text";
+    if (spec.step !== undefined) input.step = String(spec.step);
+    if (spec.kind === "number") input.inputMode = "numeric";
+    input.placeholder = "auto";
+    input.value = current === undefined || current === null ? "" : String(current);
+  }
+  input.dataset.host = spec.host;
+  input.dataset.key = spec.key;
+  row.appendChild(input);
+  return row;
+}
+
 async function loadModelOptions() {
-  const host = $("#opt-state");
+  const state = $("#opt-state");
   try {
-    const cfg = await api("/api/config");
-    const llm = (cfg && cfg.llm) || {};
-    const threads = $("#opt-threads");
-    const layers = $("#opt-gpulayers");
-    const flash = $("#opt-flash");
-    const offload = $("#opt-autooffload");
-    if (threads) threads.value = llm.numThread > 0 ? String(llm.numThread) : "";
-    if (layers) layers.value = llm.numGpu > 0 ? String(llm.numGpu) : "";
-    if (flash) flash.checked = !!llm.flashAttention;
-    if (offload) offload.checked = !!(cfg && cfg.gpuAutoOffload);
-    if (host) host.textContent = llm.model ? "selected model: " + llm.model : "no model selected yet";
+    const cfg = await api("/api/config", { quiet: true });
+    loadOptionsCfg = cfg || {};
+    const llm = loadOptionsCfg.llm || {};
+    const hardware = $("#opt-hardware");
+    const sampling = $("#opt-sampling");
+    if (hardware) {
+      hardware.textContent = "";
+      for (const spec of LOAD_OPTION_SPEC.filter((s) => s.where === "hardware")) {
+        hardware.appendChild(loadOptionRow(spec, spec.host === "llm" ? llm : loadOptionsCfg));
+      }
+    }
+    if (sampling) {
+      sampling.textContent = "";
+      for (const spec of LOAD_OPTION_SPEC.filter((s) => s.where === "sampling")) {
+        sampling.appendChild(loadOptionRow(spec, spec.host === "llm" ? llm : loadOptionsCfg));
+      }
+    }
+    const current = $("#opt-current");
+    if (current) {
+      current.textContent = llm.model ? "applies to: " + llm.model : "applies to the next selected model";
+    }
+    if (state) state.textContent = "";
   } catch (err) {
-    if (host) host.textContent = "load options unavailable: " + (err.message || err);
+    if (state) state.textContent = "load options unavailable: " + (err.message || err);
   }
 }
 
 async function applyLoadOptions() {
-  const num = (sel) => {
-    const node = $(sel);
-    if (!node || node.value === "") return undefined;
-    const v = Number(node.value);
-    return Number.isFinite(v) && v >= 0 ? Math.floor(v) : undefined;
-  };
-  const llm = {};
-  const threads = num("#opt-threads");
-  const layers = num("#opt-gpulayers");
-  if (threads !== undefined) llm.numThread = threads;
-  if (layers !== undefined) llm.numGpu = layers;
-  const flash = $("#opt-flash");
-  if (flash) llm.flashAttention = !!flash.checked;
-  const offload = $("#opt-autooffload");
-  const patch = Object.keys(llm).length ? { llm } : {};
-  if (offload) patch.gpuAutoOffload = !!offload.checked;
-  if (!Object.keys(patch).length) {
-    notify("warn", "nothing to apply — set a value first");
+  if (!loadOptionsCfg) {
+    notify("warn", "load options are still loading — try again in a moment");
     return;
   }
+  const llmPatch = {};
+  const patch = {};
+  for (const spec of LOAD_OPTION_SPEC) {
+    const input = document.querySelector('#opt-hardware [data-key="' + spec.key + '"], #opt-sampling [data-key="' + spec.key + '"]');
+    if (!input) continue;
+    if (input.type === "checkbox") {
+      const current = spec.host === "llm" ? (loadOptionsCfg.llm || {})[spec.key] : loadOptionsCfg[spec.key];
+      if (!!current !== input.checked) {
+        if (spec.host === "llm") llmPatch[spec.key] = input.checked;
+        else patch[spec.key] = input.checked;
+      }
+      continue;
+    }
+    if (input.value === "") continue; /* empty = keep the stored value (auto) */
+    let value = input.value;
+    const current = spec.host === "llm" ? (loadOptionsCfg.llm || {})[spec.key] : loadOptionsCfg[spec.key];
+    if (typeof current === "number" && typeof value === "string") {
+      const n = Number(value);
+      if (!Number.isFinite(n)) {
+        notify("warn", spec.label + ": " + value + " is not a number");
+        return;
+      }
+      value = n;
+    }
+    if (spec.host === "llm") llmPatch[spec.key] = value;
+    else patch[spec.key] = value;
+  }
+  if (Object.keys(llmPatch).length) patch.llm = llmPatch;
+  if (!Object.keys(patch).length) {
+    notify("warn", "nothing to apply — change a value first");
+    return;
+  }
+  const state = $("#opt-state");
   const btn = $("#opt-apply");
   await withBusy(btn, async () => {
-    await api("/api/config", { method: "PATCH", body: patch });
-    notify("ok", "load options applied — the core validated and stored them");
+    try {
+      await api("/api/config", { method: "POST", body: patch });
+      if (state) state.textContent = "";
+      notify("ok", "load options applied — the core validated and stored them");
+      await loadModelOptions();
+    } catch (err) {
+      /* The core's sampling gate answers with the exact violated rule and
+         the fix — surface it verbatim on the panel, not just a toast. */
+      if (state) state.textContent = "refused: " + (err.message || err);
+      throw err;
+    }
+  }).catch(() => { /* the state line carries the reason */ });
+}
+
+/* File-explorer import: the native platform picker runs inside the core
+   (never a browser folder walk), then every picked .gguf streams into the
+   managed models directory with header validation. */
+async function importModelsFromExplorer() {
+  const state = $("#models-import-state");
+  const btn = $("#models-import");
+  await withBusy(btn, async () => {
+    try {
+      const pick = await api("/api/models/import/pick", { method: "POST" });
+      if (!pick || pick.canceled || !Array.isArray(pick.paths) || !pick.paths.length) {
+        if (state) state.textContent = "file explorer closed without a pick";
+        return;
+      }
+      const results = [];
+      for (const p of pick.paths) {
+        try {
+          const r = await api("/api/models/import", { method: "POST", body: { path: p } });
+          results.push((r && r.name ? r.name : p) + (r && r.duplicate ? " (already imported)" : ""));
+        } catch (err) {
+          results.push(p + " — refused: " + (err.message || err));
+        }
+      }
+      if (state) state.textContent = "";
+      notify("ok", "import finished: " + results.join(" · "));
+      loadModels();
+    } catch (err) {
+      if (state) state.textContent = "";
+      notify("danger", "import failed: " + (err.message || err));
+    }
   });
-  loadModelOptions();
 }
 
 async function loadModels() {
   const list = $("#models-list");
+  let selectedModel = "";
   if (list) {
     skeleton(list, 4);
-    const data = await api("/api/models");
-    const local = data && Array.isArray(data.local) ? data.local : [];
+    const data = await api("/api/models", { quiet: true });
+    const local = Array.isArray(data && data.local) ? data.local : [];
+    selectedModel = data && typeof data.selected === "string" ? data.selected : "";
     list.textContent = "";
     if (!local.length) list.appendChild(el("li", "muted", "no local models installed"));
     for (const m of local.slice(0, 20)) {
@@ -980,8 +1410,7 @@ async function loadModels() {
       selectBtn.type = "button";
       selectBtn.textContent = "Select";
       selectBtn.addEventListener("click", () => withBusy(selectBtn, async () => {
-        await api("/api/models/select", { method: "POST", body: { model: m.name || m.id } });
-        notify("ok", "model selection requested: " + (m.name || m.id));
+        await selectModel(m.name || m.id);
         loadModels();
       }));
       li.appendChild(selectBtn);
@@ -996,11 +1425,28 @@ async function loadModels() {
       badgeEl.textContent = "backend " + data.backend;
       badgeEl.className = "badge accent";
     }
+    // The header dropdown mirrors the installed files; the current
+    // selection is pre-highlighted.
+    const sel = $("#models-select");
+    if (sel && !sel.childElementCount) {
+      try { await fillModelSelect(sel, selectedModel || null); } catch (err) { /* core down */ }
+    }
+    const selBind = sel;
+    if (selBind && !selBind.dataset.bound) {
+      selBind.dataset.bound = "1";
+      selBind.addEventListener("change", () => withBusy(selBind, async () => {
+        if (!selBind.value) {
+          notify("warn", "'auto' keeps the core's current selection — pick a model to switch");
+          return;
+        }
+        await selectModel(selBind.value);
+      }));
+    }
   }
   const recs = $("#models-recs");
   if (recs) {
     try {
-      const data = await api("/api/models/recommendations");
+      const data = await api("/api/models/recommendations", { quiet: true });
       const recList = Array.isArray(data) ? data : data && data.recommendations ? data.recommendations : [];
       recs.textContent = "";
       if (!recList.length) recs.appendChild(el("li", "muted", "no recommendations published"));
@@ -1044,7 +1490,7 @@ async function loadTools() {
   const list = $("#tools-list");
   if (list) {
     try {
-      const data = await api("/api/tools");
+      const data = await api("/api/tools", { quiet: true });
       const tools = Array.isArray(data) ? data : data && data.tools ? data.tools : [];
       list.textContent = "";
       if (!tools.length) list.appendChild(el("li", "muted", "no built-in tools published"));
@@ -1064,7 +1510,7 @@ async function loadTools() {
   const custom = $("#custom-tools-list");
   if (custom) {
     try {
-      const data = await api("/api/custom-tools");
+      const data = await api("/api/custom-tools", { quiet: true });
       const tools = Array.isArray(data) ? data : data && data.tools ? data.tools : [];
       custom.textContent = "";
       if (!tools.length) custom.appendChild(el("li", "muted", "no custom tools installed"));
@@ -1091,7 +1537,7 @@ async function loadLogs() {
   const view = $("#logs-view");
   if (!view) return;
   try {
-    const data = await api("/api/logs?limit=200");
+    const data = await api("/api/logs?limit=200", { quiet: true });
     const lines = Array.isArray(data)
       ? data
       : data && Array.isArray(data.lines)
@@ -1300,7 +1746,7 @@ function closePalette() {
 
 function setupPalette() {
   const openBtn = $("#palette-open");
-  if (openBtn) openBtn.appendChild(icon("tools"));
+  if (openBtn) openBtn.appendChild(icon("palette"));
   const backdrop = $("#palette-backdrop");
   const input = $("#palette-input");
   if (openBtn) openBtn.addEventListener("click", openPalette);
@@ -1341,16 +1787,19 @@ function setupPalette() {
 /* ------------------------------------------------------------------ */
 
 function boot() {
+  applyAppearance();
   const mark = $("#brand-mark");
   if (mark) mark.appendChild(icon("system"));
-  const paletteBtn = $("#palette-open");
-  if (paletteBtn && !paletteBtn.childElementCount) paletteBtn.appendChild(icon("tools"));
+  /* The palette button's icon belongs to setupPalette() alone — a boot
+     fallback used to append a second glyph next to it. */
   const navToggle = $("#nav-toggle");
-  if (navToggle) navToggle.appendChild(icon("logs"));
+  if (navToggle) navToggle.appendChild(icon("menu"));
   buildRail();
   setupComposer();
+  setupAttach();
   setupPalette();
   setupKeys();
+  setupAppearance();
   window.addEventListener("hashchange", () => show(currentRoute()));
   window.addEventListener("resize", applyClass);
   applyClass();
