@@ -13,10 +13,12 @@
      6. views     — view host, cards, lists, key/value rows
      7. chat      — the chat surface (the DEFAULT load-up route)
      8. panels    — logs, download progress, notifications, palette
-     9. loading   — boot splash, skeletons, view entry
-    10. system    — GPU/driver facts card, model load options
-    11. adaptive  — the shared 600 / 900 / 1280 bands
-    12. motion    — prefers-reduced-motion kills every animation, last
+     9. loading   — boot splash + sigil loader, skeletons, view entry
+    10. assetforge — the GUI Asset Creator surface
+    11. blueprint — the Builder Blueprint guide
+    12. system    — GPU/driver facts card, model load options
+    13. adaptive  — the shared 600 / 900 / 1280 bands
+    14. motion    — prefers-reduced-motion kills every animation, last
 */
 
 @import url("css/tokens.css");
@@ -28,6 +30,8 @@
 @import url("css/chat.css");
 @import url("css/panels.css");
 @import url("css/loading.css");
+@import url("css/assetforge.css");
+@import url("css/blueprint.css");
 @import url("css/system.css");
 @import url("css/adaptive.css");
 @import url("css/motion.css");

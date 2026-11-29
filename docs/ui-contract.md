@@ -8,8 +8,9 @@ The Fyne shell generation (`ui/fyne`, retired by the run-45634345922
 flip; see [`retired.md`](retired.md)) executed the original phased
 contracts #1–15; its contract text lives in git history, and the rules
 below carry the surviving invariants forward onto the web shell. The
-Go-Gui mirror (`ui/gogui`) stays the Android mobile shell and the native
-IA mirror the shell contract test pins against.
+Go-Gui mirror (`ui/gogui`) was REMOVED with the go-gui stack on
+2026-11-29 (`retired.md`); this package's registry is the ONE canonical
+IA and the shell contract test pins the assets to it.
 
 Provenance: created by the run #123 fix session (2026-11-01) as Phase 0
 of the operator-authorized UI/UX research; phases 1–2 and the v1.11.1
@@ -117,9 +118,10 @@ accidental horizontal scrolling are defects, not styles.
   this repository. AT verification of the production shell stays a
   roadmap row with the hosted/physical gates.
 - The Go-Gui Windows-accessibility correction (UI Automation serves
-  Narrator and NVDA on amd64/arm64) remains the recorded upstream fact
-  for the mobile-shell engine; it is tripwired against return by
-  `internal/renderer.TestGoGuiAccessibilityCorrection`.
+  Narrator and NVDA on amd64/arm64) remains a recorded upstream fact of
+  the REMOVED engine (2026-11-29); the engine is tripwired against
+  return by the renderer registry's removal test — the accessibility
+  roadmap row now applies to the production web shell.
 - IME/CJK composition and RTL rendering on the web shell: NOT RUN on
   hardware; recorded, never claimed.
 

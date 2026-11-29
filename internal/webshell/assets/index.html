@@ -8,6 +8,8 @@
 <link rel="icon" type="image/png" href="/logo.png">
 <link rel="stylesheet" href="/app.css">
 <script src="/app.js" defer></script>
+<script type="module" src="/assetforge.js"></script>
+<script type="module" src="/blueprint.js"></script>
 </head>
 <body>
   <!-- Boot splash: covers first paint while the core handshake settles.
@@ -17,7 +19,15 @@
     <div class="splash-box">
       <img class="splash-logo" src="/logo.png" alt="">
       <div class="splash-name">SHEYTAN&#8482; Local-Agent</div>
-      <div class="splash-spinner" aria-hidden="true"></div>
+      <div class="sigil-stage" aria-hidden="true">
+        <div class="sigil-ring r1"></div>
+        <div class="sigil-ring r2"></div>
+        <div class="sigil-ring r3"></div>
+        <svg class="sigil-star" viewBox="0 0 48 48" focusable="false">
+          <path d="M24 43 L14.4 9.9 L41.3 29.8 L6.7 29.8 L33.6 9.9 Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+          <circle cx="24" cy="24" r="21.5" fill="none" stroke="currentColor" stroke-width="1" opacity="0.55"/>
+        </svg>
+      </div>
       <div class="splash-stage" id="boot-stage">starting the laboratory</div>
     </div>
   </div>
@@ -188,6 +198,44 @@
       </div>
     </section>
 
+    <section class="view" data-view="assetforge" id="view-assetforge" aria-labelledby="nav-assetforge" hidden>
+      <header class="view-head"><h1>GUI Asset Creator</h1><p class="view-sub">Ask the laboratory's engines for web assets — SVG marks, UI/UX kits, web components and three.js 3D scenes — reviewed, licensed and exportable at the highest quality.</p></header>
+      <div class="asset-grid">
+        <div class="card asset-ask">
+          <div class="card-head"><h2>Ask to create</h2><span class="badge" id="asset-posture">…</span></div>
+          <div class="chiprow" id="asset-kinds" role="radiogroup" aria-label="Asset kind"></div>
+          <label class="visually-hidden" for="asset-prompt">Asset brief</label>
+          <textarea id="asset-prompt" rows="3" placeholder="Describe the asset — e.g. a hellish red loader ring set for a game HUD, or a 3D demonic gate for a website hero"></textarea>
+          <div class="asset-image-row">
+            <label class="btn asset-image-btn" for="asset-image">Use a picture</label>
+            <input id="asset-image" type="file" accept="image/png,image/jpeg" class="visually-hidden">
+            <span class="muted" id="asset-image-state">no reference picture</span>
+            <button class="btn" id="asset-image-clear" type="button" hidden>Clear</button>
+          </div>
+          <div class="asset-image-preview" id="asset-image-preview" hidden><img alt="Reference picture preview" id="asset-image-thumb"></div>
+          <div class="btnrow">
+            <button class="btn primary asset-generate" id="asset-generate" type="button">Create asset</button>
+            <span class="muted" id="asset-note" role="status" aria-live="polite"></span>
+          </div>
+        </div>
+        <div class="card asset-stage">
+          <div class="card-head"><h2 id="asset-result-title">Result</h2><div class="btnrow" id="asset-export-row" hidden>
+            <button class="btn" id="asset-copy" type="button">Copy code</button>
+            <button class="btn" id="asset-png" type="button">Export PNG 4K</button>
+            <button class="btn primary" id="asset-zip" type="button">Export .zip</button>
+          </div></div>
+          <div class="asset-preview" id="asset-preview"><span class="muted">Every generated asset lands here for review before you export it.</span></div>
+          <ul class="list asset-files" id="asset-files" aria-live="polite"></ul>
+        </div>
+        <div class="card asset-gallery">
+          <div class="card-head"><h2>Generated assets</h2>
+            <div class="chiprow" id="asset-filters" role="group" aria-label="Filter generated assets"></div>
+          </div>
+          <ul class="list" id="asset-history" aria-live="polite"></ul>
+        </div>
+      </div>
+    </section>
+
     <section class="view" data-view="engines" id="view-engines" aria-labelledby="nav-engines" hidden>
       <header class="view-head"><h1>Engines</h1><p class="view-sub">Managed engine truth, adoption and updates.</p></header>
       <div class="grid two">
@@ -267,6 +315,28 @@
       </div>
     </section>
 
+    <section class="view utility" data-view="blueprint" id="view-blueprint" aria-labelledby="nav-blueprint" hidden>
+      <header class="view-head"><h1>Builder Blueprint</h1><p class="view-sub">Build a laboratory like this one from 0 to 100 with your desired AI: every step carries the prompt to send, the Go code it should produce and the checkpoint that proves it.</p></header>
+      <div class="blueprint-grid">
+        <div class="card blueprint-steps-card">
+          <div class="card-head"><h2>0 → 100 steps</h2><span class="badge" id="blueprint-progress">0 / 0</span></div>
+          <form class="inline-form" id="blueprint-search-form">
+            <label class="visually-hidden" for="blueprint-search">Filter steps</label>
+            <input id="blueprint-search" type="search" placeholder="Filter the steps">
+            <button class="btn primary" type="submit">Filter</button>
+          </form>
+          <ol class="list blueprint-steps" id="blueprint-steps"></ol>
+          <div class="btnrow">
+            <button class="btn" id="blueprint-reset" type="button">Reset progress</button>
+          </div>
+        </div>
+        <div class="card blueprint-detail">
+          <div class="card-head"><h2 id="blueprint-title">Pick a step</h2><button class="btn primary" id="blueprint-copy" type="button" hidden>Copy the prompt</button></div>
+          <div class="stack" id="blueprint-body"><span class="muted">The blueprint walks the whole build: toolchain, core, shell, engines, security, testing, CI and shipping.</span></div>
+        </div>
+      </div>
+    </section>
+
     <section class="view utility" data-view="logs" id="view-logs" aria-labelledby="nav-logs" hidden>
       <header class="view-head"><h1>Logs</h1><p class="view-sub">The core's diagnostic stream.</p></header>
       <div class="card">
@@ -284,6 +354,19 @@
 </div>
 
 <div class="notifications" id="notifications" aria-live="polite" aria-atomic="false"></div>
+
+<div class="sigil-overlay" id="sigil-overlay" hidden role="status" aria-live="polite">
+  <div class="sigil-stage small" aria-hidden="true">
+    <div class="sigil-ring r1"></div>
+    <div class="sigil-ring r2"></div>
+    <div class="sigil-ring r3"></div>
+    <svg class="sigil-star" viewBox="0 0 48 48" focusable="false">
+      <path d="M24 43 L14.4 9.9 L41.3 29.8 L6.7 29.8 L33.6 9.9 Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+      <circle cx="24" cy="24" r="21.5" fill="none" stroke="currentColor" stroke-width="1" opacity="0.55"/>
+    </svg>
+  </div>
+  <div class="sigil-overlay-text" id="sigil-overlay-text">working…</div>
+</div>
 
 <div class="palette-backdrop" id="palette-backdrop" hidden>
   <div class="palette" role="dialog" aria-modal="true" aria-label="Command palette">

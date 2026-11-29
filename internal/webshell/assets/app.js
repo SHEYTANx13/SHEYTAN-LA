@@ -7,7 +7,7 @@
 
 /* ------------------------------------------------------------------ */
 /* The ONE workspace registry: ids, order and grouping shared with the */
-/* native mirror shell (ui/gogui) and the Go registry in webshell.go.  */
+/* Go registry in webshell.go — the contract test pins the two sides.   */
 /* ------------------------------------------------------------------ */
 
 const ICONS = {
@@ -23,7 +23,9 @@ const ICONS = {
   history: "M13 3a9 9 0 1 1-8.5 12h2.2A7 7 0 1 0 13 5v3H8l5 5 5-5h-3V3h-2zm-2 7v6h-2v-6h2z",
   models: "M4 6h16v4H4V6zm0 8h16v4H4v-4zm3-6v0m0 10v0m3-10v0m0 10v0",
   tools: "M21 7l-4-4-2 2 4 4 2-2zM11 9l2 2-7 7-2 1 1-2 7-7zM3 21h8v-1H3v1z",
-  logs: "M5 3h14v18H5V3zm2 2v2h10V5H7zm0 4v2h10V9H7zm0 4v2h6v-2H7z"
+  logs: "M5 3h14v18H5V3zm2 2v2h10V5H7zm0 4v2h10V9H7zm0 4v2h6v-2H7z",
+  assetforge: "M12 21 L6.7 4.7 L20.6 14.8 L3.4 14.8 L17.3 4.7 Z",
+  blueprint: "M6 3h12v18H6V3zm2 4h8m-8 4h8m-8 4h5"
 };
 
 const REGISTRY = [
@@ -35,10 +37,12 @@ const REGISTRY = [
   { group: "primary", id: "system", title: "System", key: "6" },
   { group: "primary", id: "settings", title: "Settings", key: "7" },
   { group: "primary", id: "studio", title: "3D Studio", key: "8" },
+  { group: "primary", id: "assetforge", title: "GUI Asset Creator", key: "" },
   { group: "primary", id: "engines", title: "Engines", key: "9" },
   { group: "utility", id: "history", title: "History", key: "" },
   { group: "utility", id: "models", title: "Models", key: "" },
   { group: "utility", id: "tools", title: "My Tools", key: "" },
+  { group: "utility", id: "blueprint", title: "Builder Blueprint", key: "" },
   { group: "utility", id: "logs", title: "Logs", key: "" }
 ];
 
@@ -1013,6 +1017,22 @@ async function loadModels() {
   }
 }
 
+/* --- assetforge: the GUI Asset Creator lives in its own ES module ---- */
+
+loaders.set("assetforge", () => {
+  if (window.SHEYTANAssetForge && typeof window.SHEYTANAssetForge.enter === "function") {
+    window.SHEYTANAssetForge.enter();
+  }
+});
+
+/* --- blueprint: the 0-to-100 builder guide lives in its own module ---- */
+
+loaders.set("blueprint", () => {
+  if (window.SHEYTANBlueprint && typeof window.SHEYTANBlueprint.enter === "function") {
+    window.SHEYTANBlueprint.enter();
+  }
+});
+
 /* --- tools --------------------------------------------------------------------------- */
 
 loaders.set("tools", () => {
@@ -1157,12 +1177,15 @@ function show(id) {
   document.body.classList.remove("nav-open");
   const toggle = $("#nav-toggle");
   if (toggle) toggle.setAttribute("aria-expanded", "false");
-  // The route id is validated against the REGISTRY allowlist; the
-  // Map.get lookup (a typed method call, never a dynamic property
-  // access) is what keeps the call site out of the unvalidated
-  // dynamic-method-call class entirely (CodeQL #366).
+  // CodeQL #366 (js/unvalidated-dynamic-method-call), REPAIRED for good
+  // this time: `id` is user-controlled (location.hash) and the query
+  // explicitly tracks tainted keys through Map.get() into a
+  // maybe-non-function value — a truthiness check is NOT a barrier in
+  // that model. The typeof-function guard below is the sanitizer the
+  // query itself defines (the FunctionCheck barrier), so the invocation
+  // provably leaves the alert class.
   const loader = loaders.get(id);
-  if (loader) loader();
+  if (typeof loader === "function") loader();
   const host = $("#view-host");
   if (host) host.focus({ preventScroll: true });
 }
@@ -1216,6 +1239,8 @@ function paletteCommands(query) {
     run: () => navigate(w.id)
   }));
   const cmds = [
+    { label: "Create a web asset (GUI Asset Creator)", run: () => navigate("assetforge") },
+    { label: "Open the 0-to-100 Builder Blueprint", run: () => navigate("blueprint") },
     { label: "Refresh core status", run: () => refreshHealth() },
     { label: "Refresh engine state", run: () => loadEngines() },
     { label: "Run network check", run: () => {

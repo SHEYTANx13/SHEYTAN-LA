@@ -53,7 +53,7 @@ jobs:
           - language: cpp
             build-mode: manual
 
-          # Go application core and Fyne desktop UI.
+          # The Go application core (the ONE production stack).
           - language: go
             build-mode: manual
 
@@ -116,52 +116,19 @@ jobs:
           # security-and-quality includes default + security-extended + quality queries.
           queries: security-and-quality
 
-      # Manual Go build: compile every Linux package so the Go extractor
-      # observes the actual application, with the EXACT CGO/build-tag
-      # settings each link graph requires (run 44547031698 §3.2/§3.7;
-      # run 44663205241 repair):
-      #
-      # (a) CGO_ENABLED=1 with -tags nogogpu: the Linux-supported
-      #     application graph. The pinned goffi v0.6.8 documents that a
-      #     binary containing goffi AND other cgo code (fyne/go-gl,
-      #     purego) fails to link on Linux with "unhandled relocation ...
-      #     (SDYNIMPORT)" (goffi issue #72; macOS/Windows are unaffected)
-      #     - the nogogpu seam excludes the adapter on Linux exactly as
-      #     the desktop lane does. REPAIRED (run 44663205241): the
-      #     command previously built `./...`, which INCLUDES
-      #     cmd/sheytan-renderprobe - the one package that
-      #     deliberately imports BOTH stacks (internal/render -> gogpu ->
-      #     goffi AND ui/gogui -> go-gui -> purego) in ONE binary, so
-      #     under CGO_ENABLED=1 it hits exactly the documented
-      #     goffi+other-cgo link failure ("unhandled relocation ...
-      #     (SDYNIMPORT) (R_CALL)" for the goffi_dlopen/dlsym/dlerror/
-      #     errno_location stubs) and build (a) failed on it. The probe's
-      #     DOCUMENTED link configuration is (b) below - CGO_ENABLED=0
-      #     with -tags nofakecgo (goffi Workaround A) - which is also how
-      #     every platform lane links it (scripts/build/linux.sh). Build
-      #     (a) therefore compiles every package of ./... EXCEPT that one
-      #     package; build (b) still compiles AND LINKS the probe at its
-      #     documented configuration, so no package loses extraction
-      #     coverage (the library packages internal/render,
-      #     internal/renderboot are still compiled - not linked - by
-      #     build (a): goffi archives compile fine under CGO_ENABLED=1,
-      #     only the MIXED-STACK link is impossible).
-      # (b) CGO_ENABLED=0 with -tags nofakecgo: goffi's documented
-      #     Workaround A for the purego+goffi duplicate-_cgo_init link
-      #     conflict. cmd/sheytan-renderprobe imports BOTH stacks (Go-Gui
-      #     shell + GoGPU render service) in ONE binary - the combined
-      #     production-shaped link regression target. This command also
-      #     extracts the gogpu/goffi adapter source (internal/render,
-      #     internal/renderboot) so no package loses coverage.
-      #
-      # Failure handling (work order §6.2): on a build failure the step
-      # reruns the failed command ONCE with -json and parses the event
-      # stream with scripts/ci/go-build-jsonl-diagnose.py (full compiler
-      # output, first diagnostic path:line:col). That rerun exists ONLY
-      # for diagnostics — the extraction surface is the plain build
-      # above, which CodeQL's Go tracer observes (run 45086860126:
-      # -json on the traced build extracts NOTHING, exit 32 at
-      # finalize).
+      # Manual Go build: compile every package so the CodeQL Go extractor
+      # observes the real application with CGO_ENABLED=1 (the Linux-support
+      # posture the platform lane also uses). ONE plain build since the
+      # 2026-11-29 Go-GUI/GoGPU removal: the goffi/purego fakecgo link
+      # collision that previously forced the two-profile split (build (a)
+      # with -tags nogogpu plus the renderprobe exclusion) was carried by
+      # exactly those stacks — with them gone from the module there is one
+      # link graph and no package to exclude. The plain (non -json) build
+      # stays the extraction surface (run 45086860126: a traced `go build
+      # -json` extracts NOTHING); on failure the step reruns the failed
+      # command ONCE with -json and parses the event stream with
+      # scripts/ci/go-build-jsonl-diagnose.py — diagnostics only, never the
+      # extraction surface (work order §6.2).
       - name: Build all Go packages for CodeQL
         if: matrix.language == 'go'
         shell: bash
@@ -170,47 +137,15 @@ jobs:
         run: |
           set -euo pipefail
           go env GOTOOLCHAIN
-          # Run 45005960383 repair: the package list is written to a FILE
-          # and re-read — a process substitution swallows `go list`/`grep`
-          # failures inside mapfile (set -e cannot see them), an empty
-          # array would send zero packages to `go build`, and the step
-          # would fail fast with an unrelated "no Go files" error. The
-          # explicit file + count assertion fails LOUDLY instead.
-          go list -tags nogogpu ./... > "$RUNNER_TEMP/codeql-build-a-all-packages.txt"
-          grep -v '^github\.com/SHEYTANx13/SHEYTAN-LA/cmd/sheytan-renderprobe$' "$RUNNER_TEMP/codeql-build-a-all-packages.txt" > "$RUNNER_TEMP/codeql-build-a-packages.txt"
-          mapfile -t build_a_packages < "$RUNNER_TEMP/codeql-build-a-packages.txt"
-          if [ "${#build_a_packages[@]}" -eq 0 ]; then
-            echo "::error::build (a) package list is empty — go list or grep produced no packages; refusing to run a zero-package build"
-            exit 1
-          fi
-          # Run 45086860126 repair (REPRODUCED locally with codeql-cli
-          # 2.27.5): `go build -json` is INVISIBLE to the CodeQL Go
-          # extractor — a cold traced `go build -json ./...` compiles
-          # every package and the database still finalizes empty with
-          # exit 32 ("CodeQL detected code written in Go but could not
-          # process any of it"), while the SAME command without -json
-          # produces a populated database. The traced builds therefore
-          # run PLAIN (compiler diagnostics go to the job log with the
-          # exact file:line:col); -json is reserved for the FAILURE
-          # path only, where go-build-jsonl-diagnose.py turns the event
-          # stream into precise diagnostics for the collector.
-          echo "build (a): CGO_ENABLED=1 -tags nogogpu go build (every package of ./... EXCEPT cmd/sheytan-renderprobe, whose documented link configuration is build (b) - goffi v0.6.8 documents the goffi+other-cgo mixed-stack link as impossible on Linux, goffi issue #72)"
-          echo "build (a) package count: ${#build_a_packages[@]} (go list ./... minus the renderprobe)"
-          CGO_ENABLED=1 go build -tags nogogpu "${build_a_packages[@]}" || {
-            echo "build (a) failed - rerunning with -json ONLY for the diagnostics stream (this rerun is not the extraction surface)"
-            CGO_ENABLED=1 go build -json -tags nogogpu "${build_a_packages[@]}" > "$RUNNER_TEMP/codeql-go-build-a.jsonl" || true
-            python3 scripts/ci/go-build-jsonl-diagnose.py "$RUNNER_TEMP/codeql-go-build-a.jsonl" || true
+          go version
+          echo "traced build: CGO_ENABLED=1 go build ./... (one link graph since the Go-GUI/GoGPU removal)"
+          CGO_ENABLED=1 go build ./... || {
+            echo "traced build failed - rerunning with -json ONLY for the diagnostics stream (this rerun is not the extraction surface)"
+            CGO_ENABLED=1 go build -json ./... > "$RUNNER_TEMP/codeql-go-build.jsonl" || true
+            python3 scripts/ci/go-build-jsonl-diagnose.py "$RUNNER_TEMP/codeql-go-build.jsonl" || true
             exit 1
           }
-          echo "build (b): CGO_ENABLED=0 -tags nofakecgo go build ./cmd/sheytan-renderprobe (combined go-gui+gogpu link)"
-          CGO_ENABLED=0 go build -tags nofakecgo -o "$RUNNER_TEMP/sheytan-renderprobe-codeql" ./cmd/sheytan-renderprobe || {
-            echo "build (b) failed - rerunning with -json ONLY for the diagnostics stream"
-            CGO_ENABLED=0 go build -json -tags nofakecgo -o "$RUNNER_TEMP/sheytan-renderprobe-codeql" ./cmd/sheytan-renderprobe > "$RUNNER_TEMP/codeql-go-build-b.jsonl" || true
-            python3 scripts/ci/go-build-jsonl-diagnose.py "$RUNNER_TEMP/codeql-go-build-b.jsonl" || true
-            exit 1
-          }
-          echo "traced builds completed: every compiled package was visible to the CodeQL Go extractor (no -json on the extraction surface)"
-          "$RUNNER_TEMP/sheytan-renderprobe-codeql"
+          echo "traced build completed: every package of ./... was visible to the CodeQL Go extractor"
 
       # Manual C++ build: compile the engine, IPC host, and all native test
       # targets while CodeQL's compiler tracing is active.
@@ -577,6 +512,35 @@ jobs:
           retention-days: 30
           if-no-files-found: error
 
+      # 2026-11-29: CATCH ERRORS BETTER — the run report used to mirror
+      # only job-log errors, so an OPEN code-scanning alert left the whole
+      # run green (the exact owner-reported gap). The report now carries
+      # the full inventory, and this verdict FAILS THE JOB whenever the
+      # inventory contains state=open alerts. Dismissed/fixed/closed
+      # alerts never block; an unavailable inventory still fails closed
+      # above. This is gate strengthening — no query suite is touched.
+      - name: Open-alert verdict (fail on any state=open alert)
+        shell: bash
+        env:
+          REPORT: reports/code-scanning-alerts.txt
+        run: |
+          set -euo pipefail
+          open_count="$(awk '/^SUMMARY BY STATE$/{f=1; next} /^SUMMARY BY SEVERITY$/{f=0} f && /^open: /{print $2; exit}' "$REPORT")"
+          if [ -z "$open_count" ]; then
+            echo "::error::the alert report carries no SUMMARY BY STATE section — the inventory cannot be verified, failing closed"
+            exit 1
+          fi
+          {
+            echo "## CodeQL alert verdict"
+            echo ""
+            echo "Open alerts: **${open_count}** (an open alert fails this job; the report artifact lists every alert with its rule, severity and location)"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$open_count" -gt 0 ]; then
+            echo "::error::${open_count} CodeQL alert(s) are OPEN on this ref — see the code-scanning-alerts.txt artifact for rule, severity and location, then fix the flagged source"
+            exit 1
+          fi
+          echo "open-alert verdict: 0 open alerts
+
   # ===========================================================================
   # Collect CodeQL logs — the failure-tolerant CodeQL diagnostics collector
   # (work order §9.5, run 43630164424 repair). It REUSES the same hardened
@@ -646,15 +610,34 @@ jobs:
       # state so a red run's diagnosis is downloadable without admin log
       # access. if-no-files-found: error — a missing report is a collector
       # defect and must fail loudly, never silently produce no log.
-      - name: Upload the errors/warnings report
+      # 2026-11-29 owner direction: the downloadable log is ONE .txt file,
+      # never a .txt inside a .zip. upload-artifact v7's archive: false
+      # stores the file as-is (the same shape the export job's alert
+      # report already uses) — and the full report is ALSO mirrored into
+      # the step summary below, so the run page carries the diagnosis
+      # without any download at all.
+      - name: Upload the errors/warnings report (plain text, not an archive)
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: SHEYTAN-LA-codeql-all-logs
           path: SHEYTAN-LA-codeql-all-logs.txt
+          archive: false
           if-no-files-found: error
           retention-days: 30
           overwrite: true
+
+      - name: Mirror the report into the job summary
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          {
+            echo "## SHEYTAN-LA CodeQL errors/warnings report"
+            echo ""
+            echo '```'
+            cat SHEYTAN-LA-codeql-all-logs.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Collector verdict (fail the job on coverage gaps)
         if: ${{ !cancelled() }}

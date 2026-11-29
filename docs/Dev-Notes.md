@@ -26,9 +26,10 @@ full text is the authoritative prompt supplied by the human on
 2026-11-17 and is preserved verbatim by the human — it is not
 reproduced here).
 
-Mandate, in priority order: replace the Fyne primary UI with Go-Gui;
-adopt GoGPU where actually supported; keep Wails v3 as an isolated Web
-Workspace only; rebuild every Fyne surface at parity; add a safe Git
+Mandate, in priority order (2026-11-29 state: the UI transformation
+CONCLUDED the other way — the Wails web shell IS the production UI, and
+the Go-Gui/GoGPU stacks were REMOVED completely by owner direction; the
+remaining mandate items stand): add a safe Git
 clone/project workflow; remove context budgeting for ChatGPT-style
 continuation; rebuild downloads as a user-controlled resumable queue;
 bound all resource-intensive work behind queues and admission control;

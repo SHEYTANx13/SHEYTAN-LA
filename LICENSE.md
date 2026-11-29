@@ -64,7 +64,7 @@ area):
 |---|---|---|
 | SHEYTAN product implementation | internal/ (all packages except the Open components above), cmd/ (including cmd/sheytan-local-agent/) | The product-specific implementation: engine lifecycle, sampling gate, model-selection state machine, accelerator resolver, transactional updater/installer, agent orchestrator, research engine, coding lab, sessions, vision, calibration. |
 | Native C++ engine | native/engine/ | SHEYTAN-specific proprietary inference engine implementation, tokenizer, scheduler, GGUF loader. |
-| UI/UX | internal/webshell/ (the adaptive web shell), internal/webworkspace/ (the web host), ui/gogui/ (the native mirror), theme tokens | Product-specific implementation and interface designs. |
+| UI/UX | internal/webshell/ (the adaptive web shell), internal/webworkspace/ (the web host), internal/assetforge/ (the GUI Asset Creator), theme tokens | Product-specific implementation and interface designs. |
 | Brand, assets and designs | internal/brand/ (logo SVG and identity constants), build/ (icon, packaging art), scripts/gen-syso/logo-512.png | Trademarked assets and designs. |
 | Product documentation | README.md, docs/ (ARCHITECTURE, FEATURES, ROADMAP, changelog, CONTRIBUTING, UPDATE, ui-contract, 3dstudio, TROUBLESHOOTING, agent, ai-notes, Dev-Notes, worklog, retired), internal/aicontext/AI-CONTEXT.md, native/engine/README.md | Product documentation and engineering records. |
 | Build, release and CI machinery | scripts/, packaging/, .github/, Makefiles | Product-specific delivery pipeline. |
@@ -113,9 +113,6 @@ migration): no Qt runtime and no Node/React stack ships or is linked.
 | Component | License | Where it lives |
 |---|---|---|
 | llama.cpp (downloaded engine) | MIT | fetched at runtime into the managed bin directory — never committed |
-| Fyne (fyne.io/fyne/v2) | BSD-3-Clause | the wired production desktop UI toolkit this ALPHA (the Go-Gui migration candidate ships alongside; see docs/architecture/GO_GUI_MIGRATION.md) |
-| Go-Gui (github.com/go-gui-org/go-gui) | MIT | the migration-candidate UI toolkit (v0.97.0), linked into the Go-Gui shell build and the mobile entrypoint |
-| GoGPU (github.com/gogpu/gogpu) | MIT | the GPU rendering/compute stack (v0.54.1) behind internal/render; verified on the software path with checksum readback |
 | Wails v3 (github.com/wailsapp/wails/v3) | MIT | the Web Workspace capability (v3.1.0) behind internal/webworkspace, build-tagged desktop adapter |
 | Three.js 0.187.0 (vendored, embedded) | MIT | internal/studio/assets/ — embedded into the binary for the optional 3D Studio viewer; the verbatim notice also ships as a Go source constant (internal/studio/license.go) |
 | gorilla/websocket | BSD-style | build-time Go dependency |

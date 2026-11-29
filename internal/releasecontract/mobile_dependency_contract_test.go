@@ -1,20 +1,15 @@
-// Package releasecontract — mobile_dependency_contract_test.go
-//
-// Run 44378562071 work order §4.1.6 (SUPERSEDES the run 44306343338
-// module-graph resolution), as AMENDED on 2026-11-21 (runs
-// 44663205295 + 44663205241): the Android entrypoint repair gave the
-// product module a REAL x/mobile runtime import (cmd/sheytan-mobile/
-// mobile_android_main.go imports golang.org/x/mobile/app + the
-// event packages to bridge the NativeActivity glue to the go-gui
-// Pattern-B Android backend), so go.mod now CARRIES the pin — at the
-// SAME exact recorded version the lanes install the gomobile/gobind CLI
-// tools from. The original hazard (an UNUSED pin drifting from the
-// tidy-canonical state, silently pulling the 2023-era pseudo-version
-// with its broken golang.org/x/tools v0.16.0, "invalid array length
-// -delta * delta" under Go 1.27.4) is now guarded from BOTH sides: the
-// pin must exist AND be genuinely imported, at the exact lane version —
-// never @latest, never a moving branch, never a graph re-resolution.
 package releasecontract
+
+// mobile_dependency_contract_test.go — RETIREMENT CONTRACT (2026-11-29,
+// owner direction: "Remove Go-GUI and gogpu from the app repo completely").
+//
+// The former contract pinned the go-gui Android mobile shell
+// (cmd/sheytan-mobile + the golang.org/x/mobile runtime + the gomobile
+// toolchain lanes). The mobile shell, its go-gui link graph and the
+// Android packaging lane were REMOVED from the tree and are recorded in
+// docs/retired.md. This contract now pins the REMOVAL so nothing of the
+// retired subsystem can drift back in silently — the same fail-closed
+// posture the iOS lane retirement introduced (run 45323044820).
 
 import (
 	"os"
@@ -23,80 +18,48 @@ import (
 	"testing"
 )
 
-// mobileToolchainPin is the exact golang.org/x/mobile version the
-// gomobile/gobind CLI tools are installed from in both mobile lanes
-// (verified through the module proxy; GoVersion 1.26.0 — compatible with
-// the pinned Go 1.27.4 toolchain; its graph resolves golang.org/x/tools
-// v0.53.0. gomobile and gobind build successfully from it under Go
-// 1.27.4).
-const mobileToolchainPin = "v0.0.0-20261117202452-47699113848a"
+// TestMobileShellAndAndroidLaneRetired fails if any part of the retired
+// go-gui mobile subsystem reappears in the module, the platform matrix or
+// the build scripts.
+func TestMobileShellAndAndroidLaneRetired(t *testing.T) {
+	t.Chdir(moduleRootDir(t))
 
-// retiredMobileGraphVersion is the stale graph-resolved version that
-// caused run 44306343338's Android failure.
-const retiredMobileGraphVersion = "v0.0.0-20231127183840-76ac6878050a"
-
-func TestMobileToolchainPin(t *testing.T) {
-	root := findRepoRoot(t)
-
-	// 1. (Amended 2026-11-21) go.mod MUST carry the x/mobile pin at the
-	// EXACT lane version, AND the import must be real: the Android
-	// entrypoint imports the runtime, so an absent pin breaks the build
-	// and an unused pin would re-open the run-44378562071 tidy drift.
-	// Both sides of the invariant are pinned here; the tidy-canonical
-	// state itself is checked against the live toolchain by
-	// scripts/ci/module-integrity.sh.
-	data, err := os.ReadFile(filepath.Join(root, "go.mod"))
+	// 1. go.mod must NOT carry the mobile runtime pin anymore.
+	mod, err := os.ReadFile("go.mod")
 	if err != nil {
 		t.Fatalf("read go.mod: %v", err)
 	}
 
-	mod := string(data)
-
-	pinLine := "golang.org/x/mobile " + mobileToolchainPin
-	if !strings.Contains(mod, pinLine) {
-		t.Fatalf("go.mod must pin golang.org/x/mobile at the exact lane version %s — the Android entrypoint (cmd/sheytan-mobile/mobile_android_main.go) imports the runtime; a missing or drifting pin re-opens the run 44378562071 tidy drift", mobileToolchainPin)
+	for _, banned := range []string{"golang.org/x/mobile", "github.com/go-gui-org/go-gui", "github.com/gogpu/gogpu", "github.com/go-webgpu/goffi"} {
+		if strings.Contains(string(mod), banned) {
+			t.Errorf("go.mod still references retired module %q — the Go-GUI/gogpu removal (docs/retired.md) must not drift back", banned)
+		}
 	}
 
-	entrypoint, err := os.ReadFile(filepath.Join(root, filepath.FromSlash("cmd/sheytan-mobile/mobile_android_main.go")))
+	// 2. The retired trees must stay absent.
+	for _, bannedPath := range []string{
+		"cmd/sheytan-mobile",
+		"cmd/sheytan-renderprobe",
+		"ui/gogui",
+		"scripts/build/android.sh",
+		"experiments/ui-engine-poc/go-gui",
+		"experiments/ui-engine-poc/gogpu",
+	} {
+		if _, err := os.Stat(bannedPath); err == nil {
+			t.Errorf("retired path %q exists in the tree — remove it (docs/retired.md)", bannedPath)
+		}
+	}
+
+	// 3. The platform build must NOT declare the retired android-arm64
+	// lane or install the gomobile toolchain.
+	workflow, err := os.ReadFile(filepath.Join(".github", "workflows", "build.yml"))
 	if err != nil {
-		t.Fatalf("read the Android entrypoint: %v", err)
-	}
-	if !strings.Contains(string(entrypoint), `"golang.org/x/mobile/app"`) {
-		t.Fatalf("go.mod carries the x/mobile pin but cmd/sheytan-mobile/mobile_android_main.go no longer imports golang.org/x/mobile/app — an unused pin re-opens the run 44378562071 tidy drift; move the pin back into the lane scripts")
+		t.Fatalf("read build.yml: %v", err)
 	}
 
-	if strings.Contains(mod, retiredMobileGraphVersion) {
-		t.Fatalf("go.mod still references the retired graph version %s — it pulls golang.org/x/tools v0.16.0 (broken under Go 1.27.4)", retiredMobileGraphVersion)
-	}
-
-	// 2. Both mobile lanes install the CLI tools at the EXACT recorded
-	// pin (never @latest, never module-graph re-resolution). The CI
-	// consolidation moved the lanes to the scripts/build/ dispatch
-	// scripts.
-	for _, lane := range []string{androidLaneRelPath} {
-		text, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(lane)))
-		if err != nil {
-			t.Fatalf("read %s: %v", lane, err)
+	for _, banned := range []string{"android-arm64", "gomobile", "gobind", "cmd/sheytan-mobile"} {
+		if strings.Contains(string(workflow), banned) {
+			t.Errorf("build.yml still references the retired Android lane token %q — the lane was removed with the go-gui mobile shell (docs/retired.md)", banned)
 		}
-
-		workflow := string(text)
-
-		if !strings.Contains(workflow, `mobilePin="`+mobileToolchainPin+`"`) {
-			t.Errorf("%s lost the exact mobile toolchain pin %s — a moving version re-opens the x/tools v0.16.0 tokeninternal compile failure", lane, mobileToolchainPin)
-		}
-
-		if !strings.Contains(workflow, `go install "golang.org/x/mobile/cmd/gomobile@${mobilePin}"`) ||
-			!strings.Contains(workflow, `go install "golang.org/x/mobile/cmd/gobind@${mobilePin}"`) {
-			t.Errorf("%s must install gomobile and gobind at the exact ${mobilePin} version", lane)
-		}
-
-		if strings.Contains(workflow, "gomobile@latest") || strings.Contains(workflow, "gobind@latest") {
-			t.Errorf("%s installs the mobile toolchain with @latest — the version authority is the exact recorded pin", lane)
-		}
-
-		// (Amended 2026-11-21: the module IS in the graph now — the
-		// entrypoint imports it — so the old "go list -m would fail"
-		// prohibition no longer applies. The lane pin equality above is
-		// the binding contract.)
 	}
 }

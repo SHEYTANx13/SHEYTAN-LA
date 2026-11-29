@@ -137,11 +137,10 @@ case "$phase" in
 
   headless-tests)
     # Run 45165536396 repair: the gate must never download modules
-    # lazily — the macos-x64 lane's lazy proxy fetches (gogpu/wgpu
-    # family) timed out mid-gate and the suite failed as an opaque build
-    # failure with zero test-failure records. The bounded-retry prefetch
-    # (scripts/ci/module-preflight.sh) runs FIRST and fails closed with
-    # the exact captured proxy error.
+    # lazily — a lane's lazy proxy fetch timed out mid-gate and the suite
+    # failed as an opaque build failure with zero test-failure records.
+    # The bounded-retry prefetch (scripts/ci/module-preflight.sh) runs
+    # FIRST and fails closed with the exact captured proxy error.
     if ! bash scripts/ci/module-preflight.sh "${TARGET}"; then
       fail_gate "Module prefetch (darwin/${GOARCH_VALUE})" "module prefetch failed on darwin/${GOARCH_VALUE} — the exact proxy error is in ci-logs/${TARGET}-module-preflight.log and in this step log"
     fi

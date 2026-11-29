@@ -31,10 +31,8 @@ import (
 // toolkit into a package's link graph.
 var presentationImportPrefixes = []string{
 	"fyne.io/fyne",
-	"github.com/go-gui-org/go-gui",
 	"github.com/wailsapp/wails",
 	"github.com/SHEYTANx13/SHEYTAN-LA/ui/fyne",
-	"github.com/SHEYTANx13/SHEYTAN-LA/ui/gogui",
 }
 
 // presentationFreeExceptions are the presentation SEAM packages - the only
@@ -54,8 +52,6 @@ func TestCorePackagesArePresentationFree(t *testing.T) {
 	// start a shell and are exempt.
 	offenders = append(offenders, scanPresentationImports(t, "cmd", map[string]bool{
 		"cmd/sheytan-local-agent": true,
-		"cmd/sheytan-mobile":      true,
-		"cmd/sheytan-renderprobe": true,
 		"cmd/printversion":        true,
 		"cmd/shtn-perf":           true,
 	})...)

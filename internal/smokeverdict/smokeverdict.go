@@ -40,7 +40,9 @@ import "strings"
 // TWO shell eras carry the same three-stage contract (handshake, first
 // core read, shutdown):
 //   - the named-pipe era: the shell client dialed the windows named pipe
-//     (ui/gogui bootstrap — the Android mobile shell today);
+//     (the retired go-gui shells; both removed 2026-11-29, see
+//     docs/retired.md — the smoke contract keeps accepting both eras so
+//     historical evidence records stay verifiable);
 //   - the web era (run 45634345922 flip): the desktop shell is the
 //     same-origin web shell — it owns NO client-side named-pipe dial, so
 //     the desktop's handshake-equivalent is the REAL first core read the

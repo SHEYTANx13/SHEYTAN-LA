@@ -1,17 +1,16 @@
 // Package webworkspace is the typed integration boundary for the Wails v3
-// Web Workspace capability (master work order for run 44457547289 §6):
-// a controlled, app-owned SECONDARY web workspace window for trusted
-// local web content on the desktop, sharing the same core services and
-// identity — never a competing primary shell, never a second application
-// instance, never a claim that Wails renders Go-Gui.
+// runtime (master work order for run 44457547289 §6): it hosts the
+// adaptive web shell (internal/webshell) as the PRIMARY window on every
+// desktop platform and, on top of that primary surface, the on-demand
+// secondary web workspace windows for trusted local content — never a
+// competing shell, never a second application instance.
 //
-// Integration mode (§6.2, decided by evidence): Wails v3 stable is
-// desktop-first (Windows, macOS, Linux) and there is NO proven native
-// child-WebView embedding path inside a Go-Gui-owned window across all
-// three desktop targets — so the capability ships as a MANAGED SECONDARY
-// WINDOW launched from the Go-Gui tab/command. On mobile the provider is
-// a typed unsupported capability (§6.2: mobile stays outside the stable
-// desktop compatibility contract).
+// Integration history (kept honest): the package was originally scoped as
+// a SECONDARY window beside the retired toolkit shells (the go-gui host
+// era); after the fyne retirement and the 2026-11-29 Go-GUI/GoGPU removal
+// (docs/retired.md) the web workspace host IS the production window host.
+// On mobile the provider is a typed unsupported capability (§6.2: mobile
+// stays outside the stable desktop compatibility contract).
 //
 // The Wails adapter is build-tagged (webworkspace) because the WebView
 // backends need the platform's native webkit headers at build time; the
@@ -38,8 +37,9 @@ var (
 
 // Mode names the integration shape shipped for the pinned Wails release.
 const (
-	// ModeManagedSecondaryWindow: Wails owns a secondary, app-launched
-	// window; the Go-Gui shell remains the sole primary shell.
+	// ModeManagedSecondaryWindow: Wails owns the window; the web shell is
+	// the primary surface and the workspace opens as the managed secondary
+	// window on top of it.
 	ModeManagedSecondaryWindow = "managed-secondary-window"
 
 	// ModeEmbeddedTab requires the proven child-WebView embedding path

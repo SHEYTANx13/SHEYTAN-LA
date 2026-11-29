@@ -13,19 +13,41 @@ func TestCatalogValidates(t *testing.T) {
 	}
 }
 
-// TestProductionIsFyneOnly: the promotion policy pins Fyne as the ONE
-// production renderer; nothing else is production until its gate passes.
-func TestProductionIsFyneOnly(t *testing.T) {
+// TestProductionIsWailsOnly: the promotion policy pins the Wails Web
+// Workspace as the ONE production renderer (the adaptive web shell is the
+// product UI on every desktop platform); nothing else is production until
+// its gate passes. Fyne is retired and unavailable.
+func TestProductionIsWailsOnly(t *testing.T) {
 	prod := ProductionIDs()
-	if len(prod) != 1 || prod[0] != Fyne {
-		t.Fatalf("production renderers = %v, want [fyne] only (a renderer is promoted ONLY through the promotion gate)", prod)
+	if len(prod) != 1 || prod[0] != WailsWebView {
+		t.Fatalf("production renderers = %v, want [wails-webview] only (a renderer is promoted ONLY through the promotion gate)", prod)
 	}
-	fyne, ok := Get(Fyne)
+	wails, ok := Get(WailsWebView)
 	if !ok {
-		t.Fatal("the fyne manifest is missing")
+		t.Fatal("the wails-webview manifest is missing")
 	}
-	if fyne.State != StateReady {
-		t.Fatalf("fyne runtime state is %q, want ready (the production shell)", fyne.State)
+	if wails.State != StateReady {
+		t.Fatalf("wails-webview runtime state is %q, want ready (the production shell)", wails.State)
+	}
+	if wails.Isolation != IsolationInProcess {
+		t.Fatalf("wails-webview isolation is %q, want in-process (the ONE Go core hosts the shell)", wails.Isolation)
+	}
+}
+
+// TestGoGuiAndGogpuRemoved (2026-11-29 owner direction: remove Go-GUI and
+// GoGPU completely): the retired manifests must NOT be in the catalog, and
+// their stable ids must resolve to NOTHING — reintroducing either engine
+// requires a new promotion pass, not a silent manifest re-add.
+func TestGoGuiAndGogpuRemoved(t *testing.T) {
+	for _, id := range []ID{GoGui, GoGPUUI} {
+		if _, ok := Get(id); ok {
+			t.Errorf("renderer %q is retired AND REMOVED — its manifest must not be in the catalog (docs/retired.md)", id)
+		}
+	}
+	for _, m := range Catalog() {
+		if m.ID == GoGui || m.ID == GoGPUUI {
+			t.Errorf("renderer %q found in the catalog walk", m.ID)
+		}
 	}
 }
 
@@ -41,35 +63,6 @@ func TestNoEngineClaimsMobileFromDesktop(t *testing.T) {
 			if p.Status == PlatformVerified {
 				t.Errorf("renderer %q claims VERIFIED %s/%s — mobile parity must never be claimed from desktop work", m.ID, p.OS, p.Arch)
 			}
-		}
-	}
-}
-
-// TestGoGuiAccessibilityCorrection: the stale "Windows accessibility
-// unimplemented" claim must NOT reappear — the corrected Native Platform
-// Matrix (Mike Ward, 16 Nov 2026) implements Windows UIA for Narrator/NVDA
-// on amd64/arm64, while the iOS gaps remain documented.
-func TestGoGuiAccessibilityCorrection(t *testing.T) {
-	m, ok := Get(GoGui)
-	if !ok {
-		t.Fatal("the gogui manifest is missing")
-	}
-	a11y, ok := m.Capabilities["a11y"]
-	if !ok {
-		t.Fatal("gogui manifest has no a11y capability")
-	}
-	for _, banned := range []string{"not implemented on Windows", "Windows accessibility unimplemented"} {
-		if contains(a11y.Detail, banned) || contains(m.Notes, banned) {
-			t.Errorf("gogui manifest repeats the stale claim %q (corrected upstream 2026-11-16)", banned)
-		}
-	}
-	if !contains(a11y.Detail, "UIA") || !contains(a11y.Detail, "Narrator") {
-		t.Errorf("gogui a11y detail must carry the corrected Windows UIA/Narrator-NVDA facts, got %q", a11y.Detail)
-	}
-	joined := joinGaps(m.KnownGaps)
-	for _, gap := range []string{"iOS accessibility", "iOS URI opening", "iOS autocorrect"} {
-		if !contains(joined, gap) {
-			t.Errorf("gogui known gaps must document %q (remaining upstream matrix gap)", gap)
 		}
 	}
 }
@@ -106,13 +99,17 @@ func TestEveryNonReadyStateHasReason(t *testing.T) {
 	}
 }
 
-// TestCatalogCoversTheMilestoneEngines: the four renderer-convergence
-// engines are all present.
-func TestCatalogCoversTheMilestoneEngines(t *testing.T) {
-	for _, id := range []ID{Fyne, GoGui, GoGPUUI, WailsWebView} {
+// TestCatalogCoversTheLivingEngines: the catalog carries exactly the two
+// living renderer identities — the retired Fyne record (truthful history)
+// and the production Wails Web Workspace.
+func TestCatalogCoversTheLivingEngines(t *testing.T) {
+	for _, id := range []ID{Fyne, WailsWebView} {
 		if _, ok := Get(id); !ok {
 			t.Errorf("engine %q missing from the catalog", id)
 		}
+	}
+	if got := len(Catalog()); got != 2 {
+		t.Fatalf("catalog carries %d manifests, want exactly 2 (fyne history + wails production)", got)
 	}
 }
 

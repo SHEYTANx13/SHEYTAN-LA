@@ -10,84 +10,60 @@ session; rewrite this note so it stays true.
 
 ---
 
-## CURRENT HANDOFF — run 46175462800 + CodeQL 46175462798 repair: the darwin suite and dead-owner contract green again, the CodeQL alert export hardened, the Windows palette overlay fixed, the console-flash spawn class closed (2026-11-29) — supersedes all handoffs below
+## CURRENT HANDOFF — CodeQL #366 provably closed, the CodeQL evidence surface fixed, Go-GUI/GoGPU removed, GUI Asset Creator + Builder Blueprint shipped (2026-11-29) — supersedes all handoffs below
 
-Read this BEFORE touching the darwin proc identity, the CodeQL export
-workflow or the web shell again. The decisive facts of this update:
+Read this BEFORE touching the web shell, the CodeQL workflow, the renderer
+registry or the asset surface again. The decisive facts:
 
-1. **DARWIN — THE POLICY SUITE AND THE DEAD-OWNER CONTRACT.** The
-   run-46175462800 hosted evidence carried exact failure messages:
-   (a) `TestSanitizePIDListPolicy` case 3 carried FOUR zeroes of 10
-   entries (40%) while the documented policy fails a >¼ majority typed —
-   a FIXTURE error (the test is darwin-only and never ran before being
-   pushed; linux suites cannot execute it). The fixture now carries 2 of
-   10 and the 40% list is its own fail-closed case. A linux-runnable
-   harness of the exact `sanitizePIDList` policy against the exact
-   fixture table is the local proof (all 9 cases green).
-   (b) `TestListeningProcessDeadOwnerRefused` died with "start-time
-   probe for pid 5614 returned 1 of 136 bytes" on BOTH lanes: a SHORT
-   non-negative `PROC_PIDTBSDINFO` answer with a cleared errno is the
-   kernel's degenerate mid-reap/mid-recycle answer; the fixed-size
-   flavor never answers short for a live inspectable process.
-   `processStartTimeImpl` (identity_darwin.go) now returns the typed
-   `ErrProcessNotFound` for it. `TestSanitizePIDListPolicy` and the
-   sanitize policy live in identity_darwin_path.go (pure Go, every
-   darwin build variant).
+1. **CODEQL #366 — THE QUERY SOURCE DECIDES.** The alert reopened because
+   the earlier "typed Map.get" claim was wrong: the taint configuration
+   (github/codeql, javascript/ql/lib/semmle/javascript/security/dataflow/)
+   explicitly tracks a user-controlled key through `Map.get(key)` into the
+   `maybe-non-function` state, and `CalleeAsSink` covers BARE variable
+   invocations (`not invk.getCallee() instanceof DotExpr`), excluding only
+   `foo.bar()` forms. The barrier that works is `FunctionCheck` — the
+   `typeof loader === "function"` guard now at app.js `show()`. Do NOT
+   replace it with a truthiness check, and do not route user-controlled
+   ids into bare calls anywhere else.
+2. **THE CODEQL RUN IS NOW A GATE ON OPEN ALERTS.** export-alert-report
+   ends with an open-alert verdict step (reads `SUMMARY BY STATE` from
+   reports/code-scanning-alerts.txt; any `open:` count > 0 fails the job;
+   a missing summary fails closed). The collector artifact is uploaded
+   with `archive: false` (ONE plain .txt) and mirrored into the step
+   summary. If the run goes red with an open alert, FIX THE SOURCE — do
+   not weaken the verdict.
+3. **GO-GUI / GoGPU ARE GONE — AND CONTRACT-PINNED GONE.** No `ui/gogui`,
+   `cmd/sheytan-mobile`, `cmd/sheytan-renderprobe`, `internal/render`,
+   `internal/renderstate`, `internal/renderboot`,
+   `internal/platform/providers_gogui.go`, no go-gui/gogpu/goffi/purego
+   module graph, no Android lane. releasecontract now FAILS on
+   reappearance; renderer registry test pins the removal; the webshell
+   registry contract pins the exact 10 primary + 5 utility IA (Go registry
+   == index.html sections == app.js REGISTRY — the ONE IA).
+4. **THE GUI ASSET CREATOR (`internal/assetforge` + view `assetforge`).**
+   The model proposes, the core validates: strict envelope
+   (DisallowUnknownFields + whole-payload), per-kind extensions, safe
+   paths, hard bounds, fail-closed SVG review (REJECT, never rewrite), a
+   validated 3D spec, and a deterministic three.js composer — model code
+   is NEVER executed. Grounding: Go palette extraction from a reference
+   picture (+ optional message-images vision path). Export: Go-composed
+   zip with the SHEYTAN license header + tag on every human-readable file.
+   The shell serves the vendored three.js at /vendor/three from the SAME
+   embedded pin the 3D Studio uses (no CDN, no import maps; the preview
+   orbit is first-party).
+5. **THE BUILDER BLUEPRINT (view `blueprint`).** The 0-to-100 guide lives
+   as first-party data in asset-adjacent module blueprint.js (prompt + Go
+   code + checkpoint per step, progress persisted). Keep steps aligned
+   with the repo's real architecture when the architecture changes.
+6. **THE LOADING LANGUAGE.** Boot splash + generation overlay share the
+   sigil stage (CSS 3D rings + pentagram); motion.css kills it under
+   prefers-reduced-motion. Do not add a second loading spinner.
 
-2. **CODEQL EXPORT — EVENTUAL CONSISTENCY.** The alert list is
-   eventually consistent while the five analyze legs' SARIF uploads are
-   still being indexed (the export job started 2 s after the go leg
-   ended in the failing run), and the workflow was UNCHANGED between the
-   passing and failing runs. The fetch now retries BOUNDED (3 attempts,
-   5 s apart) and the generator collapses byte-identical duplicate alert
-   records across pages (pagination shift, counted in the report);
-   conflicting duplicates and invalid records still fail closed. Fixtures
-   for all five generator classes are exercised locally.
-
-3. **WEB SHELL — THE HIDDEN-ATTRIBUTE RULE.** The palette backdrop's
-   author-origin `display: flex` overrode the UA `[hidden] { display:
-   none }` (author origin beats UA origin regardless of specificity) —
-   the command palette rendered ALWAYS VISIBLE over the whole shell: the
-   reported Windows "one search box that works above everything and
-   nothing else". `.palette-backdrop[hidden] { display: none }` in
-   panels.css re-enforces the state. When adding an overlay: never rely
-   on the UA rule for an element whose class carries a `display` value —
-   add the author `[hidden]` override.
-
-4. **WINDOWS CONSOLE FLASH — `proc.Hide` EVERYWHERE.** The proc package
-   contract ("use it everywhere the app spawns a subprocess") is now
-   actually universal at the console-flash sites: engine capability
-   probe, git indexing + lab diff, MCP stdio servers, custom-tool
-   execution, netsh firewall probes, rundll32 URL open, nvidia-smi GPU
-   probe. The deliberate "open terminal here" action stays the ONLY
-   visible console (directly user-requested). On Windows Hide sets
-   `CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP | HideWindow`; no-op
-   elsewhere.
-
-5. **ENGINE DISCOVERY/DOWNLOAD — VERIFIED, DO NOT REWRITE.** Tiered
-   discovery (Tier 0/1 boot path, Tier 2 bounded background scan via
-   Rediscover) imports an existing compatible engine BEFORE any
-   download; identity-based update skip (`EffectiveInstalledEngineTag`);
-   staged `.part` + HTTP-Range resume; byte-identical install dedupe;
-   install lock + lease. The "downloading engine …" x2 log lines are two
-   records of ONE staged download (caller entry + staged installer), not
-   two transfers. Shutdown-cancel warnings ("release list via API failed
-   … context canceled") during close are benign.
-
-Evidence class: local-static — gofmt clean; headless build + full
-internal suite green (linux/amd64, go1.27.4 == CI toolchain);
-windows/amd64 cross-vet of every touched package; `GOOS=darwin
-CGO_ENABLED=0 go vet ./internal/proc/`; the sanitize policy harness
-green; webshell + releasecontract green; CodeQL generator fixtures
-green; `node --check app.js`; workflows YAML-valid; lane scripts
-`bash -n` clean. NOT RUN locally: native darwin CGO compile/tests (no
-macOS SDK — the hosted darwin lanes remain the compile authority), the
-real WebView runtimes, the hosted platform build + CodeQL on the
-candidate (no remote operations authorized).
-
-Next actionable step: push the candidate (operator authorization
-required) and let the hosted platform build + CodeQL run on it. A green
-run on that exact state justifies the STEM delivery naming.
+Wails stays pinned at v3.1.0 and Go at the go.mod toolchain (go1.27.4 ==
+the CI setup-go pin) — unchanged, version-matched. Hosted verification on
+this candidate is NOT RUN (no push authorized): the status-naming policy
+therefore keeps the delivery RED until a hosted platform build + CodeQL
+run lands green on the exact final commit.
 
 ---
 

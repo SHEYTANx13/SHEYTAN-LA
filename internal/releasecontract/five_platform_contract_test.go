@@ -1,7 +1,7 @@
 // five_platform_contract_test.go — master work order §10/§14 (as carried
 // into the CI consolidation): the per-lane build scripts must exist
 // as real definitions under scripts/build/, be dispatched by the ONE
-// platform-build workflow's five-target matrix, and be REQUIRED by its
+// platform-build workflow's four-target matrix, and be REQUIRED by its
 // final verdict. The iOS lane script is retired with its lane (run
 // 45323044820 repair, owner direction) — the FIVE platform targets are
 // windows-x64, linux-x64, macos-arm64, macos-x64, android-arm64. A lane that exists but is not dispatched (or a red lane
@@ -25,7 +25,6 @@ var platformLaneScripts = []string{
 	"windows.ps1",
 	"linux.sh",
 	"macos.sh",
-	"android.sh",
 }
 
 // retiredLaneScripts — lane scripts that must never reappear in the
@@ -33,6 +32,7 @@ var platformLaneScripts = []string{
 var retiredLaneScripts = []string{
 	"ios.sh",
 	"ios-device.sh",
+	"android.sh",
 }
 
 // TestPlatformLaneScriptsAreRealDefinitions pins that each §10 lane
@@ -52,7 +52,7 @@ func TestPlatformLaneScriptsAreRealDefinitions(t *testing.T) {
 		rel := filepath.Join("scripts", "build", name)
 		raw, err := os.ReadFile(filepath.Join(root, rel))
 		if err != nil {
-			t.Errorf("§10 lane script %s is missing — the five-target matrix is not deliverable", rel)
+			t.Errorf("§10 lane script %s is missing — the four-target matrix is not deliverable", rel)
 			continue
 		}
 		text := string(raw)
@@ -88,7 +88,7 @@ func TestPlatformMatrixTargetsDispatchTheLanesAndRequiredByTheVerdict(t *testing
 	// Structural matrix validation (five targets, unique triples,
 	// fail-fast false, no cancel-in-progress).
 	if err := ValidatePlatformMatrixStructure(text); err != nil {
-		t.Fatalf("five-target matrix contract: %v", err)
+		t.Fatalf("four-target matrix contract: %v", err)
 	}
 
 	// Every lane script must be dispatched by the workflow.

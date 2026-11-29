@@ -534,8 +534,9 @@ else
 fi
 
 # 18. workflow shape contract (clause O, 2026-11-23 artifact policy) ----
-# The ONE consolidated platform-build workflow (build.yml): the SEVEN-target
-# matrix replaced the five reusable lanes; the collector uploads EXACTLY
+# The ONE consolidated platform-build workflow (build.yml): the FOUR-target
+# matrix replaced the five reusable lanes (the Android lane retired with
+# the go-gui mobile shell, 2026-11-29); the collector uploads EXACTLY
 # the ONE curated errors/warnings report (the owner reads the diagnosis
 # from the run page), and NO other evidence class (the diagnostics index,
 # raw logs, build evidence) is uploaded. The platform package upload is
@@ -569,11 +570,12 @@ grep -q 'name: Upload the errors/warnings report' "$workflow" || yml_ok=0
 # goes to the Actions step summary (local, not an artifact).
 grep -q 'Collector verdict (fail the job on coverage gaps)' "$workflow" || yml_ok=0
 grep -q 'GITHUB_STEP_SUMMARY' "$workflow" || yml_ok=0
-# Consolidation topology: each of the FIVE matrix targets defined EXACTLY
+# Consolidation topology: each of the FOUR matrix targets defined EXACTLY
 # ONCE in the single matrix.include list (the successor of the five
 # reusable-lane invocations; the iOS lanes are retired, run 45323044820
-# repair).
-for target in windows-x64 linux-x64 macos-arm64 macos-x64 android-arm64; do
+# repair; the Android lane is retired with the go-gui mobile shell,
+# 2026-11-29).
+for target in windows-x64 linux-x64 macos-arm64 macos-x64; do
   [ "$(grep -c "^[[:space:]]*- target: ${target}$" "$workflow")" = "1" ] || yml_ok=0
 done
 [ "$(grep -c '^      fail-fast: false$' "$workflow")" = "1" ] || yml_ok=0
@@ -602,7 +604,7 @@ grep -q 'dist/SHEYTAN-LA-ALPHA-linux-x64-portable.tar.gz' "$workflow" || yml_ok=
 grep -q 'GITHUB_JOB' "$collector" || grep -q 'CONSOLIDATE_SELF_JOB_NAME' "$collector" || yml_ok=0
 grep -q 'normalize_job_name' "$collector" || yml_ok=0
 if [ "$yml_ok" = 1 ]; then
-  ok "clause O: build.yml uploads ONLY the platform package (no build-evidence artifact remains; collector reports stay local); SEVEN matrix targets defined once each; collector wired fail-closed; retired names absent; self-detection wired"
+  ok "clause O: build.yml uploads ONLY the platform package (no build-evidence artifact remains; collector reports stay local); FOUR matrix targets defined once each; collector wired fail-closed; retired names absent; self-detection wired"
 else
   bad "workflow shape contract"
 fi

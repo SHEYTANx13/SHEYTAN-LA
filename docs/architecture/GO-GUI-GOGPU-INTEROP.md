@@ -1,3 +1,5 @@
+> **RETIRED AND REMOVED (2026-11-29).** This document is a historical decision record only. The Go-Gui shell stack and the GoGPU render stack were REMOVED from the tree by owner direction — see [`../retired.md`](../retired.md). Nothing here describes live code anymore; do not implement from this document.
+
 # Go-Gui / GoGPU Interop — Surface Separation Decision (v1.11.1)
 
 > Why the Go-Gui workspace POC and the GoGPU surface POC run as SEPARATE

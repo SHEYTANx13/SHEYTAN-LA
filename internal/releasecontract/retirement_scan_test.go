@@ -59,6 +59,18 @@ func isMarkdownDoc(name string) bool {
 func walkLiveTree(root string, relRoots []string, visit func(path string, d os.DirEntry) error) error {
 	for _, top := range relRoots {
 		base := filepath.Join(root, top)
+		// A root that no longer exists is a LEGITIMATE state (the ui/ tree
+		// left the repository with the retired shell stacks) — not a scan
+		// failure. Skip it; the retirement contract for those trees is
+		// carried by the dedicated absence tests instead.
+		if _, statErr := os.Stat(base); statErr != nil {
+			if os.IsNotExist(statErr) {
+				continue
+			}
+
+			return statErr
+		}
+
 		err := filepath.WalkDir(base, func(path string, d os.DirEntry, err error) error {
 			if err != nil {
 				return err

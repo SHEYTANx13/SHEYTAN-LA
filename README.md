@@ -4,9 +4,9 @@
 
 > The model proposes. The tools execute. The laboratory verifies.
 
-SHEYTAN-LA is a full-featured local AI agent designed to work like the popular free and paid cloud agents you already know — chat, tools, long-horizon goals, memory, research, coding, automations — except everything stays on your computer. No account required. No data leaves your machine unless you explicitly enable a remote provider.
+SHEYTAN-LA is a full-featured local AI agent designed to work like the popular free and paid cloud agents you already know — chat, tools, long-horizon goals, memory, research, coding, automations, a GUI Asset Creator that forges reviewable web assets (SVG marks, UI/UX kits, web components, three.js 3D scenes) with exportable 4K quality, and a built-in Builder Blueprint that teaches you how to build a laboratory like this one from 0 to 100 with your desired AI — except everything stays on your computer. No account required. No data leaves your machine unless you explicitly enable a remote provider.
 
-One Go process owns the entire runtime (runs, tools, sessions, memory, approvals, policy). The desktop is a single native Go + Fyne application running in-process against that core over a secured per-user local IPC channel. Rich content that benefits from browser-grade rendering (markdown, code, diffs, tables, chart specifications) can additionally be opened on demand in a browser-hosted **Web Workspace** — a read-only viewer over the same Go-owned presentation contract, with the same loopback-only, per-launch-token, strict-CSP boundary as the 3D Studio. The native shell always renders first and never depends on the browser. Managed llama.cpp inference, an optional native C++ engine path, controlled tools, isolated coding workspaces, Net Search, memory, recall, objective verification, and a Runtime Governor that continuously understands the machine and keeps the host responsive.
+One Go process owns the entire runtime (runs, tools, sessions, memory, approvals, policy). The desktop is the adaptive web shell (HTML/CSS/vanilla JS) rendered in a native window by the Wails v3 web workspace host, running in-process against that core on one same-origin surface. Rich content that benefits from browser-grade rendering (markdown, code, diffs, tables, chart specifications) can additionally be opened on demand in a browser-hosted **Web Workspace** — a read-only viewer over the same Go-owned presentation contract, with the same loopback-only, per-launch-token, strict-CSP boundary as the 3D Studio. The native shell always renders first and never depends on the browser. Managed llama.cpp inference, an optional native C++ engine path, controlled tools, isolated coding workspaces, Net Search, memory, recall, objective verification, and a Runtime Governor that continuously understands the machine and keeps the host responsive.
 
 **This software is the sole original work of the Licensor (SHEYTAN and Parsaetak).** It was conceived, designed, implemented, and iterated entirely on a personal home device. The great majority of the development work was performed without a traditional IDE — by coordinating multiple free web-based AI agents that read the repository, plan changes, edit files, run verification, and produce commits for human review. No corporate team, no external contractors, no institutional funding.
 
@@ -15,24 +15,18 @@ One Go process owns the entire runtime (runs, tools, sessions, memory, approvals
 > **Product stage: ALPHA.** The numeric build identifier (1.11.1) is
 > internal metadata; the user-facing identity is SHEYTAN-LA ALPHA.
 >
-> **Honest five-platform status (run 45323044820 repair candidate,
-> 2026-11-24):** the headless core suite and the release/scope contract
-> suites are verified locally on linux/amd64 (Go 1.27.4); the CI
-> topology is ONE platform-build workflow with a FIVE-target matrix.
-> Windows x64, Linux x64, macOS (arm64/x64) and Android arm64
-> (debug-signed `SHEYTAN-LA-ALPHA-android-arm64.apk` via gomobile
-> build) build in CI, but **hosted execution for this candidate is NOT
-> RUN** — no push has been authorized; platform test packages are
-> produced only by lanes whose gates actually pass on hosted runners.
-> Portable archives only; there are no installers. The iOS lanes are
-> RETIRED this update (owner direction: iOS is not a current delivery
-> target — `docs/retired.md`). The desktop shell is the Fyne UI
-> (49 files); the Go-Gui primary-shell migration stays authorized
-> DIRECTION with recorded blockers (`docs/ROADMAP.md`), not shipped
-> functionality. Known platform limitations (ad-hoc macOS signing,
-> debug-signed Android via gomobile build, no emulator/device smoke on
-> hosted runners) are stated by the lanes themselves, never papered
-> over.
+> **Honest four-platform status (2026-11-29 update):** the headless
+> core suite and the release/contract suites are verified locally on
+> linux/amd64 (Go 1.27.4); the CI topology is ONE platform-build
+> workflow with a FOUR-target matrix — Windows x64, Linux x64 and macOS
+> (arm64/x64) — but **hosted execution for this candidate is NOT RUN**
+> (no push has been authorized). Portable archives only; there are no
+> installers. The iOS lanes are RETIRED (owner direction —
+> `docs/retired.md`), and the Android lane was retired WITH the go-gui
+> mobile shell in the same 2026-11-29 removal (owner direction:
+> "Remove Go-GUI and gogpu completely" — `docs/retired.md`). The
+> desktop shell is the adaptive web shell (internal/webshell) rendered
+> by the Wails v3 web workspace host — the ONE production UI.
 
 Licensed under a conservative mixed model — Apache-2.0 for explicitly designated open components, the **Proprietary License** for SHEYTAN-specific material. The complete licensing picture lives in `LICENSE.md`.
 
@@ -59,7 +53,7 @@ The product is Windows-first and local-first. Computation, memory, and knowledge
 
 ### Architecture in one paragraph
 
-One Go process owns the runtime: a single engine lifecycle over managed llama.cpp (with the native C++ engine as a validated alternative path), one run lifecycle (fresh and resumed runs share one registry, one hub, one authoritative state), one session store, one tool registry, one scheduler, one downloader, one installer/update path, and one memory authority. The UI is the single Go + Fyne application (`ui/fyne`) running as an in-process client of the same core over the secured local IPC endpoint — no second UI implementation, no embedded browser, no Qt runtime; the on-demand Web Workspace and the 3D Studio are read-only browser-hosted viewers over Go-owned data, not second applications. A Runtime Governor folds live-pressure telemetry into a policy authority; it owns policy only; every action stays with its existing subsystem. Full truth: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). When something misbehaves, start with [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md) — symptom → likely cause → safe diagnostic → recovery, including where the log files live.
+One Go process owns the runtime: a single engine lifecycle over managed llama.cpp (with the native C++ engine as a validated alternative path), one run lifecycle (fresh and resumed runs share one registry, one hub, one authoritative state), one session store, one tool registry, one scheduler, one downloader, one installer/update path, and one memory authority. The UI is the adaptive web shell (`internal/webshell`) — HTML/CSS/vanilla JS served on ONE same-origin surface and rendered by the Wails v3 web workspace host, the production desktop window on every platform; there is no second UI toolkit, no Qt runtime; the on-demand Web Workspace and the 3D Studio are read-only browser-hosted viewers over Go-owned data, not second applications. A Runtime Governor folds live-pressure telemetry into a policy authority; it owns policy only; every action stays with its existing subsystem. Full truth: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). When something misbehaves, start with [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md) — symptom → likely cause → safe diagnostic → recovery, including where the log files live.
 
 ### Deterministic data analysis
 
@@ -111,6 +105,8 @@ The following are implemented and verified in this repository:
 - Pause / edit / resume with durable checkpoints, edit journaling, restart recovery, and one authoritative run
 - Sessions, memory, recall, skills, repository indexing, research, browser, sandbox, custom tools, coding lab, automations
 - Optional 3D Studio — a read-only 3D map of the live system topology rendered with a locally embedded Three.js release in the user’s browser (loopback-only bind, per-launch fragment token, strict CSP, zero commands, honest textual fallback without WebGL). Full contract: [`docs/3dstudio.md`](docs/3dstudio.md)
+- GUI Asset Creator — ask the local engines for web assets from one prompt panel: SVG marks, UI/UX kits (the designated UI/UX section), vanilla web components and three.js 3D scenes. Model output is never trusted: a strict JSON envelope, bounded paths and sizes, a fail-closed SVG safety review and a validated scene spec; the laboratory composes the three.js module itself. Reference pictures ground the generation through a deterministic Go-extracted palette (plus the vision path when the engine exposes one). Exports: copy, 4K PNG, and ONE .zip bundle (files + manifest + README + SHEYTAN license) — all under the SHEYTAN license and tag, in the hellish red theme, touch-friendly.
+- Builder Blueprint — the 0-to-100 interactive guide for building a laboratory like this one with your desired AI: sixteen steps, each with the exact prompt to send, the Go code it should produce, and the checkpoint that proves it (progress persisted per shell).
 - On-demand Web Workspace — a read-only rich-content viewer (markdown, code, diffs, tables, chart specifications) issued through the versioned Go presentation contract; loopback-only bind, per-launch fragment token, strict CSP, offline embedded assets, zero command endpoints; unknown content kinds degrade to safe raw data
 - Session-list generation guard — every list write goes through one monotonic generation so stale responses can neither resurrect a deleted session nor drop a created one
 - Recoverable session deletion (v1.11.1) — deleting a session moves it into a local trash with a metadata tombstone; restore brings it back with messages and sidecars intact, and permanent purge is a separate explicit second step. Full contract: [`docs/architecture/CONTENT-INTEGRITY.md`](docs/architecture/CONTENT-INTEGRITY.md)
@@ -123,7 +119,7 @@ The following are implemented and verified in this repository:
 - Runtime Governor policy loop with deterministic explanations
 - Runtime self-model for capability questions, composed from the live registry and the parsed model card
 
-Windows CI runs the full Go build/test/smoke gates (MSYS2 UCRT64 CGO for the Fyne desktop binary). Linux CI runs the headless gates plus the Fyne UI suite, the real-window Xvfb smoke and the real-window resize smoke (the full logical-size matrix through the same graceful close path). **Neither is a claim of physical-PC runtime verification** — CI is CI. Every run consolidates all job logs into one plain-text artifact, and every job emits a machine-readable `ci-logs/diagnostics-index.json` (gate sequence + log inventory).
+Windows CI runs the full Go build/test/smoke gates (UCRT64 CGO for the web-shell desktop binary). Linux CI runs the headless gates plus the WebKitGTK desktop build and the real-window Xvfb smoke. **Neither is a claim of physical-PC runtime verification** — CI is CI. Every run consolidates all job logs into one plain-text artifact, and every job emits a machine-readable `ci-logs/diagnostics-index.json` (gate sequence + log inventory).
 
 ---
 
@@ -138,21 +134,22 @@ Models are managed in-app (the downloader is the single download authority). GGU
 
 ### Build from source
 
-One toolchain, no Node. Requires Go 1.26+ and the Fyne native build prerequisites:
+One toolchain, no Node. Requires Go 1.26+ and the desktop build prerequisites:
 
 - C compiler (gcc / MinGW-w64 / MSVC)
 - `pkg-config`
 - Desktop graphics development libraries
 
-  - Linux: `libgl1-mesa-dev`, `xorg-dev` components including `libxxf86vm-dev`, `libwayland-dev`, `libxkbcommon-dev`
-  - Windows: MSYS2 MinGW-w64 packages (UCRT64) per docs.fyne.io
+  - Linux: `libgtk-3-dev`, `libwebkit2gtk-4.1-dev` plus the X11/OpenGL dev set the WebKitGTK build consumes
+  - Windows: WebView2 runtime — beyond a C toolchain no extra dev packages
+  - macOS: the Xcode toolchain
 
 ```bash
 go build ./cmd/sheytan-local-agent          # desktop binary
 go build -tags headless ./cmd/sheytan-local-agent  # API-only variant
 ```
 
-The UI codebase is portable to Android/iOS by architecture (Fyne targets both), but shipping those platforms requires their SDKs/toolchains and is not claimed as verified here.
+Mobile targets are retired (docs/retired.md); Wails mobile support remains experimental upstream and is not claimed.
 
 ---
 
@@ -171,7 +168,6 @@ Live configuration is one concurrency-safe source (`config.Source`) shared by ev
 - The engine is supervised machinery: it boots on first use, restarts after engine-affecting changes, and recovers on its own. The UI represents its state.
 - CI (Windows and Linux) is build/test evidence, not physical-host runtime evidence.
 - SHEYTAN-Engine.go (`internal/engine`) is a verified CPU reference vertical slice (real kernels over a deterministic fixture model). Real pretrained checkpoints, GGUF/LiteRT-LM execution, GPU/NPU backends and every comparative performance claim are NOT part of this ALPHA — see [`docs/architecture/sheytan-engine-architecture.md`](docs/architecture/sheytan-engine-architecture.md).
-- The Android APK builds through the pinned `gomobile build` (verified structurally: manifest, dex, arm64-v8a native library, gomobile debug certificate); no emulator or physical-device launch is claimed.
 - Future roadmap items (advanced computer-use, evaluation framework, multi-model routing, etc.) are not implemented. See [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 ---

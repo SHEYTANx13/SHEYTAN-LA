@@ -3,8 +3,6 @@ package webshell
 import (
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"regexp"
 	"strings"
 	"testing"
 )
@@ -24,64 +22,48 @@ func TestAssetsEmbedded(t *testing.T) {
 	}
 }
 
-// TestRegistryMirrorsNativeIA pins the web shell's workspace registry to
-// the ONE canonical IA the native mirror shell derives its rail, compact
-// strip and shortcut maps from (ui/gogui/shell.go primaryViews +
-// subPanels). The fyne shell is RETIRED (run 45634345922 update: the web
-// host is the primary window on every desktop platform); the go-gui
-// mirror remains the native cross-check. The ids AND the order must
-// match — order is the rail order and the Ctrl+number shortcut order.
-func TestRegistryMirrorsNativeIA(t *testing.T) {
-	raw, err := os.ReadFile("../../ui/gogui/shell.go")
-	if err != nil {
-		t.Skipf("native mirror shell source unavailable in this checkout layout: %v", err)
+// TestRegistryIsTheOneIA pins the web shell's workspace registry to the
+// ONE canonical IA. Since 2026-11-29 this package IS the only registry
+// (the native mirror shell ui/gogui was removed, docs/retired.md), so the
+// ids and the order are pinned here EXACTLY — order is the rail order and
+// the Ctrl+number shortcut order. The asset payloads mirror-check their
+// side in TestShellAssetContract.
+func TestRegistryIsTheOneIA(t *testing.T) {
+	wantPrimary := []string{
+		"chat", "agent", "workspace", "lab", "automation",
+		"system", "settings", "studio", "assetforge", "engines",
 	}
-
-	primaryRe := regexp.MustCompile(`\{"([a-z]+)", "[^"]+", build\w+\}`)
-
-	var nativePrimary, nativeUtility []string
-	inUtility := false
-
-	for _, line := range strings.Split(string(raw), "\n") {
-		if strings.Contains(line, "subPanels = ") {
-			inUtility = true
-		}
-
-		m := primaryRe.FindStringSubmatch(line)
-		if m == nil {
-			continue
-		}
-
-		if inUtility {
-			nativeUtility = append(nativeUtility, m[1])
-		} else {
-			nativePrimary = append(nativePrimary, m[1])
-		}
-	}
-
-	if len(nativePrimary) == 0 || len(nativeUtility) == 0 {
-		t.Skipf("the native registry shape changed — re-pin this contract (primary=%v utility=%v)", nativePrimary, nativeUtility)
+	wantUtility := []string{
+		"history", "models", "tools", "blueprint", "logs",
 	}
 
 	gotPrimary := Workspaces()
-	if len(gotPrimary) != len(nativePrimary) {
-		t.Fatalf("primary registry: web shell has %d entries (%v), native shell has %d (%v)", len(gotPrimary), gotPrimary, len(nativePrimary), nativePrimary)
+	if len(gotPrimary) != len(wantPrimary) {
+		t.Fatalf("primary registry has %d entries (%v), want %d (%v)", len(gotPrimary), gotPrimary, len(wantPrimary), wantPrimary)
 	}
 
 	for i, w := range gotPrimary {
-		if w.ID != nativePrimary[i] {
-			t.Fatalf("primary registry order diverged at %d: web shell %q, native %q — ONE IA means ONE order", i, w.ID, nativePrimary[i])
+		if w.ID != wantPrimary[i] {
+			t.Fatalf("primary registry order diverged at %d: got %q, want %q — ONE IA means ONE order", i, w.ID, wantPrimary[i])
+		}
+
+		if w.Kind != KindPrimary {
+			t.Fatalf("primary entry %q carries kind %q", w.ID, w.Kind)
 		}
 	}
 
 	gotUtility := Utilities()
-	if len(gotUtility) != len(nativeUtility) {
-		t.Fatalf("utility registry: web shell has %d entries (%v), native shell has %d (%v)", len(gotUtility), gotUtility, len(nativeUtility), nativeUtility)
+	if len(gotUtility) != len(wantUtility) {
+		t.Fatalf("utility registry has %d entries (%v), want %d (%v)", len(gotUtility), gotUtility, len(wantUtility), wantUtility)
 	}
 
 	for i, w := range gotUtility {
-		if w.ID != nativeUtility[i] {
-			t.Fatalf("utility registry order diverged at %d: web shell %q, native %q", i, w.ID, nativeUtility[i])
+		if w.ID != wantUtility[i] {
+			t.Fatalf("utility registry order diverged at %d: got %q, want %q", i, w.ID, wantUtility[i])
+		}
+
+		if w.Kind != KindUtility {
+			t.Fatalf("utility entry %q carries kind %q", w.ID, w.Kind)
 		}
 	}
 }
@@ -127,6 +109,8 @@ var cssElementFiles = []string{
 	"css/chat.css",
 	"css/panels.css",
 	"css/loading.css",
+	"css/assetforge.css",
+	"css/blueprint.css",
 	"css/system.css",
 	"css/adaptive.css",
 	"css/motion.css",
@@ -340,5 +324,28 @@ func TestHandlerServesAndSecures(t *testing.T) {
 	Handler(nil).ServeHTTP(rec2, httptest.NewRequest(http.MethodGet, "/", nil))
 	if rec2.Code != http.StatusOK {
 		t.Fatalf("nil-API mode must still serve the shell, got %d", rec2.Code)
+	}
+
+	// The vendored three.js mount: exact-name allowlist, same origin, no
+	// path oracle, honest 404.
+	rec = get("/vendor/three/three.module.js")
+	if rec.Code != http.StatusOK || !strings.HasPrefix(rec.Header().Get("Content-Type"), "text/javascript") {
+		t.Fatalf("/vendor/three/three.module.js must serve as javascript, got %d %q", rec.Code, rec.Header().Get("Content-Type"))
+	}
+
+	if len(rec.Body.String()) < 100000 {
+		t.Fatalf("the vendored three.module.js is suspiciously small (%d bytes)", rec.Body.Len())
+	}
+
+	if rec := get("/vendor/three/OrbitControls.js"); rec.Code != http.StatusOK {
+		t.Fatalf("/vendor/three/OrbitControls.js must serve, got %d", rec.Code)
+	}
+
+	if rec := get("/vendor/three/../go.mod"); rec.Code != http.StatusNotFound || strings.Contains(rec.Body.String(), "module github.com/") {
+		t.Fatalf("the vendor mount must not be a path oracle, got %d", rec.Code)
+	}
+
+	if rec := get("/vendor/three/not-a-file.js"); rec.Code != http.StatusNotFound {
+		t.Fatalf("unknown vendor names must answer 404, got %d", rec.Code)
 	}
 }

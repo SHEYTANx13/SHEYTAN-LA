@@ -19,7 +19,7 @@
 #
 # Usage: linux.sh <phase>
 #   gofmt | headless-tests | release-contract | race | stress | fixtures |
-#   catalog-freshness | version | prereqs | ui-tests | build |
+#   catalog-freshness | version | prereqs | build |
 #   build-info-probe | verify-elf | smoke | build-info | archive |
 #   verify-archive
 set -euo pipefail
@@ -172,9 +172,8 @@ case "$phase" in
 
   version)
     # APP_VERSION derives from the ONE Go authority (internal/config
-    # AppVersion) via the CGO-free resolver (run #54 root cause: the
-    # full agent binary needs the Fyne CGO toolchain, which the version
-    # step must never require).
+    # AppVersion) via the CGO-free resolver (the resolver must never
+    # require the desktop CGO toolchain).
     set +e
     raw="$(CGO_ENABLED=0 go run ./cmd/printversion --plain 2>&1)"
     rc=$?
@@ -194,9 +193,11 @@ case "$phase" in
     ;;
 
   prereqs)
-    # The HONEST dependency contract for the WebKitGTK-backed web-shell CGO desktop
-    # build + the Xvfb smoke (no Qt, no Node, no GTK4; webkit2gtk-4.1 is
-    # the WebKit backend the web workspace v3 runtime links on Linux).
+    # The HONEST dependency contract for the WebKitGTK-backed web-shell
+    # CGO desktop build + the Xvfb smoke (no Qt, no Node, no GTK4;
+    # webkit2gtk-4.1 is the WebKit backend the web workspace v3 runtime
+    # links on Linux). The X11/OpenGL dev set stays: the WebKitGTK build
+    # headers and the Xvfb smoke still consume it.
     sudo apt-get update -q
     sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q \
       gcc pkg-config \
@@ -209,26 +210,13 @@ case "$phase" in
     echo "gl pkg-config version: $(pkg-config --modversion gl)"
     ;;
 
-  ui-tests)
-    # The UI suite runs ONLY on the linux-x64 lane (the ubuntu host has
-    # Xvfb available for the Fyne gates).
-    if ! go test ./ui/... -count=1 -timeout "${GO_TEST_TIMEOUT}" 2>&1 | tee ci-logs/linux-ui-tests.log; then
-      fail_gate "Fyne UI suite (linux/amd64)" "the Fyne UI suite failed on linux/amd64"
-    fi
-    ;;
-
   build)
     mkdir -p "${STAGE}/${LINUX_PKG_ROOT}"
-    # Run 44547031698 §3.2: the pinned goffi v0.6.8 documents that a
-    # binary containing goffi AND other cgo code (go-gl, purego, the
-    # WebKitGTK backend) fails to link on Linux with "unhandled
-    # relocation ... (SDYNIMPORT)" (goffi issue #72; macOS and Windows
-    # are not affected). The Linux desktop build therefore EXCLUDES the
-    # gogpu adapter through the -tags nogogpu seam (internal/desktop:
-    # the render-verification wiring publishes the honest not-wired
-    # observation) and ships the web-shell primary window. The combined
-    # gogpu link regression proof runs on the macOS/Windows lanes, where
-    # upstream documents the combination as supported.
+    # 2026-11-29 (Go-GUI/GoGPU removal): the module carries ONE link
+    # graph now — the goffi/purego fakecgo collision that forced the old
+    # -tags nogogpu seam and the combined-link probe was carried by
+    # exactly those stacks (docs/retired.md). The desktop build links the
+    # web-shell primary window with no tag exclusions.
     # Run 45716559459 root cause: the pinned github.com/wailsapp/wails
     # v3.1.0 DEFAULT linux cgo backend compiles against
     # `gtk4 webkitgtk-6.0` (pkg/application/linux_cgo.go); the
@@ -237,25 +225,10 @@ case "$phase" in
     # (pkg/application/linux_cgo_gtk3.go). Without the tag the desktop
     # build fails at pkg-config ("gtk4 not found") exactly as the hosted
     # linux lane did.
-    if ! go build -trimpath -tags nogogpu,webworkspace,gtk3 -o "${STAGE}/${LINUX_PKG_ROOT}/SHEYTAN-LA" ./cmd/sheytan-local-agent; then
+    if ! go build -trimpath -tags webworkspace,gtk3 -o "${STAGE}/${LINUX_PKG_ROOT}/SHEYTAN-LA" ./cmd/sheytan-local-agent; then
       fail_gate "Build the full desktop application (native linux/amd64)" "the linux/amd64 desktop build failed"
     fi
     chmod +x "${STAGE}/${LINUX_PKG_ROOT}/SHEYTAN-LA"
-    # Run 44547031698 §3.7.4/§3.7.5: the combined go-gui+gogpu link
-    # regression proof. ONE binary imports BOTH stacks (purego + goffi);
-    # under CGO_ENABLED=0 their fakecgo copies duplicate _cgo_init unless
-    # goffi's documented Workaround A (-tags nofakecgo) is applied. The
-    # probe links and runs here on every CI build so the documented
-    # configuration can never silently regress. (The CGO=1 desktop binary
-    # itself carries fyne+gogpu on the macOS/Windows lanes, where goffi
-    # documents the combination as supported.)
-    if ! CGO_ENABLED=0 go build -tags nofakecgo -o dist/linux/sheytan-renderprobe ./cmd/sheytan-renderprobe; then
-      fail_gate "Build the full desktop application (native linux/amd64)" "the combined go-gui+gogpu link probe failed (CGO_ENABLED=0 -tags nofakecgo)"
-    fi
-    if ! dist/linux/sheytan-renderprobe > dist/linux/renderprobe.log 2>&1; then
-      fail_gate "Build the full desktop application (native linux/amd64)" "the combined-link probe binary did not run cleanly (see dist/linux/renderprobe.log)"
-    fi
-    echo "combined go-gui+gogpu link probe: $(cat dist/linux/renderprobe.log | tail -1)"
     ;;
 
   build-info-probe)
@@ -419,7 +392,7 @@ EOF
 
   *)
     echo "usage: linux.sh <phase>" >&2
-    echo "phases: gofmt headless-tests release-contract race stress fixtures catalog-freshness version prereqs ui-tests build build-info-probe verify-elf smoke build-info archive verify-archive" >&2
+    echo "phases: gofmt headless-tests release-contract race stress fixtures catalog-freshness version prereqs build build-info-probe verify-elf smoke build-info archive verify-archive" >&2
     exit 64
     ;;
 esac

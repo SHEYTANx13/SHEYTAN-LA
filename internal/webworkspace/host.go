@@ -6,9 +6,9 @@ package webworkspace
 // application object per process, one primary webview window, and the
 // asset-server handler that serves the adaptive shell (internal/webshell)
 // plus the core API surface on the same origin. This is the primary UI
-// path on every desktop platform per the adaptive-Wails-UI decision; the
-// native toolkit shells (fyne, go-gui) remain selectable capabilities on
-// their supported platforms.
+// path on every desktop platform per the adaptive-Wails-UI decision. The
+// retired native toolkit shells (fyne, go-gui) were removed from the tree
+// (2026-11-29, docs/retired.md) — this host is the only shell path.
 //
 // The integration surface is TYPE-CHECKED by the CGO-free webworkspace
 // build (`GOOS=… CGO_ENABLED=0 go vet -tags webworkspace

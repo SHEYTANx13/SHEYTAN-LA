@@ -273,24 +273,24 @@ func stressReleaseSurface() error {
 
 	w := string(wf)
 
-	// CI consolidation: the platform build lanes live in the four
-	// per-phase scripts under scripts/build/, dispatched by the
-	// platform-build matrix job of build.yml. Platform-specific
-	// release-surface anchors below are validated against the LANE
-	// scripts, and the combined-text checks see the workflow + all four
-	// lane scripts (the retired ios.sh belongs to the retired iOS lanes,
-	// run 45323044820 repair).
+	// CI consolidation: the platform build lanes live in the per-phase
+	// scripts under scripts/build/, dispatched by the platform-build
+	// matrix job of build.yml. Platform-specific release-surface anchors
+	// below are validated against the LANE scripts, and the combined-text
+	// checks see the workflow + all three lane scripts (the retired
+	// ios.sh belongs to the retired iOS lanes, run 45323044820 repair;
+	// the android.sh lane was removed WITH the go-gui mobile shell,
+	// 2026-11-29 — docs/retired.md).
 	lanePaths := []string{
 		filepath.Join("scripts", "build", "windows.ps1"),
 		filepath.Join("scripts", "build", "linux.sh"),
 		filepath.Join("scripts", "build", "macos.sh"),
-		filepath.Join("scripts", "build", "android.sh"),
 	}
 	laneTexts := make([]string, 0, len(lanePaths))
 	for _, lp := range lanePaths {
 		laneBytes, laneErr := os.ReadFile(lp)
 		if laneErr != nil {
-			return fmt.Errorf("read lane script %q: %v (the consolidated topology requires all four lane scripts)", lp, laneErr)
+			return fmt.Errorf("read lane script %q: %v (the consolidated topology requires all three lane scripts)", lp, laneErr)
 		}
 		laneTexts = append(laneTexts, string(laneBytes))
 	}
@@ -526,7 +526,7 @@ func stressReleaseSurface() error {
 	// made the stress gate fail hosted runs while the workflow itself
 	// was correct (run 38569081029) — the pin tracks the CURRENT
 	// contract, never a retired transport. The Fyne-era X11/OpenGL set
-	// stays required: the go-gui mirror capability and the Xvfb smoke
+	// stays required: the WebKitGTK build headers and the Xvfb smoke
 	// still consume it.
 	//
 	// Run 44547031698 repair: since the CI consolidation moved the apt
@@ -706,14 +706,13 @@ func stressReleaseSurface() error {
 		}
 	}
 
-	// 3j. The workflow must verify the ONE UI and the core before the
-	// packaging jobs, and the Windows package must ship the launcher
-	// script under the contracted identity. v1.10.7: the workflow must
-	// also build the core from its relocated entry package
-	// (cmd/sheytan-local-agent/). v1.11.0: the UI verification IS the Go
-	// UI suite (no frontend toolchain exists anymore).
+	// 3j. The workflow must verify the core before the packaging jobs,
+	// and the Windows package must ship the launcher script under the
+	// contracted identity. v1.10.7: the workflow must also build the core
+	// from its relocated entry package (cmd/sheytan-local-agent/).
+	// 2026-11-29: the ./ui/ suite is gone with the retired native shells
+	// — the shell verification is the webshell + releasecontract suites.
 	for _, fragment := range []string{
-		"go test ./ui/",
 		"go test ./internal/... -tags headless",
 		"go test ./internal/releasecontract/",
 		"Xvfb",

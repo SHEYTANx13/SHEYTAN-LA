@@ -59,7 +59,7 @@ func loadWorkflowForDAG(t *testing.T, rel string) string {
 // TestPlatformBuildWorkflowDAG proves the consolidated DAG contract
 // against the real YAML: the platform-build matrix job has no needs
 // (every matrix instance is an independent gate), the matrix structure
-// is exactly the six contracted targets with fail-fast false, the
+// is exactly the four contracted targets with fail-fast false, the
 // collector is failure-tolerant, and the strict final verdict exists and
 // inspects every required gate.
 func TestPlatformBuildWorkflowDAG(t *testing.T) {
@@ -346,12 +346,12 @@ func TestPlatformMatrixTargetsDefinedOnce(t *testing.T) {
 	w := loadWorkflowForDAG(t, dagWorkflowRelPath)
 
 	if err := ValidatePlatformMatrixStructure(w); err != nil {
-		t.Fatalf("five-target matrix contract: %v", err)
+		t.Fatalf("four-target matrix contract: %v", err)
 	}
 
 	// No reusable-lane invocation may survive.
 	if strings.Contains(w, "uses: ./.github/workflows/build-") {
-		t.Fatalf("the workflow still invokes a reusable platform lane via workflow_call — the five-target matrix replaced the five reusable files")
+		t.Fatalf("the workflow still invokes a reusable platform lane via workflow_call — the four-target matrix replaced the five reusable files")
 	}
 
 	// The retired lane files must be absent from the tracked tree.

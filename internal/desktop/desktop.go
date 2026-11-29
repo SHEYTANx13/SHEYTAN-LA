@@ -142,16 +142,6 @@ func Run(cfg *config.Config) int {
 		logging.Default().Info("desktop", "ipc stopped")
 	}()
 
-	// Run 44457547289 §5: the GoGPU render service verification runs in
-	// the BACKGROUND (never on the first-frame path); its observation is
-	// published to the toolkit-neutral channel the UIs read. The wiring
-	// stays behind the nogogpu build seam (the gogpu/goffi stack cannot
-	// link beside other cgo code on Linux per the pinned goffi v0.6.8
-	// documentation, goffi issue #72): the default build links the render
-	// service, -tags nogogpu builds publish the honest not-wired
-	// observation instead.
-	startRenderVerification()
-
 	// Run 45634345922 update: the UI shell selection. The web UI host IS
 	// the shell on every desktop platform when this build carries it (the
 	// webworkspace build tag - every packaged desktop build does).

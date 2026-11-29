@@ -130,12 +130,11 @@ const (
 	LinuxPackageArtifactName      = "SHEYTAN-LA-ALPHA-linux-x64-portable"
 	MacOSArm64PackageArtifactName = "SHEYTAN-LA-ALPHA-macos-arm64-portable"
 	MacOSX64PackageArtifactName   = "SHEYTAN-LA-ALPHA-macos-x64-portable"
-	AndroidArtifactName           = "SHEYTAN-LA-ALPHA-android-arm64"
 )
 
 // MatrixPackageArtifactSlot is the ONE permitted upload-artifact name in
 // the platform-build workflow: the package upload is ONE step whose
-// with.name is the matrix expression (resolved per leg to the five
+// with.name is the matrix expression (resolved per leg to the four
 // contracted names above).
 const MatrixPackageArtifactSlot = "${{ matrix.artifact }}"
 
@@ -172,7 +171,6 @@ var PlatformMatrixTargets = []PlatformMatrixTarget{
 	{"linux-x64", "ubuntu-26.04", LinuxPackageArtifactName, "targz"},
 	{"macos-arm64", "macos-15", MacOSArm64PackageArtifactName, "appzip"},
 	{"macos-x64", "macos-15-intel", MacOSX64PackageArtifactName, "appzip"},
-	{"android-arm64", "ubuntu-26.04", AndroidArtifactName, "apk"},
 }
 
 // PlatformBuildJobKey / CollectorJobKey are the YAML job keys of the
@@ -192,8 +190,10 @@ const (
 //     needs must be empty or absent (no platform-to-platform needs
 //     chain: every matrix instance is an independent gate);
 //   - strategy.fail-fast is present and EXPLICITLY false;
-//   - strategy.matrix.include contains EXACTLY the six contracted
-//     targets, each once, with unique (target, os, artifact) triples
+//   - strategy.matrix.include contains EXACTLY the four contracted
+//     targets (windows-x64, linux-x64, macos-arm64, macos-x64 — the
+//     Android lane retired with the go-gui mobile shell, 2026-11-29),
+//     each once, with unique (target, os, artifact) triples
 //     (the two macOS architectures must stay on DISTINCT images);
 //   - the workflow's concurrency block never carries
 //     cancel-in-progress: true (evidence is never cancelled);
@@ -220,7 +220,7 @@ func ValidatePlatformMatrixStructure(workflowText string) error {
 	}
 
 	if job.Strategy == nil || job.Strategy.Matrix == nil || len(job.Strategy.Matrix.Include) == 0 {
-		return fmt.Errorf("job %q carries no strategy.matrix.include — exactly one matrix with the five contracted targets is required", PlatformBuildJobKey)
+		return fmt.Errorf("job %q carries no strategy.matrix.include — exactly one matrix with the four contracted targets is required", PlatformBuildJobKey)
 	}
 
 	if job.Strategy.FailFast == nil {
@@ -232,7 +232,7 @@ func ValidatePlatformMatrixStructure(workflowText string) error {
 	include := job.Strategy.Matrix.Include
 	if len(include) != len(PlatformMatrixTargets) {
 		errs = append(errs, fmt.Sprintf(
-			"matrix.include has %d entries, want EXACTLY %d (the six contracted platform targets)",
+			"matrix.include has %d entries, want EXACTLY %d (the four contracted platform targets)",
 			len(include), len(PlatformMatrixTargets),
 		))
 	}
@@ -241,7 +241,7 @@ func ValidatePlatformMatrixStructure(workflowText string) error {
 	seenTriple := map[string]int{}
 	for _, e := range include {
 		if prev, dup := seenTarget[e.Target]; dup {
-			errs = append(errs, fmt.Sprintf("matrix target %q is defined %d times — each of the five targets must appear EXACTLY once", e.Target, prev+1))
+			errs = append(errs, fmt.Sprintf("matrix target %q is defined %d times — each of the four targets must appear EXACTLY once", e.Target, prev+1))
 		}
 		seenTarget[e.Target]++
 
@@ -278,7 +278,7 @@ func ValidatePlatformMatrixStructure(workflowText string) error {
 			}
 		}
 		if !found {
-			errs = append(errs, fmt.Sprintf("matrix target %q is missing — the five-target platform matrix is incomplete", want.Target))
+			errs = append(errs, fmt.Sprintf("matrix target %q is missing — the four-target platform matrix is incomplete", want.Target))
 		}
 	}
 
@@ -1049,12 +1049,12 @@ func ValidateUploadArtifactContract(workflowText string) error {
 }
 
 // ValidatePlatformPackageUploadContract enforces the section 6.3 package
-// surface of the FIVE matrix targets against the ONE workflow: the matrix
+// surface of the FOUR matrix targets against the ONE workflow: the matrix
 // must resolve the ${{ matrix.artifact }} upload to exactly the
-// contracted portable names (windows/linux/macOSx2/android), each target
-// defined once, and the windows/linux payload kinds must match the
-// release contract (portable zip / tar.gz - installer production is
-// retired, master work order section 10).
+// contracted portable names (windows/linux/macOSx2), each target defined
+// once, and the windows/linux payload kinds must match the release
+// contract (portable zip / tar.gz - installer production is retired,
+// master work order section 10).
 func ValidatePlatformPackageUploadContract(workflowText string) error {
 	var errs []string
 
@@ -1099,9 +1099,9 @@ func ValidatePlatformPackageUploadContract(workflowText string) error {
 // ValidateMobileArtifactUploadContract enforces the section 6.3 upload
 // surface of the mobile lanes against the ONE workflow's matrix:
 // the macOS arm64/x64 portable zips resolve to DISTINCT artifacts on
-// DISTINCT runner images, the Android debug package is defined exactly
-// once, the retired iOS lanes never reappear as matrix targets, and the
-// retired name fragments never reappear.
+// DISTINCT runner images, and the retired mobile lanes (iOS 2026-11-24,
+// Android 2026-11-29 with the go-gui mobile shell) never reappear as
+// matrix targets, and the retired name fragments never reappear.
 func ValidateMobileArtifactUploadContract(workflowText string) error {
 	var errs []string
 
@@ -1123,10 +1123,11 @@ func ValidateMobileArtifactUploadContract(workflowText string) error {
 		}
 	}
 
-	if !androidOK {
-		errs = append(errs, "the android-arm64 matrix target must be present")
-	} else if android.Artifact != AndroidArtifactName {
-		errs = append(errs, fmt.Sprintf("android-arm64 artifact %q, want %q (the retired -debug-apk suffix must not reappear)", android.Artifact, AndroidArtifactName))
+	// 2026-11-29: the Android lane was retired WITH the go-gui mobile
+	// shell (docs/retired.md) — the same absence posture as the iOS
+	// lanes below. A reappearance recreates a removed lane.
+	if androidOK {
+		errs = append(errs, fmt.Sprintf("matrix target %q is retired (2026-11-29, docs/retired.md) and must not reappear in the platform matrix", android.Target))
 	}
 
 	// Run 45323044820 repair: the iOS lanes are retired. An ios-* matrix

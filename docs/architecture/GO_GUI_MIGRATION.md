@@ -1,3 +1,5 @@
+> **RETIRED AND REMOVED (2026-11-29).** This document is a historical decision record only. The Go-Gui shell stack and the GoGPU render stack were REMOVED from the tree by owner direction — see [`../retired.md`](../retired.md). Nothing here describes live code anymore; do not implement from this document.
+
 # Fyne to Go-Gui migration map (run 44457547289 §4.2)
 
 Status: **MIGRATION IN PROGRESS — Go-Gui v0.97.0 is implemented and tested

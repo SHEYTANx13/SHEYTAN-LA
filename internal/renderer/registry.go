@@ -21,12 +21,17 @@ import (
 // ID is a renderer identity. The spelling is the stable wire/catalog form.
 type ID string
 
-// The engines of the v1.11.1 renderer-convergence milestone.
+// The engines of the v1.11.1 renderer-convergence milestone. GoGui and
+// GoGPUUI are RETIRED WITH REMOVAL (2026-11-29 owner direction): the
+// go-gui shell, the gogpu render stack, the mobile shell and the combined
+// link probe were deleted from the tree — the ids survive as stable
+// catalog names only (same treatment as Fyne below); docs/retired.md
+// carries the register entry.
 const (
 	Fyne         ID = "fyne"          // the RETIRED toolkit shell (deleted from the tree; id kept for renderer-name stability)
-	GoGui        ID = "gogui"         // github.com/go-gui-org/go-gui v0.96.0 POC
-	GoGPUUI      ID = "gogpu-ui"      // github.com/gogpu/ui (GoGPU stack) POC
-	WailsWebView ID = "wails-webview" // Wails v3 WebView Web Workspace POC
+	GoGui        ID = "gogui"         // RETIRED AND REMOVED (2026-11-29): the go-gui shell + ui/gogui mirror + mobile shell were deleted; id kept for renderer-name stability
+	GoGPUUI      ID = "gogpu-ui"      // RETIRED AND REMOVED (2026-11-29): the gogpu render stack and its POC were deleted; id kept for renderer-name stability
+	WailsWebView ID = "wails-webview" // Wails v3 WebView Web Workspace — the production shell
 )
 
 // Maturity is the promotion vocabulary (the renderer promotion policy).
@@ -234,141 +239,62 @@ func (m Manifest) Validate() error {
 var catalog = []Manifest{
 	{
 		ID:          Fyne,
-		DisplayName: "Fyne",
-		Version:     "v2.8.2 (production shell)",
+		DisplayName: "Fyne (retired)",
+		Version:     "v2.8.2 (removed from the tree)",
+		Maturity:    MaturityUnavailable,
+		Isolation:   IsolationNotBuilt,
+		State:       StateNotBuilt,
+		StateReason: "the Fyne shell was retired and deleted (fyne retirement, run 45634345922); the id survives only as a stable renderer name",
+		Platforms: []PlatformSupport{
+			{OS: "windows", Arch: "amd64", Status: PlatformUnsupported, Note: "retired shell - no binary ships"},
+			{OS: "windows", Arch: "arm64", Status: PlatformUnsupported, Note: "retired shell - no binary ships"},
+			{OS: "linux", Arch: "amd64", Status: PlatformUnsupported, Note: "retired shell - no binary ships"},
+			{OS: "linux", Arch: "arm64", Status: PlatformUnsupported, Note: "retired shell - no binary ships"},
+			{OS: "darwin", Arch: "amd64", Status: PlatformUnsupported, Note: "retired shell - no binary ships"},
+			{OS: "darwin", Arch: "arm64", Status: PlatformUnsupported, Note: "retired shell - no binary ships"},
+			{OS: "android", Arch: "arm64", Status: PlatformUnsupported, Note: "retired shell - no binary ships"},
+			{OS: "ios", Arch: "arm64", Status: PlatformUnsupported, Note: "retired shell - no binary ships"},
+		},
+		Capabilities: map[string]Capability{
+			"touch":   {State: CapUnsupported, Detail: "retired with the shell"},
+			"webview": {State: CapUnsupported, Detail: "retired with the shell"},
+		},
+		KnownGaps: []string{
+			"retired mechanism - never reintroduce (docs/retired.md)",
+		},
+		ThemeMapping: "retired with the fyne shell - the web shell carries the token authority (internal/theme)",
+		Notes:        "Historical production shell of earlier milestones; history stays in git and docs/retired.md.",
+	},
+	{
+		ID:          WailsWebView,
+		DisplayName: "Wails Web Workspace (production shell)",
+		Version:     "v3.1.0 (pinned in go.mod)",
 		Maturity:    MaturityProduction,
 		Isolation:   IsolationInProcess,
 		State:       StateReady,
 		Platforms: []PlatformSupport{
-			{OS: "linux", Arch: "amd64", Status: PlatformVerified, Note: "local + hosted gates; UI matrix under Xvfb"},
-			{OS: "linux", Arch: "arm64", Status: PlatformExpected, Note: "fyne supports linux/arm64; not built or tested in this run"},
-			{OS: "windows", Arch: "amd64", Status: PlatformVerified, Note: "hosted build run 43883548198 gates; UCRT64 CGO toolchain"},
-			{OS: "windows", Arch: "arm64", Status: PlatformExpected, Note: "UCRT64 CGO toolchain publishes arm64; not built or tested in this run"},
-			{OS: "darwin", Arch: "amd64", Status: PlatformExpected, Note: "not tested in this run"},
-			{OS: "darwin", Arch: "arm64", Status: PlatformExpected, Note: "not tested in this run"},
-			{OS: "android", Arch: "arm64", Status: PlatformUnsupported, Note: "no mobile target in this milestone"},
-			{OS: "ios", Arch: "arm64", Status: PlatformUnsupported, Note: "no mobile target in this milestone"},
-		},
-		Capabilities: map[string]Capability{
-			"touch":    {State: CapPartial, Detail: "pointer/tap supported; 44 DIP hit-target floor enforced in the shell; real touch hardware unverified in this run"},
-			"keyboard": {State: CapSupported, Detail: "shortcuts + focus navigation tested"},
-			"a11y":     {State: CapPartial, Detail: "Fyne accessibility flag exists; screen-reader trees not verified in this run"},
-			"gpu":      {State: CapPartial, Detail: "GL driver; software llvmpipe in CI — hardware acceleration depends on the driver, never claimed from detection"},
-			"webview":  {State: CapUnsupported, Detail: "no web surface in the Fyne shell"},
-			"dialogs":  {State: CapSupported, Detail: "native file dialogs via the Fyne app driver"},
-			"tray":     {State: CapUnsupported, Detail: "Fyne v2.8.2 exposes no in-process system-tray API"},
-		},
-		KnownGaps: []string{
-			"mobile platforms unsupported in this milestone",
-			"system-tray integration requires a separate module (not added in v1.11.1)",
-		},
-		ThemeMapping: "retired with the fyne shell — the web shell carries the token authority (internal/theme)",
-		Notes:        "The default, launch-critical production shell. Keep-first policy: no renderer replaces Fyne before the full promotion gate passes.",
-	},
-	{
-		ID:           GoGui,
-		DisplayName:  "Go-Gui",
-		Version:      "v0.96.0 (immutable tag 6f2d4e16e58b25fc2bec3d642e6552433a4e7ae4, checksum-verified)",
-		Maturity:     MaturityPreview,
-		Isolation:    IsolationCompanionWindow,
-		State:        StateNotBuilt,
-		StateReason:  "the POC lives in experiments/ui-engine-poc/go-gui (headless app tests 10/10) and is not built into this package — no fake preview button",
-		PinnedModule: "github.com/go-gui-org/go-gui@v0.96.0",
-		Platforms: []PlatformSupport{
-			{OS: "windows", Arch: "amd64", Status: PlatformExpected, Note: "desktop POC basis; Windows UIA a11y verified upstream (Narrator/NVDA, amd64/arm64, announcements need Windows 10 1709+)"},
-			{OS: "windows", Arch: "arm64", Status: PlatformExpected, Note: "UIA provider published for arm64"},
-			{OS: "linux", Arch: "amd64", Status: PlatformExpected, Note: "not tested in this run"},
-			{OS: "linux", Arch: "arm64", Status: PlatformExpected, Note: "not built or tested in this run; no upstream evidence contradicting desktop support"},
-			{OS: "darwin", Arch: "amd64", Status: PlatformExpected, Note: "not tested in this run"},
-			{OS: "darwin", Arch: "arm64", Status: PlatformExpected, Note: "Metal-backed native path per the upstream Native Platform Matrix; NOT verified on darwin/arm64 in this run — pending pinned go-gui darwin/arm64 build and runtime evidence (work order §4.8.3)"},
-			{OS: "android", Arch: "arm64", Status: PlatformUnsupported, Note: "native open/save/folder/message/confirm dialogs not implemented upstream"},
-			{OS: "ios", Arch: "arm64", Status: PlatformUnsupported, Note: "iOS a11y tree sync, URI opening, autocorrect/CJK marked text and clipboard wiring not implemented upstream"},
-		},
-		Capabilities: map[string]Capability{
-			"touch":    {State: CapUnverified, Detail: "touch/IME hints documented upstream; no physical touch verification in this run"},
-			"keyboard": {State: CapPartial, Detail: "POC drives keyboard entry through the framework test driver; native IME unverified"},
-			"a11y":     {State: CapPartial, Detail: "Windows UIA (Narrator/NVDA) implemented upstream per the corrected Native Platform Matrix (16 Nov 2026) — NOT verified on hardware in this run; iOS a11y unavailable"},
-			"gpu":      {State: CapPartial, Detail: "native GPU rendering documented upstream; backend unverified in this run"},
-			"webview":  {State: CapUnsupported, Detail: "HTML preview is not a web browser"},
-			"dialogs":  {State: CapPartial, Detail: "Windows desktop dialogs supported upstream; Android/iOS dialogs not implemented"},
-		},
-		KnownGaps: []string{
-			"Android/iOS native dialogs not implemented upstream",
-			"iOS accessibility tree sync and announcements unavailable",
-			"iOS URI opening unimplemented",
-			"iOS autocorrect, CJK marked-text conversion and clipboard wiring unimplemented",
-			"no companion-window launch path in the v1.11.1 package (POC only)",
-		},
-		ThemeMapping: "partial — token mapping designed in docs/ui/DESIGN-SYSTEM.md; wired only inside the POC",
-		Notes:        "Preview maturity REQUIRES the Windows desktop verification pass before any companion-window promotion; the pre-correction claim that Windows accessibility was missing is retired (Windows UIA is implemented upstream since the Native Platform Matrix of 16 Nov 2026).",
-	},
-	{
-		ID:           GoGPUUI,
-		DisplayName:  "GoGPU UI",
-		Version:      "POC pin (experiments/ui-engine-poc/gogpu)",
-		Maturity:     MaturityExperimental,
-		Isolation:    IsolationCompanionWindow,
-		State:        StateNotBuilt,
-		StateReason:  "the GPU-surface POC lives in experiments/ui-engine-poc/gogpu and is not built into this package; backend selection is only claimed with executed-backend evidence",
-		PinnedModule: "github.com/gogpu/ui (see experiments/ui-engine-poc/gogpu/go.mod for the exact pin)",
-		Platforms: []PlatformSupport{
-			{OS: "windows", Arch: "amd64", Status: PlatformExpected, Note: "Vulkan/DX12/GLES per upstream platform matrix"},
-			{OS: "windows", Arch: "arm64", Status: PlatformExpected, Note: "upstream matrix covers Windows without an arch restriction; not built or tested in this run"},
-			{OS: "linux", Arch: "amd64", Status: PlatformExpected, Note: "X11/Wayland (Vulkan/GLES) per upstream matrix"},
-			{OS: "linux", Arch: "arm64", Status: PlatformExpected, Note: "upstream matrix covers Linux without an arch restriction; not built or tested in this run"},
-			{OS: "darwin", Arch: "amd64", Status: PlatformExpected, Note: "Metal per upstream matrix; not tested in this run"},
-			{OS: "darwin", Arch: "arm64", Status: PlatformExpected, Note: "Metal per upstream matrix; separate runtime matrix from Go-Gui — not built or verified on darwin/arm64 in this run (work order §4.8.4)"},
-			{OS: "android", Arch: "arm64", Status: PlatformUnsupported, Note: "upstream marks Android support 'in review' — not a supported app host today"},
-			{OS: "ios", Arch: "arm64", Status: PlatformUnsupported, Note: "a Metal/WGPU backend does not imply a supported iOS app host"},
-		},
-		Capabilities: map[string]Capability{
-			"touch":    {State: CapUnverified, Detail: "no physical touch verification in this run"},
-			"keyboard": {State: CapUnverified, Detail: "POC surface only"},
-			"a11y":     {State: CapUnverified, Detail: "upstream documents accessibility roles; no screen-reader verification in this run"},
-			"gpu":      {State: CapUnverified, Detail: "backend selection (Vulkan/DX12/Metal/GLES/software) is claimed only from executed-backend telemetry, never from device detection"},
-			"webview":  {State: CapUnsupported, Detail: "not a web runtime"},
-		},
-		KnownGaps: []string{
-			"Android support still 'in review' upstream — do not infer iOS support from WGPU/Metal",
-			"no executed-backend telemetry in this run (software fallback where forced)",
-			"no companion-window launch path in the v1.11.1 package (POC only)",
-		},
-		ThemeMapping: "partial — upstream documents 4 theme systems; the SHEYTAN token mapping is designed but unwired",
-		Notes:        "Experimental: bounded desktop POC only; never a requirement on the Fyne production build (no Vulkan/DX12/Metal/WGPU/CGO-Rust-FFI dependency for the app).",
-	},
-	{
-		ID:           WailsWebView,
-		DisplayName:  "Wails Web Workspace",
-		Version:      "v3.0.0 (stable desktop release, 2026-10-26)",
-		Maturity:     MaturityExperimental,
-		Isolation:    IsolationCompanionWindow,
-		State:        StateNotBuilt,
-		StateReason:  "the Web Workspace POC lives in experiments/ui-engine-poc/wails-webview (bridge/security/feature-detection contracts green under go test; the WebView window itself compiles only with the wails_runtime tag on a platform WebView host) and is not built into this package",
-		PinnedModule: "github.com/wailsapp/wails/v3@v3.0.0 (verified stable release, 2026-10-26, resolved through the module proxy)",
-		Platforms: []PlatformSupport{
-			{OS: "windows", Arch: "amd64", Status: PlatformExpected, Note: "WebView2 runtime required — feature detection mandatory, never universal-parity claims"},
-			{OS: "windows", Arch: "arm64", Status: PlatformExpected, Note: "WebView2 on arm64; not built or tested in this run"},
-			{OS: "linux", Arch: "amd64", Status: PlatformExpected, Note: "GTK/WebKitGTK required"},
+			{OS: "windows", Arch: "amd64", Status: PlatformVerified, Note: "WebView2 runtime; hosted lane builds and smoke-launches the shell (window + IPC handshake + graceful close)"},
+			{OS: "windows", Arch: "arm64", Status: PlatformExpected, Note: "WebView2 publishes arm64; not built or tested in this run"},
+			{OS: "linux", Arch: "amd64", Status: PlatformExpected, Note: "GTK/WebKitGTK required (linux lane build); Xvfb smoke on the lane host"},
 			{OS: "linux", Arch: "arm64", Status: PlatformExpected, Note: "WebKitGTK arm64; not built or tested in this run"},
-			{OS: "darwin", Arch: "amd64", Status: PlatformExpected, Note: "WebKit; added only when actually tested"},
-			{OS: "darwin", Arch: "arm64", Status: PlatformExpected, Note: "WebKit arm64; separate runtime matrix from Go-Gui — not built or verified on darwin/arm64 in this run (work order §4.8.4)"},
-			{OS: "android", Arch: "arm64", Status: PlatformUnsupported, Note: "mobile support is experimental upstream and outside the stable desktop contract"},
-			{OS: "ios", Arch: "arm64", Status: PlatformUnsupported, Note: "mobile support is experimental upstream and outside the stable desktop contract"},
+			{OS: "darwin", Arch: "amd64", Status: PlatformExpected, Note: "WebKit; hosted lane builds; runtime not verified in this run"},
+			{OS: "darwin", Arch: "arm64", Status: PlatformExpected, Note: "WebKit arm64; hosted lane builds; runtime not verified in this run"},
+			{OS: "android", Arch: "arm64", Status: PlatformUnsupported, Note: "Wails mobile support is experimental upstream and outside the stable desktop contract"},
+			{OS: "ios", Arch: "arm64", Status: PlatformUnsupported, Note: "Wails mobile support is experimental upstream and outside the stable desktop contract"},
 		},
 		Capabilities: map[string]Capability{
-			"webview":  {State: CapPartial, Detail: "real browser APIs inside the platform WebView; HTML5/CSS/JS/WebGL/codec support varies by host engine — feature detection with an 'Open in system browser' fallback is mandatory"},
-			"touch":    {State: CapUnverified, Detail: "host WebView touch behavior, not verified in this run"},
-			"keyboard": {State: CapPartial, Detail: "host WebView input; IME behavior varies by engine"},
-			"a11y":     {State: CapUnverified, Detail: "WebView content accessibility follows the host engine"},
+			"webview":  {State: CapPartial, Detail: "real browser APIs inside the platform WebView; feature detection with an 'Open in system browser' fallback is mandatory"},
+			"touch":    {State: CapPartial, Detail: "coarse-pointer 44px floors enforced in the shell CSS; physical touch hardware unverified"},
+			"keyboard": {State: CapSupported, Detail: "shortcuts + focus navigation in the shell"},
+			"a11y":     {State: CapPartial, Detail: "semantic labels, focus order and aria-live regions in the shell; screen-reader verification pending"},
 			"gpu":      {State: CapUnverified, Detail: "WebGL/WebGPU depend on the host engine; never claimed from detection"},
 		},
 		KnownGaps: []string{
 			"WebView is not equivalent to shipping the newest Chrome/Edge/Safari on every OS",
-			"no Web Workspace surface in the v1.11.1 package (POC only)",
 			"untrusted origins must never receive the privileged bridge (docs/architecture/WEBVIEW-SECURITY.md)",
 		},
-		ThemeMapping: "partial — tokens serialize to CSS via internal/theme Theme.JSON(); designed, unwired",
-		Notes:        "The isolated WebAppHost layer: HTML/CSS/JS allowed ONLY here; never a second app-state or permission authority.",
+		ThemeMapping: "full - the shell mirrors the internal/theme token authority as CSS custom properties",
+		Notes:        "The ONE production shell: HTML/CSS/JS presentation only; permissions, approvals and state transitions stay in Go.",
 	},
 }
 

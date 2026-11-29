@@ -50,7 +50,9 @@ Status: **DELIVERED** — proven by current repository behaviour, code, tests or
 - Optional 3D Studio
 - CI visibility, stress gate, UCRT64 Windows, Xvfb Linux desktop smoke
 
-### Go-Gui primary shell (operator direction, 2026-11-24 — recorded, NOT scheduled)
+### Go-Gui primary shell (CLOSED — removed 2026-11-29, see retired.md)
+
+> **Closed 2026-11-29:** the owner direction "Remove Go-GUI and gogpu from the app repo completely" removed the shell stack, the mobile shell, the probe and their dependency families. This row is retained as the record of the recorded direction; the web shell is the ONE production UI.
 
 The owner directed a migration of the whole UI/UX onto
 [go-gui](https://github.com/go-gui-org/go-gui) (CGO-free desktop, GPU
@@ -93,9 +95,7 @@ identity) and go-gui stays tracked here.
   launch buttons
 - The window-controls trio with guaranteed 44×44 DIP hit areas; real
   graceful-close funnel; minimize/tray disabled WITH reasons
-- Isolated POCs: Go-Gui v0.96.0 (10/10), GoGPU (2/2), Wails v3.0.0
-  Web Workspace (bridge/security/feature suites green; the WebView
-  window is `wails_runtime`-tagged)
+- Isolated POCs: the go-gui and gogpu POCs were REMOVED (2026-11-29, retired.md); the Wails Web Workspace became the PRODUCTION shell (v3.1.0)
 - Complete tracked-file catalog (`FILE_CATALOG.md`/`.json` + generator
   + coverage contract test)
 - Immutable-SHA action pins in both workflows (CodeQL run-43883548572
@@ -159,9 +159,9 @@ and controllable than all of them.
 - **Companion-window launch path** for the preview engines (a managed
   surface from the gallery, synchronized through the Go core) — after
   a supported host/interop POC proves the boundary.
-- **Physical/hardware verification**: Narrator/NVDA (Go-Gui's corrected
-  Windows UIA), AT-SPI, VoiceOver, real touchscreens, real GPU adapters
-  (executed-backend telemetry only), IME/CJK fixtures.
+- **Physical/hardware verification**: Narrator/NVDA and AT-SPI/VoiceOver
+  over the production web shell's host engine, real touchscreens, real
+  GPU adapters (executed-backend telemetry only), IME/CJK fixtures.
 - **Wails WebView window** on a capable host (`wails_runtime` tag),
   then its promotion gate (availability + sandbox + capability + IPC
   tests on real runtimes; macOS only after its WebKit is actually

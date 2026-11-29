@@ -32,16 +32,14 @@ func webUIHostAvailable() bool { return true }
 // shell-evidence records. The packaged desktop shell dials NO named pipe:
 // it talks to the core over the ONE loopback origin through the served
 // handler, and that is exactly what the records must say (the
-// internal/smokeverdict contract and the launch smoke accept both eras —
-// the gogui named-pipe bootstrap stays the truth for the mobile shell).
+// internal/smokeverdict contract and the launch smoke accept both eras).
 const shellWebTransport = "same-origin-http"
 
 // proveShellCoreRead performs ONE real core read through the EXACT
 // handler the shell will use (the same-origin asset+API wrapper around
 // the core's HTTP surface) and returns the health answer's status. This
-// is the web era's handshake-equivalent: the gogui bootstrap proved
-// "the shell can read the core" by dialing the pipe; the web shell proves
-// the same claim by reading the core's health surface over the origin it
+// is the web era's handshake-equivalent: the shell proves "the shell can
+// read the core" by reading the core's health surface over the origin it
 // will serve — before the window boots, so a shell that cannot reach its
 // core never shows a dead window (the same hard-transport-fault contract
 // desktop.Run applies to the IPC serve stage).

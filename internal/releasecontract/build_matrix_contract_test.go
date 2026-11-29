@@ -37,11 +37,10 @@ import (
 // about (GOOS, GOARCH) — the pair that must never be produced by two
 // matrix entries with the same runner image and artifact.
 var matrixBuildIdentity = map[string][2]string{
-	"windows-x64":   {"windows", "amd64"},
-	"linux-x64":     {"linux", "amd64"},
-	"macos-arm64":   {"darwin", "arm64"},
-	"macos-x64":     {"darwin", "amd64"},
-	"android-arm64": {"android", "arm64"},
+	"windows-x64": {"windows", "amd64"},
+	"linux-x64":   {"linux", "amd64"},
+	"macos-arm64": {"darwin", "arm64"},
+	"macos-x64":   {"darwin", "amd64"},
 }
 
 // loadBuildMatrix parses the real build.yml platform-build matrix for
@@ -84,7 +83,7 @@ func TestBuildMatrixNoDuplicatePlatformMapping(t *testing.T) {
 	for _, e := range include {
 		pair, known := matrixBuildIdentity[e.Target]
 		if !known {
-			t.Errorf("matrix target %q is not one of the five contracted platform identities — an unknown target recreates an uncontracted lane", e.Target)
+			t.Errorf("matrix target %q is not one of the four contracted platform identities — an unknown target recreates an uncontracted lane", e.Target)
 			continue
 		}
 
@@ -147,22 +146,24 @@ func TestBuildMatrixDesktopTargetsExactlyOnce(t *testing.T) {
 	}
 }
 
-// TestBuildMatrixMobileTargetsExactlyOnce pins the mobile half of the
-// matrix: the Android debug package and the SIMULATOR-ONLY iOS zip are
-// each defined exactly once, on their contracted runner images, with the
-// retired -debug-apk / IPA spellings absent.
-func TestBuildMatrixMobileTargetsExactlyOnce(t *testing.T) {
+// TestBuildMatrixHasNoMobileTargets pins the retired mobile half of the
+// matrix: the Android lane was removed WITH the go-gui mobile shell
+// (2026-11-29, docs/retired.md) and the iOS lanes were retired earlier
+// (run 45323044820) — NEITHER may reappear as a matrix target or under a
+// retired artifact spelling.
+func TestBuildMatrixHasNoMobileTargets(t *testing.T) {
 	include := loadBuildMatrix(t)
 
 	count := map[string]int{}
-	byTarget := map[string]matrixEntry{}
 	for _, e := range include {
 		count[e.Target]++
-		byTarget[e.Target] = e
 	}
 
-	if count["android-arm64"] != 1 {
-		t.Errorf("matrix target android-arm64 defined %d times, want EXACTLY once", count["android-arm64"])
+	// 2026-11-29 removal (owner direction: "Remove Go-GUI and gogpu from
+	// the app repo completely"): the Android lane is gone with the mobile
+	// shell.
+	if count["android-arm64"] != 0 {
+		t.Errorf("retired matrix target android-arm64 defined %d times, want ABSENT (2026-11-29 removal, docs/retired.md)", count["android-arm64"])
 	}
 
 	// Run 45323044820 repair: the iOS lanes are retired (owner direction).
@@ -171,12 +172,6 @@ func TestBuildMatrixMobileTargetsExactlyOnce(t *testing.T) {
 	for _, retired := range []string{"ios-simulator-arm64", "ios-device-arm64"} {
 		if count[retired] != 0 {
 			t.Errorf("retired matrix target %s defined %d times, want ABSENT (run 45323044820 repair)", retired, count[retired])
-		}
-	}
-
-	if android, ok := byTarget["android-arm64"]; ok {
-		if android.Artifact != AndroidArtifactName {
-			t.Errorf("android-arm64 artifact %q, want %q (the retired -debug-apk suffix must not reappear)", android.Artifact, AndroidArtifactName)
 		}
 	}
 }

@@ -1,0 +1,61 @@
+/* SHEYTAN-LA adaptive web shell — the Builder Blueprint surface.
+   A two-pane guide: the step list (with progress) and the detail pane
+   (prompt, Go code, checkpoint). Same tokens, same touch floors. */
+
+.blueprint-grid {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: minmax(280px, 1fr) minmax(320px, 1.4fr);
+  align-items: start;
+}
+
+.blueprint-steps {
+  max-height: 52vh;
+  overflow: auto;
+}
+
+.blueprint-steps li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.blueprint-steps li.selected {
+  border-inline-start: 3px solid var(--accent, #e0483c);
+  padding-inline-start: var(--space-2);
+}
+
+.blueprint-detail h3 {
+  margin: var(--space-4) 0 var(--space-2);
+  font-size: 1rem;
+}
+
+.blueprint-prompt,
+.blueprint-code {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--space-3);
+  max-height: 340px;
+  overflow: auto;
+  font-size: 12.5px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.blueprint-code {
+  background: rgba(0, 0, 0, 0.25);
+}
+
+@media (pointer: coarse) {
+  .blueprint-steps li { min-height: var(--touch-floor); }
+}
+
+@media (max-width: 899.98px) {
+  .blueprint-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .blueprint-steps {
+    max-height: 40vh;
+  }
+}

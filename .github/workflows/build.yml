@@ -5,7 +5,7 @@
 # build lanes (the retired build-desktop.yml orchestrator and the five
 # reusable build-windows/linux/macos/android/ios.yml files) are consolidated
 # into ONE workflow with ONE matrix of FIVE targets: windows-x64,
-# linux-x64, macos-arm64, macos-x64, android-arm64. The iOS lanes
+# linux-x64, macos-arm64, macos-x64. The iOS lanes
 # (ios-simulator-arm64 and the signing-gated ios-device-arm64) are
 # RETIRED this update (owner direction: iOS is not a current delivery
 # target - run 45323044820 repair); the retirement is recorded in
@@ -17,7 +17,9 @@
 #
 #   platform-build    the SINGLE build job: fail-fast: false and a matrix
 #                     include list of EXACTLY FIVE targets (windows-x64,
-#                     linux-x64, macos-arm64, macos-x64, android-arm64).
+#                     linux-x64, macos-arm64, macos-x64). The Android lane
+#                     was retired WITH the go-gui mobile shell
+#                     (2026-11-29, docs/retired.md).
 #                     No needs: - every matrix
 #                     instance is an INDEPENDENT gate with its own
 #                     checkout/toolchain, dispatched per-phase to the thin
@@ -117,10 +119,6 @@ jobs:
             os: macos-15-intel
             artifact: SHEYTAN-LA-ALPHA-macos-x64-portable
             kind: appzip
-          - target: android-arm64
-            os: ubuntu-26.04
-            artifact: SHEYTAN-LA-ALPHA-android-arm64
-            kind: apk
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -161,14 +159,6 @@ jobs:
             echo "::error::runner identity: expected amd64 architecture, got $(dpkg --print-architecture)"
             exit 1
           fi
-
-      - name: Runner OS identity (Android lane)
-        if: matrix.target == 'android-arm64'
-        run: |
-          set -euo pipefail
-          uname -a
-          echo "ANDROID_HOME=${ANDROID_HOME:-unset} ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT:-unset}"
-          ls "$ANDROID_HOME/ndk" 2>/dev/null || echo "no preinstalled NDK"
 
       - name: Runner identity (macOS lane)
         if: startsWith(matrix.target, 'macos-')
@@ -533,7 +523,7 @@ jobs:
               #      + its megadriver companion libgallium_wgl.dll);
               #   4. never the RETIRED root-level models/ or workspace/
               #      placeholder directories;
-              #   5. no Qt runtime DLL - the application is ONE Go/Fyne UI
+              #   5. no Qt runtime DLL - the application is ONE Go web-shell UI
               #      (Qt/QML retirement contract, work order section 3.3).
               $forbiddenData = "${env:WIN_PKG_ROOT}/data/"
               $forbiddenDlls = @("${env:WIN_PKG_ROOT}/opengl32.dll", "${env:WIN_PKG_ROOT}/libgallium_wgl.dll")
@@ -555,7 +545,7 @@ jobs:
                 $leaf = if ($name.Contains('/')) { $name.Substring($name.LastIndexOf('/') + 1) } else { $name }
                 if ($name.StartsWith("${env:WIN_PKG_ROOT}/", [System.StringComparison]::OrdinalIgnoreCase) -and
                     ($leaf -like 'Qt5*.dll' -or $leaf -like 'Qt6*.dll' -or $leaf -like 'libQt*.dll')) {
-                  throw ("ZIP purity violation: Qt runtime DLL '{0}' present - the application is one Go/Fyne UI and must never carry a Qt runtime" -f $name)
+                  throw ("ZIP purity violation: Qt runtime DLL '{0}' present - the application is ONE Go web-shell UI and must never carry a Qt runtime" -f $name)
                 }
               }
               # The hard per-file ceiling on the finished archive - every
@@ -657,12 +647,6 @@ jobs:
         shell: bash
         run: |
           if ! bash scripts/build/linux.sh prereqs; then echo "::error::Fyne prerequisite install failed"; echo "Install Fyne build prerequisites + smoke tooling" > ci-logs/linux-x64-upstream-failure.txt; exit 1; fi
-
-      - name: Fyne UI suite (linux/amd64, Xvfb-capable host)
-        if: matrix.target == 'linux-x64'
-        shell: bash
-        run: |
-          if ! bash scripts/build/linux.sh ui-tests; then echo "::error::Fyne UI suite failed"; echo "Fyne UI suite (linux/amd64, Xvfb-capable host)" > ci-logs/linux-x64-upstream-failure.txt; exit 1; fi
 
       - name: Build the full desktop application (native linux/amd64)
         if: matrix.target == 'linux-x64'
@@ -875,73 +859,6 @@ jobs:
           fi
           echo "PACKAGE_GATE_RESULT OK ${zip}"
           echo "package gate: reached"
-
-      # ==================================================================
-      # ANDROID LANE (target android-arm64) - the retired
-      # build-android.yml gates with the run 44457547289 step-8 root cause
-      # FIXED: fyne packaging runs FROM the app package directory (or
-      # gomobile bind packages ./cmd/sheytan-mobile when the Go-Gui mobile
-      # shell exists). Dispatched per-phase to scripts/build/android.sh.
-      # ==================================================================
-      - name: Headless core suite (android lane host)
-        if: matrix.target == 'android-arm64'
-        shell: bash
-        run: |
-          if ! bash scripts/build/android.sh headless-tests; then echo "::error::headless core suite failed"; echo "Headless core suite (android lane host)" > ci-logs/android-arm64-upstream-failure.txt; exit 1; fi
-
-      - name: Install gomobile toolchain at the exact pinned version (never @latest)
-        if: matrix.target == 'android-arm64'
-        shell: bash
-        run: |
-          if ! bash scripts/build/android.sh mobile-toolchain; then echo "::error::gomobile toolchain install failed"; echo "Install gomobile toolchain at the exact pinned version (never @latest)" > ci-logs/android-arm64-upstream-failure.txt; exit 1; fi
-
-      - name: Locate or install the Android NDK (fail-closed, actionable)
-        if: matrix.target == 'android-arm64'
-        shell: bash
-        run: |
-          if ! bash scripts/build/android.sh ndk; then echo "::error::Android NDK setup failed"; echo "Locate or install the Android NDK (fail-closed, actionable)" > ci-logs/android-arm64-upstream-failure.txt; exit 1; fi
-
-      - name: Package the Android arm64 app (debug-signed, never committed keys)
-        if: matrix.target == 'android-arm64'
-        shell: bash
-        run: |
-          if ! bash scripts/build/android.sh package; then echo "::error::Android packaging failed"; echo "Package the Android arm64 app (debug-signed, never committed keys)" > ci-logs/android-arm64-upstream-failure.txt; exit 1; fi
-
-      - name: Verify the APK/AAB (fail-closed structural checks)
-        if: matrix.target == 'android-arm64'
-        shell: bash
-        run: |
-          if ! bash scripts/build/android.sh verify; then echo "::error::Android package verification failed"; echo "Verify the APK/AAB (fail-closed structural checks)" > ci-logs/android-arm64-upstream-failure.txt; exit 1; fi
-
-      - name: Repo cleanliness guard (no keys, no build residue committed)
-        if: matrix.target == 'android-arm64'
-        shell: bash
-        run: |
-          if ! bash scripts/build/android.sh cleanliness; then echo "::error::repo cleanliness guard failed"; echo "Repo cleanliness guard (no keys, no build residue committed)" > ci-logs/android-arm64-upstream-failure.txt; exit 1; fi
-
-      - name: Android package gate (root-cause reporter)
-        if: always() && matrix.target == 'android-arm64'
-        run: |
-          set -uo pipefail
-          if [ -f ci-logs/android-arm64-upstream-failure.txt ]; then
-            gate="$(cat ci-logs/android-arm64-upstream-failure.txt)"
-            echo "::error::package: BLOCKED_BY_UPSTREAM_TEST_FAILURE - first upstream failure: job 'Platform build (android-arm64)' gate '${gate}'"
-            echo "PACKAGE_GATE_RESULT BLOCKED_BY_UPSTREAM_TEST_FAILURE ${gate}"
-            exit 1
-          fi
-          # Run 45716559459 root cause (path parity): android.sh stages the
-          # canonical APK UNDER the portable-prefix directory
-          # (dist/SHEYTAN-LA-ALPHA-android-arm64/), the same unpacked-tree
-          # layout every platform artifact uploads; the gate must inspect
-          # that exact path, not the retired flat file.
-          pkg="dist/SHEYTAN-LA-ALPHA-android-arm64/SHEYTAN-LA-ALPHA-android-arm64.apk"
-          if [ ! -s "$pkg" ]; then
-            echo "::error::the Android APK package was not produced - see the FIRST failed step of this job for the root cause"
-            echo "PACKAGE_GATE_RESULT PACKAGE_MISSING ${pkg}"
-            exit 1
-          fi
-          echo "PACKAGE_GATE_RESULT OK ${pkg}"
-          echo "package gate: reached ($pkg)"
 
       # ------------------------------------------------------------------
       # Common tail: the per-job machine-readable diagnostics index
@@ -1168,7 +1085,7 @@ jobs:
       - name: Render the gate matrix
         run: |
           echo "Required gates: platform-build=${{ needs.platform-build.result }} collect-errors=${{ needs.collect-errors.result }}"
-          echo "platform-build is the FIVE-target matrix (windows-x64, linux-x64, macos-arm64, macos-x64, android-arm64); with fail-fast: false every lane ran to its terminal state."
+          echo "platform-build is the FOUR-target matrix (windows-x64, linux-x64, macos-arm64, macos-x64); with fail-fast: false every lane ran to its terminal state. The retired Android lane stayed removed (docs/retired.md)."
       - name: Verdict (fail unless every required gate is success)
         run: |
           verdict=0

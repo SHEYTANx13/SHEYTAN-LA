@@ -5,8 +5,8 @@
 // carried by the retired Fyne shell (v1.11.0 one-Go-UI migration) and now
 // serves the adaptive web shell era: the desktop primary window renders
 // internal/webshell through the web workspace host, and this package remains the
-// contract-tested client used by the native go-gui mirror and the IPC
-// integration gates.
+// contract-tested client used by the IPC integration gates and the
+// release contracts.
 //
 // Authority contract: this package is a CLIENT. Durable state, permissions,
 // policy, run lifecycle, tool execution, approvals, model/backend truth and

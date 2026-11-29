@@ -67,6 +67,11 @@
   border-radius: var(--radius-small);
   min-height: calc(var(--touch-floor) - 8px);
   touch-action: manipulation;
+  /* 2026-11-29 (blueprint list repair): a column-flex list with a
+     max-height SHRINKS its items toward min-height instead of scrolling
+     — two-line rows then overlap their neighbors. A scrollable list is
+     a list of natural-size rows: items never shrink. */
+  flex-shrink: 0;
 }
 .list li:hover { background: var(--bg-hover); }
 .list li:active { background: var(--bg-active); }

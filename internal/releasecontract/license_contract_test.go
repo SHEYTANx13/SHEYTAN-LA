@@ -249,7 +249,7 @@ func TestLicenseMDIsTheCompleteConsolidatedDocument(t *testing.T) {
 		"llama.cpp",
 		"The ggml authors",
 		"gorilla/websocket",
-		"fyne.io/fyne/v2",
+		"github.com/wailsapp/wails/v3",
 		"How to determine the license of a file",
 	} {
 		if !strings.Contains(content, anchor) && !strings.Contains(low, strings.ToLower(anchor)) {

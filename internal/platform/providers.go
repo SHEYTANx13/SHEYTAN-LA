@@ -1,10 +1,10 @@
 // providers.go — the typed platform-capability adapters for the UI
-// migration (go-gui host). The package keeps its house rules: NO ui
+// migration (the web-shell host era). The package keeps its house rules: NO ui
 // imports, honest no-ops (a capability without a real implementation
 // reports ErrUnsupportedPlatform, never fake success), and typed errors
 // the UI can branch on.
 //
-// The go-gui window installs real implementations where the toolkit
+// The desktop host installs real implementations where the platform
 // exposes them (desktop clipboard via Window.SetClipboardFn hooks are
 // wired by the shell package, which CONSTRUCTS these providers with real
 // function pointers — the package itself stays toolkit-free).
@@ -41,7 +41,7 @@ type DocumentProvider interface {
 	RevealPath(path string) error
 }
 
-// ClipboardProvider reads/writes the system clipboard. The go-gui window
+// ClipboardProvider reads/writes the system clipboard. The desktop host
 // exposes SetClipboard/GetClipboard; the shell wires them into a real
 // provider. Everything else is typed-unsupported.
 type ClipboardProvider interface {
@@ -72,7 +72,7 @@ type AccessibilityProvider interface {
 }
 
 // PowerProvider keeps the display/device awake during long operations —
-// the typed mirror of go-gui v0.97.0's nativeKeepAwake requirement:
+// the typed mirror of the host's nativeKeepAwake requirement:
 //
 //	SetKeepAwake(on bool, app, reason string) error
 //
@@ -93,7 +93,7 @@ type LifecycleProvider interface {
 }
 
 // WebWorkspaceProvider opens the loopback Web Workspace surface in the
-// default browser (the typed seam ui/gogui's workspace hub calls).
+// default browser (the typed seam the workspace surfaces call).
 type WebWorkspaceProvider interface {
 	// OpenURL hands a URL to the OS default handler.
 	OpenURL(raw string) error

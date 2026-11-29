@@ -25,6 +25,7 @@ import (
 	"github.com/SHEYTANx13/SHEYTAN-LA/internal/agent"
 	"github.com/SHEYTANx13/SHEYTAN-LA/internal/aisystem"
 	"github.com/SHEYTANx13/SHEYTAN-LA/internal/artifacts"
+	"github.com/SHEYTANx13/SHEYTAN-LA/internal/assetforge"
 	"github.com/SHEYTANx13/SHEYTAN-LA/internal/attachments"
 	"github.com/SHEYTANx13/SHEYTAN-LA/internal/brand"
 	"github.com/SHEYTANx13/SHEYTAN-LA/internal/chunking"
@@ -143,6 +144,10 @@ type Server struct {
 	// stopped via /api/studio/stop AND at Close time (no orphaned
 	// loopback listener). Lazy: nil until first start.
 	studioViewer *studio.Viewer
+
+	// assets is the GUI Asset Creator authority (internal/assetforge):
+	// bounded generations, typed validation and zip export.
+	assets *assetforge.Service
 
 	// active runs: sessionID → runState
 	runsMu sync.Mutex
@@ -625,6 +630,7 @@ func New(cfg *config.Config) (*Server, error) {
 		llama:     stack.Llama,
 		native:    stack.Native,
 		installer: installer.New(cfg),
+		assets:    assetforge.New(stack.Engine),
 		runs:      make(map[string]*runState),
 		outcomes:  newRunRegistry(),
 		standby:   make(map[string][]*standbyConn),
@@ -924,6 +930,13 @@ func (s *Server) Handler() http.Handler {
 	// is INTERNAL to this server; these endpoints are the ONLY control
 	// surface and they carry no tool or mutation authority.
 	mux.HandleFunc("/api/studio/state", s.handleStudioState)
+	mux.HandleFunc("/api/assets/generate", s.handleAssetsGenerate)
+	mux.HandleFunc("/api/assets/image", s.handleAssetsImage)
+	mux.HandleFunc("/api/assets/image/clear", s.handleAssetsImageClear)
+	mux.HandleFunc("/api/assets/job/", s.handleAssetsJob)
+	mux.HandleFunc("/api/assets/history", s.handleAssetsHistory)
+	mux.HandleFunc("/api/assets/export/", s.handleAssetsExport)
+	mux.HandleFunc("/api/assets/engine", s.handleAssetsEngine)
 	mux.HandleFunc("/api/studio/start", s.handleStudioStart)
 	mux.HandleFunc("/api/studio/stop", s.handleStudioStop)
 	mux.HandleFunc("/api/lab", s.handleLab)

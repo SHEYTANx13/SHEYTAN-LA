@@ -1,0 +1,142 @@
+/* SHEYTAN-LA adaptive web shell — the GUI Asset Creator surface.
+   The ask panel, the review stage, the 3D preview and the gallery. The
+   token language is the shell's own (css/tokens.css); this file only
+   recomposes it. Coarse pointers get the full 44px floor everywhere. */
+
+.asset-grid {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: minmax(280px, 1.1fr) minmax(320px, 1.6fr);
+  align-items: start;
+}
+
+.asset-gallery {
+  grid-column: 1 / -1;
+}
+
+.asset-ask .chiprow {
+  margin-bottom: var(--space-3);
+}
+
+#asset-prompt {
+  width: 100%;
+  resize: vertical;
+  min-height: calc(var(--touch-floor) * 1.8);
+}
+
+.asset-image-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  margin: var(--space-3) 0;
+}
+
+.asset-image-btn {
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+}
+
+.asset-image-preview {
+  margin: var(--space-2) 0 var(--space-3);
+}
+
+.asset-image-preview img {
+  max-width: 180px;
+  max-height: 120px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+}
+
+.asset-generate {
+  min-width: 140px;
+}
+
+.asset-meta {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-3);
+}
+
+.asset-svg-stage {
+  display: grid;
+  place-items: center;
+  padding: var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background:
+    conic-gradient(from 90deg, rgba(224, 72, 60, 0.06) 0 25%, transparent 0 50%, rgba(224, 72, 60, 0.06) 0 75%, transparent 0) 0 0/16px 16px;
+}
+
+.asset-svg-stage img {
+  width: min(100%, 320px);
+  height: auto;
+}
+
+.asset-3d-stage {
+  width: 100%;
+  height: clamp(240px, 40vh, 460px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.asset-3d-stage canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+}
+
+.asset-code {
+  max-height: 320px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--space-3);
+  font-size: 12.5px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.asset-files li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* The chips: kind selectors and filters. Reuse the token language. */
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: calc(var(--touch-floor) - 12px);
+  padding: 0 var(--space-3);
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--fg);
+  cursor: pointer;
+}
+
+.chip.selected {
+  border-color: var(--accent, #e0483c);
+  background: var(--accent-dim, #38221f);
+}
+
+@media (pointer: coarse) {
+  .chip { min-height: var(--touch-floor); }
+  .asset-image-btn { min-height: var(--touch-floor); }
+  .asset-3d-stage { min-height: 260px; }
+}
+
+/* Narrow composition: the ask panel and the stage stack, the gallery
+   keeps its full width. */
+@media (max-width: 899.98px) {
+  .asset-grid {
+    grid-template-columns: 1fr;
+  }
+}

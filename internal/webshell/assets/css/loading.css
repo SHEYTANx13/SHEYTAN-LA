@@ -37,13 +37,97 @@
   letter-spacing: 0.04em;
 }
 
-.splash-spinner {
-  width: 26px;
-  height: 26px;
+/* The hellish sigil loader (2026-11-29): three counter-rotating rings in
+   CSS 3D around the inverted pentagram — the ONE loading language of the
+   shell (boot splash AND the generation-wait overlay). It costs nothing
+   at rest: pure transform animations, no rAF loop, and every animation
+   dies under prefers-reduced-motion (motion.css), leaving the static
+   mark. */
+.sigil-stage {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  perspective: 340px;
+  color: var(--accent);
+}
+
+.sigil-stage.small {
+  width: 72px;
+  height: 72px;
+}
+
+.sigil-ring {
+  position: absolute;
+  inset: 0;
   border-radius: 50%;
-  border: 3px solid var(--border);
-  border-top-color: var(--accent);
-  animation: splash-spin 0.9s linear infinite;
+  border: 2px solid currentColor;
+  opacity: 0.55;
+}
+
+.sigil-ring.r1 {
+  animation: sigil-ring-a 3.2s linear infinite;
+}
+
+.sigil-ring.r2 {
+  inset: 8px;
+  border-style: dashed;
+  animation: sigil-ring-b 4.6s linear infinite;
+}
+
+.sigil-ring.r3 {
+  inset: 16px;
+  border-width: 1px;
+  animation: sigil-ring-c 2.4s linear infinite;
+}
+
+.sigil-star {
+  position: absolute;
+  inset: 12px;
+  animation: sigil-pulse 2.6s ease-in-out infinite;
+}
+
+@keyframes sigil-ring-a {
+  from { transform: rotateX(62deg) rotateZ(0deg); }
+  to { transform: rotateX(62deg) rotateZ(360deg); }
+}
+
+@keyframes sigil-ring-b {
+  from { transform: rotateX(-58deg) rotateZ(360deg); }
+  to { transform: rotateX(-58deg) rotateZ(0deg); }
+}
+
+@keyframes sigil-ring-c {
+  from { transform: rotateY(64deg) rotateZ(0deg); }
+  to { transform: rotateY(64deg) rotateZ(-360deg); }
+}
+
+@keyframes sigil-pulse {
+  0%, 100% { transform: scale(1); opacity: 1; filter: drop-shadow(0 0 6px rgba(224, 72, 60, 0.4)); }
+  50% { transform: scale(0.92); opacity: 0.85; filter: drop-shadow(0 0 14px rgba(224, 72, 60, 0.65)); }
+}
+
+/* The generation-wait overlay reuses the same sigil over a dimmed shell. */
+.sigil-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  background: rgba(8, 2, 3, 0.72);
+}
+
+.sigil-overlay[hidden] {
+  display: none;
+}
+
+.sigil-overlay-text {
+  color: var(--fg);
+  font-family: var(--mono);
+  font-size: 13px;
+  letter-spacing: 0.02em;
 }
 
 .splash-stage {
@@ -58,9 +142,7 @@
   50% { transform: scale(0.94); opacity: 0.82; }
 }
 
-@keyframes splash-spin {
-  to { transform: rotate(360deg); }
-}
+
 
 /* Skeleton loading. Shimmer rows fill a surface's FIRST paint only;
    polling refreshes never flash. */

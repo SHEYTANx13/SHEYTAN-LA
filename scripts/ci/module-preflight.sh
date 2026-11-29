@@ -4,11 +4,11 @@
 #
 # Root cause this closes: the hosted lanes' `go test ./internal/...`
 # downloads modules lazily. On run 45165536396 the macos-x64 lane's
-# proxy.golang.org fetches for the gogpu/wgpu dependency family timed
-# out mid-gate ("read: operation timed out" from the runner VM, six
-# occurrences) and the headless suite failed as a BUILD failure with
-# ZERO test-failure records — a transient proxy failure that was
-# indistinguishable from a code failure. A gate must never download.
+# proxy.golang.org fetches timed out mid-gate ("read: operation timed
+# out" from the runner VM, six occurrences) and the headless suite
+# failed as a BUILD failure with ZERO test-failure records — a transient
+# proxy failure that was indistinguishable from a code failure. A gate
+# must never download.
 #
 # Contract:
 #   1. Prefetches every module the gates compile against (go mod download)

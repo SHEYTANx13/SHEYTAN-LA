@@ -9,12 +9,12 @@
 //   - ONE shell, many compositions: the shell owns navigation, status,
 //     notifications, the command palette and the adaptive layout; each
 //     workspace owns its own composition.
-//   - Workspace registry: the canonical 9-destination IA plus the 4
-//     utility surfaces. THIS package is the CANONICAL registry since the
-//     fyne retirement (run 45634345922 update); the surviving native
-//     mirror shell (ui/gogui) derives its rail, compact strip and
-//     shortcut maps from the same ids and order, and the contract test
-//     pins the two sides together.
+//   - Workspace registry: the canonical IA plus the utility surfaces.
+//     THIS package is the CANONICAL registry since the fyne retirement
+//     (run 45634345922 update) and, since 2026-11-29, the ONLY registry:
+//     the native mirror shell (ui/gogui) was removed (docs/retired.md)
+//     and the contract test pins the shell assets to these same ids and
+//     order.
 //   - Screen classes compact / medium / expanded / wide resolved from the
 //     shared 600 / 900 / 1280 CSS-px bands the native shells already use
 //     (the blueprint's shared width classification as the starting point;
@@ -43,6 +43,8 @@ import (
 	"net/http"
 	"path"
 	"strings"
+
+	"github.com/SHEYTANx13/SHEYTAN-LA/internal/studio"
 )
 
 //go:embed assets
@@ -65,8 +67,8 @@ const (
 	ClassWide     = "wide"
 )
 
-// Band boundaries shared with the native mirror shell (ui/gogui/shell.go):
-// ONE width classification across every surface.
+// ONE width classification across every surface (the bands were shared
+// with the retired native mirror shell; they are unchanged).
 const (
 	BandMedium   = 600
 	BandExpanded = 900
@@ -105,9 +107,9 @@ const (
 	KindDownload = "download"
 )
 
-// primaryIDs is the ordered 9-destination IA (mirrored by ui/gogui/shell.go
-// primaryViews). Order IS the rail order and the Ctrl+number shortcut
-// order.
+// primaryIDs is the ordered primary IA. Order IS the rail order and the
+// Ctrl+number shortcut order (the retired native mirror's primaryViews
+// list carried the same order).
 var primaryIDs = []Workspace{
 	{"chat", "Chat", KindPrimary},
 	{"agent", "Multi-Agent", KindPrimary},
@@ -117,15 +119,16 @@ var primaryIDs = []Workspace{
 	{"system", "System", KindPrimary},
 	{"settings", "Settings", KindPrimary},
 	{"studio", "3D Studio", KindPrimary},
+	{"assetforge", "GUI Asset Creator", KindPrimary},
 	{"engines", "Engines", KindPrimary},
 }
 
-// utilityIDs is the ordered 4-surface utilities group (mirrors the
-// subPanels registry of the native mirror shell).
+// utilityIDs is the ordered utilities group.
 var utilityIDs = []Workspace{
 	{"history", "History", KindUtility},
 	{"models", "Models", KindUtility},
 	{"tools", "My Tools", KindUtility},
+	{"blueprint", "Builder Blueprint", KindUtility},
 	{"logs", "Logs", KindUtility},
 }
 
@@ -206,6 +209,29 @@ func Handler(apiHandler http.Handler) http.Handler {
 
 				return
 			}
+		}
+
+		// The vendored three.js mount (2026-11-29): the GUI Asset Creator
+		// previews and exports 3D scenes through the SAME pinned release the
+		// optional 3D Studio viewer embeds — ONE vendored copy, ONE version
+		// pin (internal/studio/doc.go), same origin, no CDN. The name is an
+		// exact allowlist match, so the mount is not a path oracle.
+		if base := strings.TrimPrefix(r.URL.Path, "/vendor/three/"); base != r.URL.Path {
+			if data, ok := studio.ThreeAsset(base); ok {
+				h.Set("Content-Type", contentType(base))
+				h.Set("Cache-Control", "no-store")
+				w.WriteHeader(http.StatusOK)
+				_, _ = w.Write(data)
+
+				return
+			}
+
+			h.Set("Content-Type", "text/plain; charset=utf-8")
+			h.Set("Cache-Control", "no-store")
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte("unknown vendored asset"))
+
+			return
 		}
 
 		name := path.Clean("/" + r.URL.Path) // "/x/y" form, no traversal escape

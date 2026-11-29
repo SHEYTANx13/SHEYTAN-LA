@@ -222,7 +222,7 @@
     "path": "cmd/sheytan-local-agent/main.go",
     "type": "go",
     "language": "Go",
-    "purpose": "The desktop application entry point (Fyne shell boot + IPC)",
+    "purpose": "The desktop application entry point (web-shell boot + IPC)",
     "layer": "cli",
     "subsystem": "cmd",
     "status": "active"
@@ -262,60 +262,6 @@
     "layer": "cli",
     "subsystem": "cmd",
     "platform": "platform-specific",
-    "status": "active"
-  },
-  {
-    "path": "cmd/sheytan-mobile/main.go",
-    "type": "go",
-    "language": "Go",
-    "purpose": "The mobile host entrypoint (!android): gomobile-bindable shape over the headless core client",
-    "layer": "cli",
-    "subsystem": "cmd",
-    "status": "active"
-  },
-  {
-    "path": "cmd/sheytan-mobile/mobile_android.go",
-    "type": "go",
-    "language": "Go",
-    "purpose": "androidBoot: the go-gui Android SetWindow seam",
-    "layer": "cli",
-    "subsystem": "cmd",
-    "status": "active"
-  },
-  {
-    "path": "cmd/sheytan-mobile/mobile_android_main.go",
-    "type": "go",
-    "language": "Go",
-    "purpose": "The Android DEVICE entrypoint (run 44663205295 repair): x/mobile app event loop bridged to the go-gui Pattern-B Android backend",
-    "layer": "cli",
-    "subsystem": "cmd",
-    "status": "active"
-  },
-  {
-    "path": "cmd/sheytan-mobile/mobile_android_nocgo.go",
-    "type": "go",
-    "language": "Go",
-    "purpose": "The CGO_ENABLED=0 android type-check shape: typed refusal without a GL surface",
-    "layer": "cli",
-    "subsystem": "cmd",
-    "status": "active"
-  },
-  {
-    "path": "cmd/sheytan-mobile/mobile_window.go",
-    "type": "go",
-    "language": "Go",
-    "purpose": "The shared mobile window construction (host + android \u0026\u0026 cgo entrypoints; ONE wiring source)",
-    "layer": "cli",
-    "subsystem": "cmd",
-    "status": "active"
-  },
-  {
-    "path": "cmd/sheytan-renderprobe/main.go",
-    "type": "go",
-    "language": "Go",
-    "purpose": "CLI source — main.go",
-    "layer": "cli",
-    "subsystem": "cmd",
     "status": "active"
   },
   {
@@ -688,108 +634,6 @@
     "layer": "docs",
     "subsystem": "docs",
     "status": "active"
-  },
-  {
-    "path": "experiments/ui-engine-poc/go-gui/README.md",
-    "type": "doc",
-    "language": "Markdown",
-    "purpose": "Go-Gui v0.96.0 POC: what is proven, what is NOT RUN, promotion gate",
-    "layer": "poc",
-    "subsystem": "experiments/go-gui",
-    "status": "poc (not built into the product)"
-  },
-  {
-    "path": "experiments/ui-engine-poc/go-gui/go.mod",
-    "type": "module",
-    "language": "go.mod",
-    "purpose": "Isolated renderer POC (nested module — outside the production graph): go.mod",
-    "layer": "poc",
-    "subsystem": "experiments/go-gui",
-    "status": "poc (not built into the product)"
-  },
-  {
-    "path": "experiments/ui-engine-poc/go-gui/go.sum",
-    "type": "lock",
-    "language": "go.sum",
-    "purpose": "Isolated renderer POC (nested module — outside the production graph): go.sum",
-    "layer": "poc",
-    "subsystem": "experiments/go-gui",
-    "status": "poc (not built into the product)"
-  },
-  {
-    "path": "experiments/ui-engine-poc/go-gui/main.go",
-    "type": "go",
-    "language": "Go",
-    "purpose": "Isolated renderer POC (nested module — outside the production graph): main.go",
-    "layer": "poc",
-    "subsystem": "experiments/go-gui",
-    "status": "poc (not built into the product)"
-  },
-  {
-    "path": "experiments/ui-engine-poc/go-gui/main_test.go",
-    "type": "go",
-    "language": "Go",
-    "purpose": "Tests for experiments/ui-engine-poc/go-gui (deterministic, table-driven where applicable)",
-    "layer": "poc",
-    "subsystem": "experiments/go-gui",
-    "testOnly": true,
-    "status": "test"
-  },
-  {
-    "path": "experiments/ui-engine-poc/go-gui/responsive_test.go",
-    "type": "go",
-    "language": "Go",
-    "purpose": "Tests for experiments/ui-engine-poc/go-gui (deterministic, table-driven where applicable)",
-    "layer": "poc",
-    "subsystem": "experiments/go-gui",
-    "testOnly": true,
-    "status": "test"
-  },
-  {
-    "path": "experiments/ui-engine-poc/gogpu/README.md",
-    "type": "doc",
-    "language": "Markdown",
-    "purpose": "GoGPU POC: GPU surface reference, backend honesty rules",
-    "layer": "poc",
-    "subsystem": "experiments/gogpu",
-    "status": "poc (not built into the product)"
-  },
-  {
-    "path": "experiments/ui-engine-poc/gogpu/go.mod",
-    "type": "module",
-    "language": "go.mod",
-    "purpose": "Isolated renderer POC (nested module — outside the production graph): go.mod",
-    "layer": "poc",
-    "subsystem": "experiments/gogpu",
-    "status": "poc (not built into the product)"
-  },
-  {
-    "path": "experiments/ui-engine-poc/gogpu/go.sum",
-    "type": "lock",
-    "language": "go.sum",
-    "purpose": "Isolated renderer POC (nested module — outside the production graph): go.sum",
-    "layer": "poc",
-    "subsystem": "experiments/gogpu",
-    "status": "poc (not built into the product)"
-  },
-  {
-    "path": "experiments/ui-engine-poc/gogpu/main.go",
-    "type": "go",
-    "language": "Go",
-    "purpose": "Isolated renderer POC (nested module — outside the production graph): main.go",
-    "layer": "poc",
-    "subsystem": "experiments/gogpu",
-    "status": "poc (not built into the product)"
-  },
-  {
-    "path": "experiments/ui-engine-poc/gogpu/main_test.go",
-    "type": "go",
-    "language": "Go",
-    "purpose": "Tests for experiments/ui-engine-poc/gogpu (deterministic, table-driven where applicable)",
-    "layer": "poc",
-    "subsystem": "experiments/gogpu",
-    "testOnly": true,
-    "status": "test"
   },
   {
     "path": "experiments/ui-engine-poc/wails-webview/README.md",
@@ -1441,6 +1285,25 @@
     "layer": "domain",
     "subsystem": "internal/api",
     "status": "active"
+  },
+  {
+    "path": "internal/api/assets.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Implementation file in internal/api — HTTP API surface: routes, handlers and typed request/response contracts over the core services",
+    "layer": "domain",
+    "subsystem": "internal/api",
+    "status": "active"
+  },
+  {
+    "path": "internal/api/assets_api_test.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Tests for internal/api (deterministic, table-driven where applicable)",
+    "layer": "domain",
+    "subsystem": "internal/api",
+    "testOnly": true,
+    "status": "test"
   },
   {
     "path": "internal/api/attachments.go",
@@ -2363,6 +2226,89 @@
     "status": "test"
   },
   {
+    "path": "internal/assetforge/assetforge_test.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Tests for internal/assetforge (deterministic, table-driven where applicable)",
+    "layer": "domain",
+    "subsystem": "internal/assetforge",
+    "testOnly": true,
+    "status": "test"
+  },
+  {
+    "path": "internal/assetforge/brief.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Implementation file in internal/assetforge — GUI Asset Creator core: brief validation, strict model-output parsing, SVG safety review, palette grounding, 3D spec composition and zip export",
+    "layer": "domain",
+    "subsystem": "internal/assetforge",
+    "status": "active"
+  },
+  {
+    "path": "internal/assetforge/export.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Implementation file in internal/assetforge — GUI Asset Creator core: brief validation, strict model-output parsing, SVG safety review, palette grounding, 3D spec composition and zip export",
+    "layer": "domain",
+    "subsystem": "internal/assetforge",
+    "status": "active"
+  },
+  {
+    "path": "internal/assetforge/palette.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Implementation file in internal/assetforge — GUI Asset Creator core: brief validation, strict model-output parsing, SVG safety review, palette grounding, 3D spec composition and zip export",
+    "layer": "domain",
+    "subsystem": "internal/assetforge",
+    "status": "active"
+  },
+  {
+    "path": "internal/assetforge/parse.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Implementation file in internal/assetforge — GUI Asset Creator core: brief validation, strict model-output parsing, SVG safety review, palette grounding, 3D spec composition and zip export",
+    "layer": "domain",
+    "subsystem": "internal/assetforge",
+    "status": "active"
+  },
+  {
+    "path": "internal/assetforge/scene.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Implementation file in internal/assetforge — GUI Asset Creator core: brief validation, strict model-output parsing, SVG safety review, palette grounding, 3D spec composition and zip export",
+    "layer": "domain",
+    "subsystem": "internal/assetforge",
+    "status": "active"
+  },
+  {
+    "path": "internal/assetforge/service.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Implementation file in internal/assetforge — GUI Asset Creator core: brief validation, strict model-output parsing, SVG safety review, palette grounding, 3D spec composition and zip export",
+    "layer": "domain",
+    "subsystem": "internal/assetforge",
+    "status": "active"
+  },
+  {
+    "path": "internal/assetforge/service_test.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Tests for internal/assetforge (deterministic, table-driven where applicable)",
+    "layer": "domain",
+    "subsystem": "internal/assetforge",
+    "testOnly": true,
+    "status": "test"
+  },
+  {
+    "path": "internal/assetforge/svg.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Implementation file in internal/assetforge — GUI Asset Creator core: brief validation, strict model-output parsing, SVG safety review, palette grounding, 3D spec composition and zip export",
+    "layer": "domain",
+    "subsystem": "internal/assetforge",
+    "status": "active"
+  },
+  {
     "path": "internal/attachments/attachments.go",
     "type": "go",
     "language": "Go",
@@ -3104,24 +3050,6 @@
   },
   {
     "path": "internal/desktop/headless.go",
-    "type": "go",
-    "language": "Go",
-    "purpose": "Implementation file in internal/desktop — The desktop application boot: core lifecycle, signals, ordered shutdown",
-    "layer": "domain",
-    "subsystem": "internal/desktop",
-    "status": "active"
-  },
-  {
-    "path": "internal/desktop/renderboot.go",
-    "type": "go",
-    "language": "Go",
-    "purpose": "Implementation file in internal/desktop — The desktop application boot: core lifecycle, signals, ordered shutdown",
-    "layer": "domain",
-    "subsystem": "internal/desktop",
-    "status": "active"
-  },
-  {
-    "path": "internal/desktop/renderboot_nogogpu.go",
     "type": "go",
     "language": "Go",
     "purpose": "Implementation file in internal/desktop — The desktop application boot: core lifecycle, signals, ordered shutdown",
@@ -5471,15 +5399,6 @@
     "status": "active"
   },
   {
-    "path": "internal/platform/providers_gogui.go",
-    "type": "go",
-    "language": "Go",
-    "purpose": "Implementation file in internal/platform — Platform detection and quirks",
-    "layer": "domain",
-    "subsystem": "internal/platform",
-    "status": "active"
-  },
-  {
     "path": "internal/preflight/live.go",
     "type": "go",
     "language": "Go",
@@ -6102,61 +6021,6 @@
     "status": "test"
   },
   {
-    "path": "internal/render/gogpu_path.go",
-    "type": "go",
-    "language": "Go",
-    "purpose": "Implementation file in internal/render (package role not curated — needs review)",
-    "layer": "domain",
-    "subsystem": "internal/render",
-    "status": "needs review"
-  },
-  {
-    "path": "internal/render/jobs.go",
-    "type": "go",
-    "language": "Go",
-    "purpose": "Implementation file in internal/render (package role not curated — needs review)",
-    "layer": "domain",
-    "subsystem": "internal/render",
-    "status": "needs review"
-  },
-  {
-    "path": "internal/render/jobs_test.go",
-    "type": "go",
-    "language": "Go",
-    "purpose": "Tests for internal/render (deterministic, table-driven where applicable)",
-    "layer": "domain",
-    "subsystem": "internal/render",
-    "testOnly": true,
-    "status": "test"
-  },
-  {
-    "path": "internal/render/refcpu.go",
-    "type": "go",
-    "language": "Go",
-    "purpose": "Implementation file in internal/render (package role not curated — needs review)",
-    "layer": "domain",
-    "subsystem": "internal/render",
-    "status": "needs review"
-  },
-  {
-    "path": "internal/render/service.go",
-    "type": "go",
-    "language": "Go",
-    "purpose": "Implementation file in internal/render (package role not curated — needs review)",
-    "layer": "domain",
-    "subsystem": "internal/render",
-    "status": "needs review"
-  },
-  {
-    "path": "internal/renderboot/renderboot.go",
-    "type": "go",
-    "language": "Go",
-    "purpose": "Implementation file in internal/renderboot (package role not curated — needs review)",
-    "layer": "domain",
-    "subsystem": "internal/renderboot",
-    "status": "needs review"
-  },
-  {
     "path": "internal/renderer/registry.go",
     "type": "go",
     "language": "Go",
@@ -6174,15 +6038,6 @@
     "subsystem": "internal/renderer",
     "testOnly": true,
     "status": "test"
-  },
-  {
-    "path": "internal/renderstate/renderstate.go",
-    "type": "go",
-    "language": "Go",
-    "purpose": "Implementation file in internal/renderstate (package role not curated — needs review)",
-    "layer": "domain",
-    "subsystem": "internal/renderstate",
-    "status": "needs review"
   },
   {
     "path": "internal/repoindex/deps.go",
@@ -6911,7 +6766,7 @@
     "path": "internal/studio/doc.go",
     "type": "go",
     "language": "Go",
-    "purpose": "Implementation file in internal/studio — 3D Studio domain: system topology model and license gate",
+    "purpose": "Implementation file in internal/studio — 3D Studio domain: system topology model, license gate and the vendored three.js release the shell's /vendor/three mount serves",
     "layer": "domain",
     "subsystem": "internal/studio",
     "status": "active"
@@ -6920,7 +6775,7 @@
     "path": "internal/studio/embed.go",
     "type": "go",
     "language": "Go",
-    "purpose": "Implementation file in internal/studio — 3D Studio domain: system topology model and license gate",
+    "purpose": "Implementation file in internal/studio — 3D Studio domain: system topology model, license gate and the vendored three.js release the shell's /vendor/three mount serves",
     "layer": "domain",
     "subsystem": "internal/studio",
     "status": "active"
@@ -6929,7 +6784,7 @@
     "path": "internal/studio/jsonutil.go",
     "type": "go",
     "language": "Go",
-    "purpose": "Implementation file in internal/studio — 3D Studio domain: system topology model and license gate",
+    "purpose": "Implementation file in internal/studio — 3D Studio domain: system topology model, license gate and the vendored three.js release the shell's /vendor/three mount serves",
     "layer": "domain",
     "subsystem": "internal/studio",
     "status": "active"
@@ -6938,7 +6793,7 @@
     "path": "internal/studio/license.go",
     "type": "go",
     "language": "Go",
-    "purpose": "Implementation file in internal/studio — 3D Studio domain: system topology model and license gate",
+    "purpose": "Implementation file in internal/studio — 3D Studio domain: system topology model, license gate and the vendored three.js release the shell's /vendor/three mount serves",
     "layer": "domain",
     "subsystem": "internal/studio",
     "status": "active"
@@ -6947,7 +6802,7 @@
     "path": "internal/studio/topology.go",
     "type": "go",
     "language": "Go",
-    "purpose": "Implementation file in internal/studio — 3D Studio domain: system topology model and license gate",
+    "purpose": "Implementation file in internal/studio — 3D Studio domain: system topology model, license gate and the vendored three.js release the shell's /vendor/three mount serves",
     "layer": "domain",
     "subsystem": "internal/studio",
     "status": "active"
@@ -6983,7 +6838,7 @@
     "path": "internal/studio/viewer.go",
     "type": "go",
     "language": "Go",
-    "purpose": "Implementation file in internal/studio — 3D Studio domain: system topology model and license gate",
+    "purpose": "Implementation file in internal/studio — 3D Studio domain: system topology model, license gate and the vendored three.js release the shell's /vendor/three mount serves",
     "layer": "domain",
     "subsystem": "internal/studio",
     "status": "active"
@@ -7805,6 +7660,26 @@
     "status": "needs review"
   },
   {
+    "path": "internal/webshell/assets/assetforge.js",
+    "type": "other",
+    "language": "",
+    "purpose": "Implementation file in internal/webshell/assets (package role not curated — needs review)",
+    "layer": "domain",
+    "subsystem": "internal/webshell/assets",
+    "runtimeAsset": true,
+    "status": "needs review"
+  },
+  {
+    "path": "internal/webshell/assets/blueprint.js",
+    "type": "other",
+    "language": "",
+    "purpose": "Implementation file in internal/webshell/assets (package role not curated — needs review)",
+    "layer": "domain",
+    "subsystem": "internal/webshell/assets",
+    "runtimeAsset": true,
+    "status": "needs review"
+  },
+  {
     "path": "internal/webshell/assets/css/adaptive.css",
     "type": "other",
     "language": "",
@@ -7815,7 +7690,27 @@
     "status": "needs review"
   },
   {
+    "path": "internal/webshell/assets/css/assetforge.css",
+    "type": "other",
+    "language": "",
+    "purpose": "Implementation file in internal/webshell/assets/css (package role not curated — needs review)",
+    "layer": "domain",
+    "subsystem": "internal/webshell/assets/css",
+    "runtimeAsset": true,
+    "status": "needs review"
+  },
+  {
     "path": "internal/webshell/assets/css/base.css",
+    "type": "other",
+    "language": "",
+    "purpose": "Implementation file in internal/webshell/assets/css (package role not curated — needs review)",
+    "layer": "domain",
+    "subsystem": "internal/webshell/assets/css",
+    "runtimeAsset": true,
+    "status": "needs review"
+  },
+  {
+    "path": "internal/webshell/assets/css/blueprint.css",
     "type": "other",
     "language": "",
     "purpose": "Implementation file in internal/webshell/assets/css (package role not curated — needs review)",
@@ -8639,20 +8534,10 @@
     "status": "active"
   },
   {
-    "path": "scripts/build/android.sh",
-    "type": "script",
-    "language": "bash",
-    "purpose": "The Android lane of the platform-build matrix: pinned gomobile/gobind, fail-closed NDK, debug-signed APK/AAB packaging and structural verification",
-    "layer": "ci-tooling",
-    "subsystem": "scripts",
-    "sideEffects": "executes (writes logs/fixtures under its own contract when run)",
-    "status": "active"
-  },
-  {
     "path": "scripts/build/linux.sh",
     "type": "script",
     "language": "bash",
-    "purpose": "The Linux lane of the platform-build matrix: per-phase gates (gofmt, vet, headless suite, race, stress, Fyne UI, ELF checks, portable tar.gz packaging)",
+    "purpose": "The Linux lane of the platform-build matrix: per-phase gates (gofmt, vet, headless suite, race, stress, ELF checks, portable tar.gz packaging)",
     "layer": "ci-tooling",
     "subsystem": "scripts",
     "sideEffects": "executes (writes logs/fixtures under its own contract when run)",
@@ -8875,318 +8760,6 @@
     "purpose": "Stress-suite standalone entry",
     "layer": "ci-tooling",
     "subsystem": "scripts",
-    "status": "active"
-  },
-  {
-    "path": "ui/gogui/app.go",
-    "type": "go",
-    "language": "Go",
-    "purpose": "Repository file — app.go",
-    "layer": "presentation",
-    "subsystem": "ui/fyne",
-    "status": "active"
-  },
-  {
-    "path": "ui/gogui/assets/logo-512.png",
-    "type": "asset",
-    "language": "image",
-    "purpose": "Repository file — logo-512.png",
-    "layer": "presentation",
-    "subsystem": "ui/fyne",
-    "runtimeAsset": true,
-    "status": "active"
-  },
-  {
-    "path": "ui/gogui/client.go",
-    "type": "go",
-    "language": "Go",
-    "purpose": "Repository file — client.go",
-    "layer": "presentation",
-    "subsystem": "ui/fyne",
-    "status": "active"
-  },
-  {
-    "path": "ui/gogui/doc.go",
-    "type": "go",
-    "language": "Go",
-    "purpose": "Repository file — doc.go",
-    "layer": "presentation",
-    "subsystem": "ui/fyne",
-    "status": "active"
-  },
-  {
-    "path": "ui/gogui/dock.go",
-    "type": "go",
-    "language": "Go",
-    "purpose": "Repository file — dock.go",
-    "layer": "presentation",
-    "subsystem": "ui/fyne",
-    "status": "active"
-  },
-  {
-    "path": "ui/gogui/dock_test.go",
-    "type": "go",
-    "language": "Go",
-    "purpose": "Tests for ui/gogui (deterministic, table-driven where applicable)",
-    "layer": "presentation",
-    "subsystem": "ui/fyne",
-    "testOnly": true,
-    "status": "test"
-  },
-  {
-    "path": "ui/gogui/fakecore_test.go",
-    "type": "go",
-    "language": "Go",
-    "purpose": "Tests for ui/gogui (deterministic, table-driven where applicable)",
-    "layer": "presentation",
-    "subsystem": "ui/fyne",
-    "testOnly": true,
-    "status": "test"
-  },
-  {
-    "path": "ui/gogui/logic.go",
-    "type": "go",
-    "language": "Go",
-    "purpose": "Repository file — logic.go",
-    "layer": "presentation",
-    "subsystem": "ui/fyne",
-    "status": "active"
-  },
-  {
-    "path": "ui/gogui/multipart.go",
-    "type": "go",
-    "language": "Go",
-    "purpose": "Repository file — multipart.go",
-    "layer": "presentation",
-    "subsystem": "ui/fyne",
-    "status": "active"
-  },
-  {
-    "path": "ui/gogui/render_bridge.go",
-    "type": "go",
-    "language": "Go",
-    "purpose": "Repository file — render_bridge.go",
-    "layer": "presentation",
-    "subsystem": "ui/fyne",
-    "status": "active"
-  },
-  {
-    "path": "ui/gogui/settings_schema.go",
-    "type": "go",
-    "language": "Go",
-    "purpose": "Repository file — settings_schema.go",
-    "layer": "presentation",
-    "subsystem": "ui/fyne",
-    "status": "active"
-  },
-  {
-    "path": "ui/gogui/shell.go",
-    "type": "go",
-    "language": "Go",
-    "purpose": "Repository file — shell.go",
-    "layer": "presentation",
-    "subsystem": "ui/fyne",
-    "status": "active"
-  },
-  {
-    "path": "ui/gogui/shell_test.go",
-    "type": "go",
-    "language": "Go",
-    "purpose": "Tests for ui/gogui (deterministic, table-driven where applicable)",
-    "layer": "presentation",
-    "subsystem": "ui/fyne",
-    "testOnly": true,
-    "status": "test"
-  },
-  {
-    "path": "ui/gogui/state.go",
-    "type": "go",
-    "language": "Go",
-    "purpose": "Repository file — state.go",
-    "layer": "presentation",
-    "subsystem": "ui/fyne",
-    "status": "active"
-  },
-  {
-    "path": "ui/gogui/theme.go",
-    "type": "go",
-    "language": "Go",
-    "purpose": "Repository file — theme.go",
-    "layer": "presentation",
-    "subsystem": "ui/fyne",
-    "status": "active"
-  },
-  {
-    "path": "ui/gogui/theme_service.go",
-    "type": "go",
-    "language": "Go",
-    "purpose": "Repository file — theme_service.go",
-    "layer": "presentation",
-    "subsystem": "ui/fyne",
-    "status": "active"
-  },
-  {
-    "path": "ui/gogui/theme_test.go",
-    "type": "go",
-    "language": "Go",
-    "purpose": "Tests for ui/gogui (deterministic, table-driven where applicable)",
-    "layer": "presentation",
-    "subsystem": "ui/fyne",
-    "testOnly": true,
-    "status": "test"
-  },
-  {
-    "path": "ui/gogui/uido.go",
-    "type": "go",
-    "language": "Go",
-    "purpose": "Repository file — uido.go",
-    "layer": "presentation",
-    "subsystem": "ui/fyne",
-    "status": "active"
-  },
-  {
-    "path": "ui/gogui/view_agent.go",
-    "type": "go",
-    "language": "Go",
-    "purpose": "Repository file — view_agent.go",
-    "layer": "presentation",
-    "subsystem": "ui/fyne",
-    "status": "active"
-  },
-  {
-    "path": "ui/gogui/view_approvals.go",
-    "type": "go",
-    "language": "Go",
-    "purpose": "Repository file — view_approvals.go",
-    "layer": "presentation",
-    "subsystem": "ui/fyne",
-    "status": "active"
-  },
-  {
-    "path": "ui/gogui/view_chat.go",
-    "type": "go",
-    "language": "Go",
-    "purpose": "Repository file — view_chat.go",
-    "layer": "presentation",
-    "subsystem": "ui/fyne",
-    "status": "active"
-  },
-  {
-    "path": "ui/gogui/view_chat_test.go",
-    "type": "go",
-    "language": "Go",
-    "purpose": "Tests for ui/gogui (deterministic, table-driven where applicable)",
-    "layer": "presentation",
-    "subsystem": "ui/fyne",
-    "testOnly": true,
-    "status": "test"
-  },
-  {
-    "path": "ui/gogui/view_downloads.go",
-    "type": "go",
-    "language": "Go",
-    "purpose": "Repository file — view_downloads.go",
-    "layer": "presentation",
-    "subsystem": "ui/fyne",
-    "status": "active"
-  },
-  {
-    "path": "ui/gogui/view_engines.go",
-    "type": "go",
-    "language": "Go",
-    "purpose": "Repository file — view_engines.go",
-    "layer": "presentation",
-    "subsystem": "ui/fyne",
-    "status": "active"
-  },
-  {
-    "path": "ui/gogui/view_lab.go",
-    "type": "go",
-    "language": "Go",
-    "purpose": "Repository file — view_lab.go",
-    "layer": "presentation",
-    "subsystem": "ui/fyne",
-    "status": "active"
-  },
-  {
-    "path": "ui/gogui/view_models.go",
-    "type": "go",
-    "language": "Go",
-    "purpose": "Repository file — view_models.go",
-    "layer": "presentation",
-    "subsystem": "ui/fyne",
-    "status": "active"
-  },
-  {
-    "path": "ui/gogui/view_onboarding.go",
-    "type": "go",
-    "language": "Go",
-    "purpose": "Repository file — view_onboarding.go",
-    "layer": "presentation",
-    "subsystem": "ui/fyne",
-    "status": "active"
-  },
-  {
-    "path": "ui/gogui/view_panels.go",
-    "type": "go",
-    "language": "Go",
-    "purpose": "Repository file — view_panels.go",
-    "layer": "presentation",
-    "subsystem": "ui/fyne",
-    "status": "active"
-  },
-  {
-    "path": "ui/gogui/view_settings.go",
-    "type": "go",
-    "language": "Go",
-    "purpose": "Repository file — view_settings.go",
-    "layer": "presentation",
-    "subsystem": "ui/fyne",
-    "status": "active"
-  },
-  {
-    "path": "ui/gogui/view_studio.go",
-    "type": "go",
-    "language": "Go",
-    "purpose": "Repository file — view_studio.go",
-    "layer": "presentation",
-    "subsystem": "ui/fyne",
-    "status": "active"
-  },
-  {
-    "path": "ui/gogui/view_system.go",
-    "type": "go",
-    "language": "Go",
-    "purpose": "Repository file — view_system.go",
-    "layer": "presentation",
-    "subsystem": "ui/fyne",
-    "status": "active"
-  },
-  {
-    "path": "ui/gogui/view_workspace.go",
-    "type": "go",
-    "language": "Go",
-    "purpose": "Repository file — view_workspace.go",
-    "layer": "presentation",
-    "subsystem": "ui/fyne",
-    "status": "active"
-  },
-  {
-    "path": "ui/gogui/widgets.go",
-    "type": "go",
-    "language": "Go",
-    "purpose": "Repository file — widgets.go",
-    "layer": "presentation",
-    "subsystem": "ui/fyne",
-    "status": "active"
-  },
-  {
-    "path": "ui/gogui/workspace_hub.go",
-    "type": "go",
-    "language": "Go",
-    "purpose": "Repository file — workspace_hub.go",
-    "layer": "presentation",
-    "subsystem": "ui/fyne",
     "status": "active"
   }
 ]
