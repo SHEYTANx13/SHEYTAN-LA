@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	"github.com/SHEYTANx13/SHEYTAN-LA/internal/config"
 )
 
 // The Mesh Computing read surface (run 46342626805 UI update): read-only,
@@ -104,8 +106,14 @@ func TestMeshEndpointNeverCarriesJobBytes(t *testing.T) {
 // the shell's same-origin surface.
 
 func TestStudioTopologyEndpointShape(t *testing.T) {
-	server, cfg := newTestServer(t)
-	cfg.StudioEnabled = true
+	// StudioEnabled MUST be set through the pre-New mutator: EnsureSetup
+	// arms the startup-maintenance goroutine, which concurrently copies
+	// the shared config struct — writing the returned cfg after
+	// newTestServer raced with it and failed the race gate on run
+	// 46416764430 (mesh_api_test.go used to set it at this exact point).
+	server, _ := newTestServerConfigured(t, func(c *config.Config) {
+		c.StudioEnabled = true
+	})
 
 	resp, err := http.Get(server.URL + "/api/studio/topology")
 	if err != nil {

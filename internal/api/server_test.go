@@ -24,6 +24,18 @@ import (
 // fast and the engine reports failed, which is itself part of the
 // contract under test.
 func newTestServer(t *testing.T) (*httptest.Server, *config.Config) {
+	return newTestServerConfigured(t, nil)
+}
+
+// newTestServerConfigured is newTestServer with a config mutator applied
+// BEFORE api.New/EnsureSetup. The ordering is contractual, not cosmetic:
+// EnsureSetup arms the startup-maintenance goroutine, which concurrently
+// reads the whole shared config struct (runStartupMaintenance's private
+// copy), so any field the server must see (e.g. StudioEnabled) has to be
+// written before that goroutine exists. Mutating the returned cfg after
+// newTestServer is a data race — run 46416764430 proved it on the race
+// gate (TestStudioTopologyEndpointShape).
+func newTestServerConfigured(t *testing.T, mutate func(*config.Config)) (*httptest.Server, *config.Config) {
 	t.Helper()
 
 	cfg := config.Default()
@@ -35,6 +47,9 @@ func newTestServer(t *testing.T) (*httptest.Server, *config.Config) {
 	cfg.Provider = "local"
 	cfg.LlamaAutoStart = false
 	cfg.UpdateSchedule = "off" // v1.2.0: no network in unit tests — the scheduled updater is owned and closed, never exercised here // no engine binary in tests — no prewarm noise
+	if mutate != nil {
+		mutate(cfg)
+	}
 
 	srv, err := New(cfg)
 	if err != nil {

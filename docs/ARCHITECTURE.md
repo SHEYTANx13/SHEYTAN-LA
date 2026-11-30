@@ -24,6 +24,7 @@ One Go process owns the runtime (`internal/runtime.Stack`). Every authority is c
 | Goals | `internal/goal` | Long-horizon UNDERSTAND → PLAN → ACT → VERIFY loop |
 | Approvals | `internal/approval` | Deterministic risk classification + one-use decisions |
 | Presentation blocks | `internal/presentation` | Versioned block envelope + bounded store; the ONE contract the native shell and the Web Workspace both render from |
+| Company data plane (foundation) | `internal/dataplane` | Content-addressed object store + catalog ports for the company-data workstream — library code only, NOT yet constructed by the runtime and without a config flag; the SQL catalog, ingest and search land in the next phase — see [`architecture/DATA-PLANE-FOUNDATION.md`](architecture/DATA-PLANE-FOUNDATION.md) |
 
 ---
 

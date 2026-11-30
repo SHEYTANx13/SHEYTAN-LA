@@ -465,6 +465,15 @@
     "status": "active"
   },
   {
+    "path": "docs/architecture/DATA-PLANE-FOUNDATION.md",
+    "type": "doc",
+    "language": "Markdown",
+    "purpose": "Documentation — DATA-PLANE-FOUNDATION",
+    "layer": "docs",
+    "subsystem": "docs",
+    "status": "active"
+  },
+  {
     "path": "docs/architecture/GO-GUI-GOGPU-INTEROP.md",
     "type": "doc",
     "language": "Markdown",
@@ -3095,6 +3104,44 @@
     "layer": "domain",
     "subsystem": "internal/customtools",
     "status": "active"
+  },
+  {
+    "path": "internal/dataplane/objectstore.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Implementation file in internal/dataplane (package role not curated — needs review)",
+    "layer": "domain",
+    "subsystem": "internal/dataplane",
+    "status": "needs review"
+  },
+  {
+    "path": "internal/dataplane/objectstore_test.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Tests for internal/dataplane (deterministic, table-driven where applicable)",
+    "layer": "domain",
+    "subsystem": "internal/dataplane",
+    "testOnly": true,
+    "status": "test"
+  },
+  {
+    "path": "internal/dataplane/ports.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Implementation file in internal/dataplane (package role not curated — needs review)",
+    "layer": "domain",
+    "subsystem": "internal/dataplane",
+    "status": "needs review"
+  },
+  {
+    "path": "internal/dataplane/store_test.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Tests for internal/dataplane (deterministic, table-driven where applicable)",
+    "layer": "domain",
+    "subsystem": "internal/dataplane",
+    "testOnly": true,
+    "status": "test"
   },
   {
     "path": "internal/desktop/desktop.go",
