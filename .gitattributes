@@ -1,5 +1,4 @@
-# SHEYTAN-LA line-ending policy (v1.10.8, W-A — run 38823624040 class)
-#
+# SHEYTAN-LA line-ending policy#
 # ROOT CAUSE this file fixes: windows-latest runners default to
 # core.autocrlf=true; with no attributes file the checkout materialized
 # every .go file as CRLF, and gofmt (which normalizes to LF) then listed

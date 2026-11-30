@@ -184,7 +184,33 @@ narrow composition fits 390px exactly (verified in headless Chrome).
 - Every "smoother or better" claim is backed by a test or an observable;
   evidence classes never inflate (`docs/UPDATE.md` honesty rules).
 
-## 7. Contract governance
+## 7. Screen adaptation system (the system read mechanism)
+
+- The shell READS its presentation environment — it never guesses it. `internal/webshell/src/screen.ts` (compiled to `/js/screen.js`, build-time only) reads the live viewport band, orientation, pointer kind, hover capability, reduced-motion / contrast / color-scheme preferences, device pixel ratio and the on-screen keyboard height (visualViewport) from the actual WebView, and re-reads on every change (resize, rotate, dock, keyboard, preference flips), coalesced to one publish per frame.
+- Published state: `data-screen` / `data-orientation` / `data-pointer` / `data-hover` / `data-motion` / `data-contrast` / `data-scheme` / `data-keyboard` / `data-dpr` attributes on `<html>` (css/adaptive.css styles from them), the `--sheytan-vvh` / `--sheytan-kb` custom properties (live viewport + keyboard gap), and the `sheytan:screen` CustomEvent for JS consumers (scene hosts re-render on demand; nothing polls for layout changes).
+- Per-tab container adaptation: every `.view` section carries `data-csize` — the band ITS OWN container resolves to (ResizeObserver + activation refresh), and is a CSS query container (`container-type: inline-size`). A tab recomposes by the space it actually has: a narrow inspector panel on a wide window lays out compact; a narrow window stacks everything. The bands are the shared 600 / 900 / 1280 classification of `webshell.ResolveClass` — ONE width classification, pinned by the contract suite on the Go, CSS and TS sides.
+- Keyboard rule: when the system reads `data-keyboard="open"`, the scroll host lifts its bottom padding by the live gap so the last input is never buried. Touch floors, safe areas and pressed states are unchanged (sections 2 and 4).
+
+## 8. TypeScript layer (build-time only)
+
+- `internal/webshell/src/*.ts` is the shell's strict TypeScript layer (`strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`; `tsc --noEmit` gates every build). `internal/webshell/build.mjs` compiles it with ONE pinned esbuild release to `assets/js/*.js` and writes `assets/js/ts-build.json` (per-file source+output SHA-256, tool and type-check provenance).
+- The compiled outputs are COMMITTED and embedded by `webshell.go` exactly like every other asset. Node/npm run at BUILD TIME ONLY — never at app runtime, never in CI (the contract suite re-computes the manifest digests over the embedded bytes, so editing a `.ts` source without rebuilding fails the Go gate instead of silently shipping stale assets).
+- The classic shell (`app.js`) and the TS modules integrate through ONE typed boundary: the shell dispatches `sheytan:view` on every workspace activation; the modules self-register and render into their own sections. No globals, no framework, no runtime Node, no CDN (the CSP and the same-origin asset scan cover the compiled outputs too).
+- Migration order (incremental by design): new and migrated modules land in `src/` first (screen, mesh, studio are migrated; app.js keeps the remaining views working); a module retires from app.js only when its TS counterpart reaches parity.
+
+## 9. Mesh Computing view (read-only)
+
+- The Mesh workspace renders EXACTLY what `GET /api/mesh` publishes (`internal/api/mesh.go` over the runtime stack's `mesh.Manager`): availability, the owner's enabled/started state, role, the sanitized job summary and the recent-jobs list (`mesh.JobSummary` — identity, lifecycle, counters; job payload and result bytes are excluded by construction in the mesh package).
+- Honesty rules: mesh is disabled by default and the tab says so in one lifecycle sentence; a fresh install shows zero jobs without dressing it up as connectivity; malformed answers degrade to an inline "mesh state unavailable", never a fake panel; every value enters the DOM via `textContent`.
+- The poll is bounded and lifecycle-aware: one 15 s timer, active only while the tab is the active view AND the document is visible; leaving the tab or hiding the window stops it. The view holds no mesh authority: it never starts, stops, configures or dispatches anything (UI/UX compute is never shared — the mesh package enforces it structurally).
+
+## 10. In-shell 3D Studio stage
+
+- The Studio workspace renders the read-only topology INSIDE the shell from `GET /api/studio/topology` (same-origin, GET-only, no-store, 1 MiB bound, `Topology.Validate()` fail-closed; disabled state is reported honestly). The scene imports the ONE vendored Three.js module at `/vendor/three/three.module.js` (same-origin, the same pinned r187 copy AssetForge and the standalone viewer use — never a second copy, never CDN).
+- The WebGL2 probe is STRICT (Three.js WebGLRenderer supports WebGL2 only since r163): without WebGL2 the stage says so and the textual topology — always rendered as the accessible equivalent — is the complete view. The canvas is `aria-hidden`; node/edge render counts are bounded (512/2048) with an honest overflow note; pixel ratio is capped at 2.
+- Render-on-demand only: frames happen on activation, refresh, interaction (orbit drag/wheel) and screen-change — no permanent rAF loop; a hidden document never draws. Leaving the tab disposes geometries, materials and the renderer; context loss disposes and falls back to the textual view. The standalone loopback browser viewer remains the documented secondary destination; the shell scene holds no command route and never probes hardware (detection-vs-execution honesty is preserved).
+
+## 11. Contract governance
 
 - This document is amended only deliberately, in the same change as the
   behavior it describes; token renames update section 1 in the same

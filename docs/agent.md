@@ -68,13 +68,15 @@ link to it.
 
 ## 4. Verification ladder (smallest sufficient prefix)
 
-1. `gofmt -l cmd internal ui`
+1. `gofmt -l cmd internal scripts`
 2. `go build ./...` (or `-tags headless ./...` where the host lacks CGO
   prerequisites)
 3. Relevant package tests
 4. Race gates only on touched concurrency-critical packages
-5. `ui/fyne` tests when the UI is touched (the button-fit and responsive
-  matrices run there)
+5. `internal/webshell` tests when the UI is touched (the shell asset,
+   registry and TS-build-manifest contract suites run there; rebuild the
+   TypeScript layer with `node internal/webshell/build.mjs` after any
+   `internal/webshell/src` edit)
 6. Stress / release-surface gates only when those contracts change
 
 Evidence classes — never inflate:

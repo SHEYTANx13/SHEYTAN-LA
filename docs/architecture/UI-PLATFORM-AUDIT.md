@@ -1,5 +1,7 @@
 # UI Platform Audit — Renderer Matrix and Candidate Verification
 
+> **HISTORICAL RECORD — v1.11.1 era, superseded 2026-11-29.** The Fyne-first production statements below describe a RETIRED stack: the adaptive web shell (`internal/webshell`, hosted by Wails v3) is the ONE production UI. Do not follow the production claims on this page — see [`ui-contract.md`](../ui-contract.md), [`ARCHITECTURE.md`](../ARCHITECTURE.md) §3 and [`retired.md`](../retired.md). The record is preserved for its evidence trail.
+
 > The v1.11.1 UI-engine evaluation evidence base. Decision record:
 > [`UI-ENGINE-DECISION.md`](UI-ENGINE-DECISION.md). Verified against the
 > module proxy and the repository on 2026-11-16.

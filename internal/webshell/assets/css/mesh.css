@@ -1,0 +1,39 @@
+/* SHEYTAN-LA adaptive web shell — the Mesh Computing surface.
+   Run 46342626805 UI update: the read-only mesh workspace (status, job
+   counters, recent jobs). Every value lands via textContent; this file
+   only arranges it. Token-only styling per the UI contract. */
+
+.mesh-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-small, 0.92rem);
+}
+
+.mesh-table th,
+.mesh-table td {
+  text-align: left;
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.mesh-table th {
+  color: var(--fg-muted);
+  font-weight: 600;
+  font-size: var(--fs-small, 0.85rem);
+}
+
+.mesh-table td {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 22ch;
+}
+
+/* The recent-jobs table recomposes by the space its OWN card has: the
+   screen system (js/screen.js) tags every .view with data-csize from
+   the container band it resolves to, so a narrow tab stacks the table
+   under the status cards even on a wide window with a narrow inspector. */
+[data-csize="compact"] .mesh-table td,
+[data-csize="compact"] .mesh-table th {
+  max-width: 14ch;
+}

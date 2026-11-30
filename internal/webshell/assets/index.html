@@ -10,6 +10,9 @@
 <script src="/app.js" defer></script>
 <script type="module" src="/assetforge.js"></script>
 <script type="module" src="/blueprint.js"></script>
+<script type="module" src="/js/screen.js"></script>
+<script type="module" src="/js/mesh.js"></script>
+<script type="module" src="/js/studio.js"></script>
 </head>
 <body>
   <!-- Boot splash: covers first paint while the core handshake settles.
@@ -194,6 +197,24 @@
       </div>
     </section>
 
+    <section class="view" data-view="mesh" id="view-mesh" aria-labelledby="nav-mesh" hidden>
+      <header class="view-head"><h1>Mesh Computing</h1><p class="view-sub">Private AI-inference compute across your devices — read-only truth from the core.</p></header>
+      <div class="grid two">
+        <div class="card">
+          <div class="card-head"><h2>Status</h2><button class="btn" id="mesh-refresh" type="button">Refresh</button></div>
+          <div class="stack" id="mesh-status"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>Jobs</h2></div>
+          <div class="stack" id="mesh-jobs"></div>
+        </div>
+        <div class="card card-wide">
+          <div class="card-head"><h2>Recent jobs</h2></div>
+          <div class="stack" id="mesh-recent"></div>
+        </div>
+      </div>
+    </section>
+
     <section class="view" data-view="settings" id="view-settings" aria-labelledby="nav-settings" hidden>
       <header class="view-head"><h1>Settings</h1><p class="view-sub">Configuration is owned and validated by the core.</p></header>
       <div class="card">
@@ -202,14 +223,14 @@
         </div>
         <div class="stack" id="appearance-body">
           <div class="opt-row"><span>Text size</span>
-            <div class="btnrow" style="margin-top:0">
+            <div class="btnrow btnrow-inline">
               <button class="btn" id="font-dec" type="button" aria-label="Decrease text size" title="Decrease text size">A&minus;</button>
               <span class="mono" id="font-scale-label" aria-live="polite">100%</span>
               <button class="btn" id="font-inc" type="button" aria-label="Increase text size" title="Increase text size">A+</button>
             </div>
           </div>
           <div class="opt-row"><span>Icon size</span>
-            <div class="btnrow" style="margin-top:0">
+            <div class="btnrow btnrow-inline">
               <button class="btn" id="icon-dec" type="button" aria-label="Decrease icon size" title="Decrease icon size">&minus;</button>
               <span class="mono" id="icon-scale-label" aria-live="polite">100%</span>
               <button class="btn" id="icon-inc" type="button" aria-label="Increase icon size" title="Increase icon size">+</button>
@@ -229,14 +250,20 @@
     </section>
 
     <section class="view" data-view="studio" id="view-studio" aria-labelledby="nav-studio" hidden>
-      <header class="view-head"><h1>3D Studio</h1><p class="view-sub">The core-owned render surface.</p></header>
-      <div class="card">
-        <div class="card-head"><h2>Render state</h2>
+      <header class="view-head"><h1>3D Studio</h1><p class="view-sub">The core-owned render surface — the same read-only topology, now inside the shell.</p></header>
+      <div class="card card-wide">
+        <div class="card-head"><h2>System topology (in-shell, read-only)</h2>
           <div class="btnrow">
-            <button class="btn primary" id="studio-start" type="button">Start</button>
-            <button class="btn danger" id="studio-stop" type="button">Stop</button>
+            <button class="btn" id="studio-refresh" type="button">Refresh</button>
+            <button class="btn primary" id="studio-start" type="button">Start browser viewer</button>
+            <button class="btn danger" id="studio-stop" type="button">Stop viewer</button>
           </div>
         </div>
+        <div id="studio-note" class="stack" role="status" aria-live="polite"></div>
+        <div id="studio-stage" class="studio-stage" aria-hidden="true"></div>
+        <div id="studio-meta" class="stack"></div>
+        <h3 class="studio-subhead">Textual topology</h3>
+        <div id="studio-textual" class="stack"></div>
         <div class="stack" id="studio-state"></div>
       </div>
     </section>
@@ -355,7 +382,7 @@
       <div class="grid two">
         <div class="card">
           <div class="card-head"><h2>Installed</h2>
-            <div class="btnrow" style="margin-top:0">
+            <div class="btnrow btnrow-inline">
               <select id="models-select" class="model-select" aria-label="Select model" title="Select the model the core loads"></select>
               <button class="btn" id="models-refresh" type="button">Refresh</button>
             </div>

@@ -1,8 +1,13 @@
 package webshell
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path"
 	"regexp"
 	"strings"
 	"testing"
@@ -32,7 +37,7 @@ func TestAssetsEmbedded(t *testing.T) {
 func TestRegistryIsTheOneIA(t *testing.T) {
 	wantPrimary := []string{
 		"chat", "agent", "workspace", "lab", "automation",
-		"system", "settings", "studio", "assetforge", "engines",
+		"system", "mesh", "settings", "studio", "assetforge", "engines",
 	}
 	wantUtility := []string{
 		"history", "models", "tools", "blueprint", "logs",
@@ -113,6 +118,8 @@ var cssElementFiles = []string{
 	"css/assetforge.css",
 	"css/blueprint.css",
 	"css/system.css",
+	"css/mesh.css",
+	"css/studio.css",
 	"css/adaptive.css",
 	"css/motion.css",
 }
@@ -133,6 +140,97 @@ func cssBundle(t *testing.T) string {
 	}
 
 	return b.String()
+}
+
+// shellModuleJS returns whether any compiled TS-layer asset carries the
+// needle (the activation/screen events live in the modules, not app.js).
+func shellModuleJS(t *testing.T, needle string) bool {
+	t.Helper()
+	for _, name := range []string{"js/screen.js", "js/mesh.js", "js/studio.js"} {
+		if strings.Contains(string(MustAsset(name)), needle) {
+			return true
+		}
+	}
+
+	return false
+}
+
+// TestShellTSBuildManifest pins the TypeScript layer: the committed
+// compiled outputs (assets/js/*.js) must EXACTLY match the manifest the
+// pinned build (internal/webshell/build.mjs) wrote — source digest and
+// output digest both. Editing a src/*.ts file without rebuilding fails
+// HERE instead of silently shipping stale assets. Node never runs at
+// app runtime or in CI; this gate is pure Go over the embedded bytes.
+func TestShellTSBuildManifest(t *testing.T) {
+	manifestData := MustAsset("js/ts-build.json")
+
+	var manifest struct {
+		Tool      string `json:"tool"`
+		Typecheck string `json:"typecheck"`
+		Format    string `json:"format"`
+		Target    string `json:"target"`
+		Files     map[string]struct {
+			Source       string `json:"source"`
+			SourceSha256 string `json:"sourceSha256"`
+			OutputSha256 string `json:"outputSha256"`
+		} `json:"files"`
+	}
+	if err := json.Unmarshal(manifestData, &manifest); err != nil {
+		t.Fatalf("ts-build.json is not a valid manifest: %v", err)
+	}
+	if manifest.Tool == "" || manifest.Typecheck == "" || manifest.Format != "esm" || manifest.Target != "es2021" {
+		t.Fatalf("ts-build.json is missing its provenance fields: %+v", manifest)
+	}
+	if len(manifest.Files) < 3 {
+		t.Fatalf("ts-build.json lists %d outputs, want at least screen/mesh/studio", len(manifest.Files))
+	}
+
+	for outName, rec := range manifest.Files {
+		// The EMBEDDED output must byte-match the pinned digest.
+		out := MustAsset(outName)
+		sum := sha256.Sum256(out)
+		if hex.EncodeToString(sum[:]) != rec.OutputSha256 {
+			t.Fatalf("embedded %s does not match the manifest digest — rebuild: node internal/webshell/build.mjs", outName)
+		}
+		// The source digest must match the CURRENT source file: a
+		// src/*.ts edit without a rebuild is a stale shell.
+		src, err := os.ReadFile(path.Join("src", path.Base(rec.Source)))
+		if err != nil {
+			t.Fatalf("source %s unreadable: %v", rec.Source, err)
+		}
+		sum = sha256.Sum256(src)
+		if hex.EncodeToString(sum[:]) != rec.SourceSha256 {
+			t.Fatalf("src/%s changed since the last build — rebuild: node internal/webshell/build.mjs", path.Base(rec.Source))
+		}
+	}
+
+	// The screen module carries the SHARED width bands (the one
+	// classification with webshell.ResolveClass — same 600/900/1280).
+	screen := string(MustAsset("js/screen.js"))
+	for _, band := range []string{"600", "900", "1280", "compact", "medium", "expanded", "wide"} {
+		if !strings.Contains(screen, band) {
+			t.Fatalf("js/screen.js is missing the shared band/class %q", band)
+		}
+	}
+
+	// Same-origin discipline extends to the TS layer: no remote origin,
+	// no integrity attribute (which would imply a remote fetch), and
+	// the studio scene may only import the vendored same-origin module.
+	for _, name := range []string{"js/screen.js", "js/mesh.js", "js/studio.js", "js/ts-build.json"} {
+		body := string(MustAsset(name))
+		for _, remote := range []string{"http://", "https://", "//cdn.", "integrity="} {
+			if strings.Contains(body, remote) {
+				t.Fatalf("%s references %q — the shell CSP is same-origin only", name, remote)
+			}
+		}
+	}
+	studio := string(MustAsset("js/studio.js"))
+	if !strings.Contains(studio, `"/vendor/three/three.module.js"`) {
+		t.Fatalf("js/studio.js must import the ONE vendored Three.js module at /vendor/three")
+	}
+	if strings.Contains(studio, `import("three")`) || strings.Contains(studio, `from "three"`) {
+		t.Fatalf("js/studio.js must not resolve a bare three specifier (that would bundle a SECOND copy)")
+	}
 }
 
 // TestShellAssetContract pins the structure the blueprint demands: the
@@ -170,6 +268,21 @@ func TestShellAssetContract(t *testing.T) {
 
 		if !strings.Contains(js, `id: "`+w.ID+`"`) {
 			t.Fatalf("app.js registry is missing %q — the JS copy must mirror the ONE registry", w.ID)
+		}
+	}
+
+	// Run 46342626805 UI update: the TypeScript layer loads as module
+	// scripts and the shell publishes view activation to it.
+	for _, want := range []string{
+		`src="/js/screen.js"`, `src="/js/mesh.js"`, `src="/js/studio.js"`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Fatalf("index.html is missing the TypeScript layer script %q", want)
+		}
+	}
+	for _, want := range []string{"sheytan:view", "sheytan:screen"} {
+		if !strings.Contains(js, want) && !shellModuleJS(t, want) {
+			t.Fatalf("neither app.js nor the TS layer carries the %q contract", want)
 		}
 	}
 

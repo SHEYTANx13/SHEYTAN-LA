@@ -50,10 +50,15 @@ async function fetchTopology() {
   return res.json();
 }
 
+/* Blueprint §04 correction (run 46342626805 UI update): the probe must
+   require WebGL2 — Three.js WebGLRenderer has supported WebGL2 ONLY
+   since r163, so a `webgl || webgl2` answer would report success and
+   then throw inside the renderer. No WebGL2 → the textual topology is
+   the complete view, with the honest reason on the fallback line. */
 function webglAvailable() {
   try {
     const c = document.createElement('canvas');
-    return !!(c.getContext('webgl2') || c.getContext('webgl'));
+    return Boolean(c.getContext('webgl2'));
   } catch {
     return false;
   }

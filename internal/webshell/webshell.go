@@ -109,7 +109,9 @@ const (
 
 // primaryIDs is the ordered primary IA. Order IS the rail order and the
 // Ctrl+number shortcut order (the retired native mirror's primaryViews
-// list carried the same order).
+// list carried the same order). Run 46342626805 UI update: "mesh" joins
+// after "system" — the Mesh Computing workspace reads the runtime
+// stack's mesh authority through /api/mesh (read-only).
 var primaryIDs = []Workspace{
 	{"chat", "Chat", KindPrimary},
 	{"agent", "Multi-Agent", KindPrimary},
@@ -117,6 +119,7 @@ var primaryIDs = []Workspace{
 	{"lab", "Coding Lab", KindPrimary},
 	{"automation", "Automation", KindPrimary},
 	{"system", "System", KindPrimary},
+	{"mesh", "Mesh Computing", KindPrimary},
 	{"settings", "Settings", KindPrimary},
 	{"studio", "3D Studio", KindPrimary},
 	{"assetforge", "GUI Asset Creator", KindPrimary},

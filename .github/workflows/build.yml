@@ -1,7 +1,9 @@
 # ============================================================================
 # SHEYTAN-LA - build.yml (CI consolidation: the ONE platform-build workflow)
 # ============================================================================
-# The ONE CI pipeline for the ONE Go + Fyne application. The platform
+# The ONE CI pipeline for the ONE Go application whose UI is the adaptive
+# web shell (internal/webshell, the ONE production UI surface; the Fyne
+# shell generation is RETIRED, docs/retired.md). The platform
 # build lanes (the retired build-desktop.yml orchestrator and the five
 # reusable build-windows/linux/macos/android/ios.yml files) are consolidated
 # into ONE workflow with ONE matrix of FIVE targets: windows-x64,

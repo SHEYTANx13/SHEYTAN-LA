@@ -40,3 +40,41 @@
 @media (min-width: 1280px) {
   :root { --rail-width: 240px; }
 }
+
+/* ------------------------------------------------------------------ */
+/* Run 46342626805 UI update — the SCREEN ADAPTATION SYSTEM contract.  */
+/*                                                                     */
+/* js/screen.ts (compiled to /js/screen.js) READS the real environment */
+/* — viewport band, orientation, pointer kind, hover capability,       */
+/* reduced-motion / contrast / color-scheme preferences, device pixel  */
+/* ratio and the on-screen keyboard height — and publishes them as     */
+/* attributes on <html> plus the data-csize band of EVERY .view        */
+/* section (the width that section itself resolves to). CSS may style  */
+/* from these attributes; JS may subscribe to the `sheytan:screen`     */
+/* event. The bands are the shared 600 / 900 / 1280 classification of  */
+/* webshell.ResolveClass — one classification across every surface.    */
+/* ------------------------------------------------------------------ */
+
+/* Every view is a query container: component rules inside a view key
+   off the space THE VIEW has, not the window (a wide window with a
+   narrow inspector still lays its panel out compact). */
+.view { container-type: inline-size; }
+
+/* On-screen keyboard: lift the scroll host's bottom padding by the
+   live keyboard gap the system publishes (--sheytan-kb), so the last
+   input is never buried under the keyboard on touch devices. */
+html[data-keyboard="open"] .view-host {
+  padding-bottom: calc(var(--space-5) + var(--sheytan-kb, 0px) + env(safe-area-inset-bottom));
+}
+
+/* Coarse pointers: guarantee the touch floor on the rail items even if
+   a future composition loses the media-query floor in controls.css. */
+html[data-pointer="coarse"] .rail-item { min-height: var(--touch-floor); }
+
+/* Reduced motion via the ATTRIBUTE too: motion.css keys off the media
+   query, this keys off the system read — a WebView whose media query
+   state is stale still honors the published truth. */
+html[data-motion="reduce"] * {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
+}

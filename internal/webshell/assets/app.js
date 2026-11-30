@@ -22,6 +22,9 @@ const ICONS = {
   lab: "M9 3h6v5l4 9a2 2 0 0 1-1.8 3H6.8A2 2 0 0 1 5 17l4-9V3zm2 2v3.6L9.1 13h5.8L13 8.6V5h-2z",
   automation: "M4 6h16v3H4V6zm0 5h10v3H4v-3zm0 5h16v3H4v-3zm13-8l3 1.5L17 11V8z",
   system: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-1 5h2v6h-2V7zm0 8h2v2h-2v-2z",
+  /* Run 46342626805 UI update: Mesh Computing — three mesh nodes joined
+     by links, on the same 24-grid, stroke-only like every glyph. */
+  mesh: "M12 3.2a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6zm-6.5 12a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6zm13 0a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6zM10.9 6.9L6.7 15.2M13.1 6.9l4.2 8.3M7.4 17h9.2",
   settings: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm9 4l-2.1-.5-.6-1.5 1.1-1.8-1.6-1.6-1.8 1.1-1.5-.6L14 5h-2.3l-.5 2.1-1.5.6L7.9 6.6 6.3 8.2l1.1 1.8-.6 1.5L5 12v2.3l2.1.5.6 1.5-1.1 1.8 1.6 1.6 1.8-1.1 1.5.6.5 2.1H14l.5-2.1 1.5-.6 1.8 1.1 1.6-1.6-1.1-1.8.6-1.5L21 14v-2z",
   studio: "M12 2l9 5v10l-9 5-9-5V7l9-5zm0 2.3L5 8v8l7 3.9 7-3.9V8l-7-3.7z",
   engines: "M7 4h10v3h3v10h-3v3H7v-3H4V7h3V4zm2 2v3H6v6h3v3h6v-3h3V9h-3V6H9z",
@@ -43,10 +46,15 @@ const REGISTRY = [
   { group: "primary", id: "lab", title: "Coding Lab", key: "4" },
   { group: "primary", id: "automation", title: "Automation", key: "5" },
   { group: "primary", id: "system", title: "System", key: "6" },
-  { group: "primary", id: "settings", title: "Settings", key: "7" },
-  { group: "primary", id: "studio", title: "3D Studio", key: "8" },
+  /* Run 46342626805 UI update: Mesh Computing joins the primary IA (the
+     Go registry in webshell.go pins the same order; the contract suite
+     pins BOTH sides). Settings and Studio shift to 8/9; Engines keeps
+     its rail slot and stays reachable via the palette. */
+  { group: "primary", id: "mesh", title: "Mesh Computing", key: "7" },
+  { group: "primary", id: "settings", title: "Settings", key: "8" },
+  { group: "primary", id: "studio", title: "3D Studio", key: "9" },
   { group: "primary", id: "assetforge", title: "GUI Asset Creator", key: "" },
-  { group: "primary", id: "engines", title: "Engines", key: "9" },
+  { group: "primary", id: "engines", title: "Engines", key: "" },
   { group: "utility", id: "history", title: "History", key: "" },
   { group: "utility", id: "models", title: "Models", key: "" },
   { group: "utility", id: "tools", title: "My Tools", key: "" },
@@ -1098,29 +1106,12 @@ async function saveSettings() {
 }
 
 /* --- studio ----------------------------------------------------------------- */
-
-loaders.set("studio", () => {
-  bindOnce("#studio-start", async () => {
-    await api("/api/studio/start", { method: "POST" });
-    loadStudio();
-  });
-  bindOnce("#studio-stop", async () => {
-    await api("/api/studio/stop", { method: "POST" });
-    loadStudio();
-  });
-  every(10000, loadStudio);
-});
-
-async function loadStudio() {
-  const host = $("#studio-state");
-  if (!host) return;
-  try {
-    renderKV(host, await api("/api/studio/state", { quiet: true }));
-  } catch (err) {
-    host.textContent = "";
-    host.appendChild(el("span", "muted", "studio state unavailable"));
-  }
-}
+/* Run 46342626805 UI update: the 3D Studio view is migrated to the
+   TypeScript layer (internal/webshell/src/studio.ts → /js/studio.js):
+   viewer lifecycle + the IN-SHELL topology stage over /api/studio/topology
+   through the ONE vendored Three.js runtime. No loader here — the module
+   subscribes to the sheytan:view activation event (CSP-clean, no
+   globals). */
 
 /* --- engines ------------------------------------------------------------------ */
 
@@ -1632,6 +1623,11 @@ function show(id) {
   // provably leaves the alert class.
   const loader = loaders.get(id);
   if (typeof loader === "function") loader();
+  /* Run 46342626805 UI update: the ONE activation event the TypeScript
+     layer subscribes to (js/screen.js, js/mesh.js, js/studio.js) — the
+     typed boundary between the classic shell and the migrated modules;
+     no module reaches into this file's internals. */
+  document.dispatchEvent(new CustomEvent("sheytan:view", { detail: { id: String(id) } }));
   const host = $("#view-host");
   if (host) host.focus({ preventScroll: true });
 }

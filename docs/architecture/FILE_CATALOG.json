@@ -1757,6 +1757,25 @@
     "status": "test"
   },
   {
+    "path": "internal/api/mesh.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Implementation file in internal/api — HTTP API surface: routes, handlers and typed request/response contracts over the core services",
+    "layer": "domain",
+    "subsystem": "internal/api",
+    "status": "active"
+  },
+  {
+    "path": "internal/api/mesh_api_test.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Tests for internal/api (deterministic, table-driven where applicable)",
+    "layer": "domain",
+    "subsystem": "internal/api",
+    "testOnly": true,
+    "status": "test"
+  },
+  {
     "path": "internal/api/models_import.go",
     "type": "go",
     "language": "Go",
@@ -5029,6 +5048,16 @@
     "status": "needs review"
   },
   {
+    "path": "internal/mesh/recentjobs_test.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Tests for internal/mesh (deterministic, table-driven where applicable)",
+    "layer": "domain",
+    "subsystem": "internal/mesh",
+    "testOnly": true,
+    "status": "test"
+  },
+  {
     "path": "internal/mesh/role.go",
     "type": "go",
     "language": "Go",
@@ -7873,6 +7902,16 @@
     "status": "needs review"
   },
   {
+    "path": "internal/webshell/assets/css/mesh.css",
+    "type": "other",
+    "language": "",
+    "purpose": "Implementation file in internal/webshell/assets/css (package role not curated — needs review)",
+    "layer": "domain",
+    "subsystem": "internal/webshell/assets/css",
+    "runtimeAsset": true,
+    "status": "needs review"
+  },
+  {
     "path": "internal/webshell/assets/css/motion.css",
     "type": "other",
     "language": "",
@@ -7894,6 +7933,16 @@
   },
   {
     "path": "internal/webshell/assets/css/rail.css",
+    "type": "other",
+    "language": "",
+    "purpose": "Implementation file in internal/webshell/assets/css (package role not curated — needs review)",
+    "layer": "domain",
+    "subsystem": "internal/webshell/assets/css",
+    "runtimeAsset": true,
+    "status": "needs review"
+  },
+  {
+    "path": "internal/webshell/assets/css/studio.css",
     "type": "other",
     "language": "",
     "purpose": "Implementation file in internal/webshell/assets/css (package role not curated — needs review)",
@@ -7943,6 +7992,46 @@
     "status": "needs review"
   },
   {
+    "path": "internal/webshell/assets/js/mesh.js",
+    "type": "other",
+    "language": "",
+    "purpose": "Implementation file in internal/webshell/assets/js (package role not curated — needs review)",
+    "layer": "domain",
+    "subsystem": "internal/webshell/assets/js",
+    "runtimeAsset": true,
+    "status": "needs review"
+  },
+  {
+    "path": "internal/webshell/assets/js/screen.js",
+    "type": "other",
+    "language": "",
+    "purpose": "Implementation file in internal/webshell/assets/js (package role not curated — needs review)",
+    "layer": "domain",
+    "subsystem": "internal/webshell/assets/js",
+    "runtimeAsset": true,
+    "status": "needs review"
+  },
+  {
+    "path": "internal/webshell/assets/js/studio.js",
+    "type": "other",
+    "language": "",
+    "purpose": "Implementation file in internal/webshell/assets/js (package role not curated — needs review)",
+    "layer": "domain",
+    "subsystem": "internal/webshell/assets/js",
+    "runtimeAsset": true,
+    "status": "needs review"
+  },
+  {
+    "path": "internal/webshell/assets/js/ts-build.json",
+    "type": "data",
+    "language": "JSON",
+    "purpose": "Implementation file in internal/webshell/assets/js (package role not curated — needs review)",
+    "layer": "domain",
+    "subsystem": "internal/webshell/assets/js",
+    "runtimeAsset": true,
+    "status": "needs review"
+  },
+  {
     "path": "internal/webshell/assets/logo.png",
     "type": "asset",
     "language": "image",
@@ -7950,6 +8039,51 @@
     "layer": "domain",
     "subsystem": "internal/webshell/assets",
     "runtimeAsset": true,
+    "status": "needs review"
+  },
+  {
+    "path": "internal/webshell/build.mjs",
+    "type": "other",
+    "language": "",
+    "purpose": "Implementation file in internal/webshell (package role not curated — needs review)",
+    "layer": "domain",
+    "subsystem": "internal/webshell",
+    "status": "needs review"
+  },
+  {
+    "path": "internal/webshell/src/mesh.ts",
+    "type": "other",
+    "language": "",
+    "purpose": "Implementation file in internal/webshell/src (package role not curated — needs review)",
+    "layer": "domain",
+    "subsystem": "internal/webshell/src",
+    "status": "needs review"
+  },
+  {
+    "path": "internal/webshell/src/screen.ts",
+    "type": "other",
+    "language": "",
+    "purpose": "Implementation file in internal/webshell/src (package role not curated — needs review)",
+    "layer": "domain",
+    "subsystem": "internal/webshell/src",
+    "status": "needs review"
+  },
+  {
+    "path": "internal/webshell/src/studio.ts",
+    "type": "other",
+    "language": "",
+    "purpose": "Implementation file in internal/webshell/src (package role not curated — needs review)",
+    "layer": "domain",
+    "subsystem": "internal/webshell/src",
+    "status": "needs review"
+  },
+  {
+    "path": "internal/webshell/src/tsconfig.json",
+    "type": "data",
+    "language": "JSON",
+    "purpose": "Implementation file in internal/webshell/src (package role not curated — needs review)",
+    "layer": "domain",
+    "subsystem": "internal/webshell/src",
     "status": "needs review"
   },
   {

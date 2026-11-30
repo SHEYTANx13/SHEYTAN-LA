@@ -96,3 +96,10 @@
 
 .small { font-size: var(--fs-small); line-height: 1.45; }
 .muted.small { margin: var(--space-2) 0 0; }
+
+/* Run 46342626805 UI update: full-width cards inside .grid.two (the Mesh
+   Computing recent-jobs table, the in-shell Studio stage) — the card
+   spans the whole recomposition row instead of fighting the auto-fit
+   columns. Container-aware: the screen system tags the view, the grid
+   itself reflows. */
+.card-wide { grid-column: 1 / -1; }

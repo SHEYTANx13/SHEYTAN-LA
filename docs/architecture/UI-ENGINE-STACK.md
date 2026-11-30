@@ -1,5 +1,7 @@
 # UI Engine Stack — The Hybrid Layering (v1.11.1)
 
+> **HISTORICAL RECORD — v1.11.1 era, superseded 2026-11-29.** The Fyne-first production statements below describe a RETIRED stack: the adaptive web shell (`internal/webshell`, hosted by Wails v3) is the ONE production UI. Do not follow the production claims on this page — see [`ui-contract.md`](../ui-contract.md), [`ARCHITECTURE.md`](../ARCHITECTURE.md) §3 and [`retired.md`](../retired.md). The record is preserved for its evidence trail.
+
 > How the native layers of the v1.11.1 hybrid milestone fit together:
 > who owns which surface, who owns state, and what is production versus
 > preview. Decision records: [`UI-ENGINE-DECISION.md`](UI-ENGINE-DECISION.md)

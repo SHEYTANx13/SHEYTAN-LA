@@ -1,0 +1,23 @@
+{
+  "tool": "esbuild 0.28.2 (build-time only; never at runtime)",
+  "typecheck": "tsc 5.9.3 --noEmit strict (build-time gate)",
+  "format": "esm",
+  "target": "es2021",
+  "files": {
+    "js/screen.js": {
+      "source": "src/screen.ts",
+      "sourceSha256": "be86b3dea8fa5944912fa94310350b3ed43dada87fd9d6f595800547d8d0a121",
+      "outputSha256": "d8fd050ab4da4f119bb092bfae1b243989cce5c1f2a42f2fdc0791a63b905c67"
+    },
+    "js/mesh.js": {
+      "source": "src/mesh.ts",
+      "sourceSha256": "0476126267fd063d43d994f1514ec7f7ce7051e057182fcbc1c830b18acfe20e",
+      "outputSha256": "f48b25bfbd191a2c6d34d4b87205622b2116c3fa92e052290726ab48d33d9fc7"
+    },
+    "js/studio.js": {
+      "source": "src/studio.ts",
+      "sourceSha256": "668a14266e0a5ccfdb0a925ec24522c949947196791c4629b256bf83e3060879",
+      "outputSha256": "39653ccf34a9aa8e155996fc96b729f8bd71db3202c9d2d9048ab610fdbe6fec"
+    }
+  }
+}

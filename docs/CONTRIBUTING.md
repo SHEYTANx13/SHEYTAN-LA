@@ -29,13 +29,15 @@ go build -tags headless ./...
 go test ./internal/... -tags headless -count=1
 go test ./... -count=1
 go vet ./...
-gofmt -l cmd internal ui
+gofmt -l cmd internal scripts
 
-# Desktop (requires CGO + the Fyne graphics development libraries:
-# gcc, pkg-config, libgl1-mesa-dev, libegl1-mesa-dev, libxcursor-dev,
-# libxrandr-dev, libxinerama-dev, libxi-dev, libxxf86vm-dev,
-# libwayland-dev, libxkbcommon-dev, xorg-dev on Debian/Ubuntu)
-go test ./ui/fyne/ -count=1
+# Web shell contracts (the ONE production UI surface):
+go test ./internal/webshell/ -count=1
+
+# TypeScript layer (build-time ONLY — Node never runs at app runtime or
+# in CI; the compiled outputs are committed and digest-pinned by the
+# webshell contract suite). Run after any edit under internal/webshell/src:
+node internal/webshell/build.mjs && node internal/webshell/build.mjs --check
 
 # Windows cross-compile evidence from Linux (mingw-w64 UCRT64 target):
 # GOOS=windows GOARCH=amd64 CGO_ENABLED=1 CC=x86_64-w64-mingw32-gcc go build ./...

@@ -3,6 +3,7 @@ package mesh
 import (
 	"context"
 	"fmt"
+	"sort"
 	"sync"
 	"time"
 )
@@ -22,13 +23,74 @@ type Status struct {
 }
 
 // JobsSummary is the sanitized job-count view for UI/API surfaces.
+// Field names are pinned by explicit JSON tags: the read surfaces (the
+// /api/mesh window) serve camelCase keys like every other API payload.
 type JobsSummary struct {
-	Pending   int
-	Leased    int
-	Running   int
-	Committed int
-	Failed    int
-	Canceled  int
+	Pending   int `json:"pending"`
+	Leased    int `json:"leased"`
+	Running   int `json:"running"`
+	Committed int `json:"committed"`
+	Failed    int `json:"failed"`
+	Canceled  int `json:"canceled"`
+}
+
+// MaxRecentJobs bounds ANY RecentJobs read regardless of the caller's
+// limit: an API/UI surface can never turn the ledger into an unbounded
+// response (the same bound class as every other read surface). Exported
+// so read surfaces ask for the authority's cap instead of inventing one.
+const MaxRecentJobs = 50
+
+// JobSummary is the UI/API-safe projection of one mesh job record
+// (run 46342626805 UI update: the Mesh Computing read surface). It
+// carries identity, lifecycle and counters ONLY — never the job payload
+// or the job result: both can hold user content and model output, and
+// the privacy-class contract keeps that content off every read surface.
+type JobSummary struct {
+	ID          string    `json:"id"`
+	Type        JobType   `json:"type"`
+	State       State     `json:"state"`
+	Attempts    int       `json:"attempts"`
+	Epoch       int       `json:"epoch"`
+	FailureCode string    `json:"failureCode,omitempty"`
+	CreatedAt   time.Time `json:"createdAt"`
+	UpdatedAt   time.Time `json:"updatedAt"`
+}
+
+// RecentJobs returns up to limit most-recently-updated jobs (newest
+// first) as sanitized summaries. limit <= 0 yields nil; the read is
+// capped at maxRecentJobs. The snapshot is a copy — callers cannot
+// mutate ledger state through it.
+func (m *Manager) RecentJobs(limit int) []JobSummary {
+	m.mu.Lock()
+	ledger := m.ledger
+	m.mu.Unlock()
+	if ledger == nil || limit <= 0 {
+		return nil
+	}
+	if limit > MaxRecentJobs {
+		limit = MaxRecentJobs
+	}
+	recs := ledger.Snapshot()
+	sort.Slice(recs, func(i, j int) bool {
+		return recs[i].UpdatedAt.After(recs[j].UpdatedAt)
+	})
+	if len(recs) > limit {
+		recs = recs[:limit]
+	}
+	out := make([]JobSummary, 0, len(recs))
+	for _, j := range recs {
+		out = append(out, JobSummary{
+			ID:          j.ID,
+			Type:        j.Type,
+			State:       j.State,
+			Attempts:    len(j.Attempts),
+			Epoch:       j.Epoch,
+			FailureCode: j.FailureCode,
+			CreatedAt:   j.CreatedAt,
+			UpdatedAt:   j.UpdatedAt,
+		})
+	}
+	return out
 }
 
 // Manager is the SINGLE mesh lifecycle authority (blueprint §9.1

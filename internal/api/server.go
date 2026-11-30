@@ -896,6 +896,11 @@ func (s *Server) baseMux() *http.ServeMux {
 
 	// v1.8.0: the Runtime Governor / system-health surface — the ONE
 	// runtime-policy read model composed from the existing authorities.
+	// Run 46342626805 UI update: the Mesh Computing read surface — the
+	// sanitized window over the runtime stack's mesh authority (GET-only,
+	// no dispatch, no lifecycle changes, payload/result bytes excluded
+	// by construction in internal/mesh.JobSummary).
+	mux.HandleFunc("/api/mesh", s.handleMesh)
 	mux.HandleFunc("/api/governor", s.handleGovernor)
 	mux.HandleFunc("/api/sysinfo", s.handleSysinfo)
 	mux.HandleFunc("/api/presets", s.handlePresets)
@@ -959,6 +964,11 @@ func (s *Server) baseMux() *http.ServeMux {
 	// is INTERNAL to this server; these endpoints are the ONLY control
 	// surface and they carry no tool or mutation authority.
 	mux.HandleFunc("/api/studio/state", s.handleStudioState)
+	// Run 46342626805 UI update: the IN-SHELL 3D Studio route — the same
+	// validated, read-only topology DTO the loopback browser viewer
+	// serves, mounted on the shell's same-origin surface. GET-only, no
+	// command route, bounded response, no-store.
+	mux.HandleFunc("/api/studio/topology", s.handleStudioTopology)
 	mux.HandleFunc("/api/assets/generate", s.handleAssetsGenerate)
 	mux.HandleFunc("/api/assets/image", s.handleAssetsImage)
 	mux.HandleFunc("/api/assets/image/clear", s.handleAssetsImageClear)

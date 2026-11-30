@@ -17,8 +17,11 @@
     10. assetforge — the GUI Asset Creator surface
     11. blueprint — the Builder Blueprint guide
     12. system    — GPU/driver facts card, model load options
-    13. adaptive  — the shared 600 / 900 / 1280 bands
-    14. motion    — prefers-reduced-motion kills every animation, last
+    13. mesh      — the Mesh Computing surface (run 46342626805 UI update)
+    14. studio    — the in-shell 3D Studio stage (run 46342626805 UI update)
+    15. adaptive  — the shared 600 / 900 / 1280 bands + the screen
+                    adaptation system's data-* contract
+    16. motion    — prefers-reduced-motion kills every animation, last
 */
 
 @import url("css/tokens.css");
@@ -33,5 +36,7 @@
 @import url("css/assetforge.css");
 @import url("css/blueprint.css");
 @import url("css/system.css");
+@import url("css/mesh.css");
+@import url("css/studio.css");
 @import url("css/adaptive.css");
 @import url("css/motion.css");

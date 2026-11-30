@@ -94,3 +94,10 @@ button[aria-busy="true"] {
 .badge.warn { background: rgba(224, 161, 58, 0.15); color: var(--warn); }
 .badge.danger { background: rgba(224, 82, 82, 0.15); color: var(--danger); }
 .badge.accent { background: rgba(79, 140, 255, 0.15); color: var(--accent); }
+
+/* Run 46342626805 UI update: the class form of the former inline
+   style="margin-top:0" — the shell CSP is style-src 'self' (no
+   unsafe-inline), so inline style ATTRIBUTES are blocked at runtime and
+   the spacing intent silently never applied (caught by the UI smoke's
+   zero-console-error gate). Class-based styling is the CSP-clean form. */
+.btnrow-inline { margin-top: 0; }

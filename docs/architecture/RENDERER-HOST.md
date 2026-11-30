@@ -1,5 +1,7 @@
 # Renderer Host — the one-authority contract (v1.11.1)
 
+> **HISTORICAL RECORD — v1.11.1 era.** The registry code (`internal/renderer`) is this page's authority; the SHELL identity around it has since converged on the adaptive web shell (Wails v3 host, 2026-11-29). See [`retired.md`](../retired.md) and [`ARCHITECTURE.md`](../ARCHITECTURE.md) §3 for the current state; the facts below are preserved history.
+
 > How multiple renderers coexist with ONE Go-owned state authority. The
 > concrete registry: `internal/renderer`. The engines:
 > [`RENDERER-ENGINE-MATRIX.md`](RENDERER-ENGINE-MATRIX.md). The audit of

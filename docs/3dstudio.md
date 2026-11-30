@@ -10,9 +10,14 @@ This document is the focused contract for the feature: what it is, what it can n
 - The one core authority (`internal/api`) owns the viewer lifecycle. The UI only calls `/api/studio/state`, `/api/studio/start` and `/api/studio/stop` through the same authenticated local IPC channel as every other feature. Server `Close()` stops the viewer — the loopback listener never outlives the core process.
 - The topology DTO is assembled by `Server.StudioTopology` from the **same** read models the Runtime Governor surface serves (`sysinfo.ProbeFast`, the engine lifecycle owner’s `Metrics`, the governor’s `State`, the session store, the tool registry snapshot). The adapter never starts or probes an engine, never invents a value, and preserves the product’s detection-vs-execution honesty (GPU/NPU nodes are labeled detection evidence).
 
-## Platform shape (honest)
+## Platform shape (current)
 
-The viewer is browser-hosted: “Open 3D Studio” starts the loopback server and opens the user’s default browser. The Fyne window deliberately does **not** embed a web runtime — a maintained embedded webview (WebKitGTK / WebView2) was not verifiable on both desktop targets in the shipping timebox, so the honest slice shipped: the same viewer, the same offline assets, the same security boundary, hosted by the browser the user already trusts. This is a documented decision, not a hidden limitation; the feature remains irrelevant to the shell when unused (nothing starts until “Open 3D Studio” is pressed, nothing polls while stopped).
+The Studio has TWO destinations since the run-46342626805 UI update:
+
+1. **In-shell (primary)** — the Studio workspace in the adaptive web shell renders the topology directly: `GET /api/studio/topology` serves the same validated, read-only DTO on the shell's own origin (GET-only, no-store, bounded, `Topology.Validate()` fail-closed), and the shell's TypeScript stage (`internal/webshell/src/studio.ts` → `/js/studio.js`) draws it through the ONE vendored Three.js runtime with a STRICT WebGL2 probe and a complete textual equivalent. No second window and no loopback token dance on the primary path — the shell's existing same-origin boundary guards it, and the scene holds zero command routes.
+2. **Standalone browser viewer (secondary, unchanged contract)** — "Start browser viewer" still serves the loopback ephemeral-port viewer with the per-launch fragment token for the documented standalone use case. Nothing starts until it is asked for and nothing polls while stopped.
+
+The earlier "the window deliberately does not embed a web runtime" rationale is retired: the adaptive web shell is now the primary desktop host (Wails v3), so the primary destination no longer requires the user's browser. The standalone viewer keeps its original security boundary exactly as documented below.
 
 ## Security boundary
 
@@ -42,7 +47,7 @@ The viewer is browser-hosted: “Open 3D Studio” starts the loopback server an
 1. Pick the target release from https://github.com/mrdoob/three.js/tags (the current pin is **0.187.0** — see `ThreeJSVersion` in `internal/studio/doc.go`).
 2. Download from that exact tag (npm mirror of the release): `build/three.core.js`, `build/three.module.js`, `examples/jsm/controls/OrbitControls.js`, and the package `LICENSE`.
 3. Replace the three files under `internal/studio/assets/`; refresh the verbatim MIT notice in `ThreeJSMITNotice` (`internal/studio/license.go`) from the package `LICENSE` of that tag; bump `ThreeJSVersion` in `internal/studio/doc.go`.
-4. Re-run the gates: `go test ./internal/studio/ ./internal/api/ ./ui/fyne/`. The viewer tests assert the embedded assets are present and served, and the security contract holds for the new files.
+4. Re-run the gates: `go test ./internal/studio/ ./internal/api/ ./internal/webshell/`. The viewer tests assert the embedded assets are present and served, and the security contract holds for the new files; the shell contract suite additionally pins the in-shell stage's import of the same vendor.
 
 ## Verification status (honest)
 

@@ -1,5 +1,7 @@
 # UI Engine Decision — v1.11.1
 
+> **HISTORICAL RECORD — v1.11.1 era, superseded 2026-11-29.** The Fyne-first production statements below describe a RETIRED stack: the adaptive web shell (`internal/webshell`, hosted by Wails v3) is the ONE production UI. Do not follow the production claims on this page — see [`ui-contract.md`](../ui-contract.md), [`ARCHITECTURE.md`](../ARCHITECTURE.md) §3 and [`retired.md`](../retired.md). The record is preserved for its evidence trail.
+
 ## Decision: KEEP_FYNE_FOR_1.11.1
 
 The production renderer for v1.11.1 is **Fyne v2.8.2** (`ui/fyne`),

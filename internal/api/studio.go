@@ -10,6 +10,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -301,4 +302,56 @@ func humanBytes(n uint64) string {
 		exp++
 	}
 	return fmt.Sprintf("%.1f %cB", float64(n)/float64(div), "KMGTPE"[exp])
+}
+
+// studioTopologyMaxBytes bounds the in-shell topology response: the DTO
+// is composed from bounded read models, but the surface fails CLOSED if
+// a future composition ever grows past the bound instead of serving an
+// unbounded answer to the shell.
+const studioTopologyMaxBytes = 1 << 20 // 1 MiB
+
+// handleStudioTopology serves the ONE read-only topology DTO to the
+// PRIMARY shell (run 46342626805 UI update): the same ViewSource
+// composition the loopback browser viewer serves, mounted on the shell's
+// same-origin surface. No command route exists for the scene — the
+// shell renders exactly this evidence and nothing more. GET/HEAD only;
+// disabled state is reported honestly; malformed compositions fail
+// closed (never a partial render).
+func (s *Server) handleStudioTopology(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		writeErr(w, http.StatusMethodNotAllowed, errMethodNotAllowed())
+		return
+	}
+	if !s.src.Load().StudioEnabled {
+		writeJSON(w, map[string]any{
+			"enabled": false,
+			"reason":  "the 3D Studio is disabled in Settings (studioEnabled)",
+		})
+		return
+	}
+	topo, err := s.StudioTopology(r.Context())
+	if err != nil {
+		writeErr(w, http.StatusServiceUnavailable, err)
+		return
+	}
+	if err := topo.Validate(); err != nil {
+		// Fail closed: a malformed composition is never served to the
+		// shell, not even partially.
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	data, err := json.Marshal(topo)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	if len(data) > studioTopologyMaxBytes {
+		writeErr(w, http.StatusInsufficientStorage, errors.New("topology composition exceeds the in-shell response bound"))
+		return
+	}
+	h := w.Header()
+	h.Set("Content-Type", "application/json; charset=utf-8")
+	h.Set("Cache-Control", "no-store")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(data)
 }
