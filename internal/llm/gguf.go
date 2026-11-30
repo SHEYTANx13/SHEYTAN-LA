@@ -58,6 +58,14 @@ type ModelCard struct {
 	ContextLength int    // trained context length
 	Layers        int    // transformer blocks
 	EmbeddingLen  int    // hidden size
+
+	// Tensor facts — rewritten from the C++ native engine's GGUF parser
+	// into Go (gguf_tensors.go + readGGUFTensorTable). TensorCount and
+	// WeightsBytes are the REAL tensor-table facts: the validated entry
+	// count and the GGUF data section (the actual tensor payload on
+	// disk; SizeBytes additionally covers header + padding).
+	TensorCount  int
+	WeightsBytes int64
 }
 
 // BitsPerWeight returns average bits per parameter (model size vs params).
@@ -213,26 +221,38 @@ func ReadModelCard(path string) (*ModelCard, error) {
 	// element and per-string sanity bounds above are unchanged, so the
 	// worst-case skipped volume stays bounded.
 	r := bufio.NewReaderSize(io.LimitReader(f, ggufMetadataReadLimit), 64<<10)
+	// The counting wrapper tracks the LOGICAL header position (bufio never
+	// over-delivers, so the counter sees exactly the consumed bytes). The
+	// data section starts at this position aligned up to general.alignment
+	// — the same rule the C++ parser (native/engine/src/gguf.cpp) applies.
+	cr := &ggufCountingReader{r: r}
 
 	// magic
 	var magic [4]byte
-	if _, err := io.ReadFull(r, magic[:]); err != nil {
+	if _, err := io.ReadFull(cr, magic[:]); err != nil {
 		return nil, fmt.Errorf("read magic: %w", err)
 	}
 	if string(magic[:]) != ggufMagic {
 		return nil, fmt.Errorf("not a GGUF file (magic %q)", string(magic[:]))
 	}
-	ver, err := readGGUFUint32(r)
+	ver, err := readGGUFUint32(cr)
 	if err != nil {
 		return nil, err
 	}
 	if ver < 1 || ver > 3 {
 		return nil, fmt.Errorf("unsupported GGUF version %d", ver)
 	}
-	if _, err := readGGUFUint64(r); err != nil { // tensor count — unused
+	// Tensor count — consumed by the old parser and discarded; the tensor-
+	// table walk below now uses it (and rejects an implausible count with
+	// the same bound as the C++ parser: kMaxTensorCount = 1<<20).
+	tensorCount, err := readGGUFUint64(cr)
+	if err != nil {
 		return nil, err
 	}
-	kvCount, err := readGGUFUint64(r)
+	if tensorCount > ggufMaxTensorCount {
+		return nil, fmt.Errorf("implausible tensor count %d", tensorCount)
+	}
+	kvCount, err := readGGUFUint64(cr)
 	if err != nil {
 		return nil, err
 	}
@@ -243,15 +263,15 @@ func ReadModelCard(path string) (*ModelCard, error) {
 	card := &ModelCard{Path: path, File: baseName(path), SizeBytes: fi.Size()}
 	kvs := map[string]any{}
 	for i := uint64(0); i < kvCount; i++ {
-		key, err := readGGUFString(r)
+		key, err := readGGUFString(cr)
 		if err != nil {
 			return nil, err
 		}
-		vtype, err := readGGUFUint32(r)
+		vtype, err := readGGUFUint32(cr)
 		if err != nil {
 			return nil, err
 		}
-		val, err := readGGUFValue(r, int(vtype))
+		val, err := readGGUFValue(cr, int(vtype))
 		if err != nil {
 			return nil, fmt.Errorf("key %q: %w", key, err)
 		}
@@ -284,9 +304,170 @@ func ReadModelCard(path string) (*ModelCard, error) {
 		card.Layers = ggufInt(kvs[card.Arch+".block_count"])
 		card.EmbeddingLen = ggufInt(kvs[card.Arch+".embedding_length"])
 	}
-	// Missing parameter count: derive from bits-per-weight heuristics is
-	// unreliable — leave 0 (the card shows the file size regardless).
+
+	headerEnd := cr.consumed()
+	_ = headerEnd
+
+	// The C++ parser walks the tensor table FIRST and only then derives
+	// the data-section boundary from the position AFTER the table —
+	// mirror that order exactly (the data section starts behind the
+	// tensor entries, not behind the metadata).
+	tensors, derivedParams, err := readGGUFTensorTable(cr, tensorCount)
+	if err != nil {
+		return nil, err
+	}
+
+	alignment := uint64(ggufDefaultAlign)
+	if v, ok := kvs["general.alignment"].(uint32); ok {
+		if v == 0 || int64(v) > ggufMaxAlignment || v&(v-1) != 0 {
+			return nil, fmt.Errorf("invalid general.alignment %d (must be a power of two, <= %d)", v, ggufMaxAlignment)
+		}
+		alignment = uint64(v)
+	}
+
+	dataStart, ok := ggufAlignUp(cr.consumed(), alignment)
+	if !ok {
+		return nil, fmt.Errorf("data section offset overflow")
+	}
+	if dataStart > uint64(fi.Size()) {
+		return nil, fmt.Errorf("header exceeds file size (truncated file)")
+	}
+	dataBytes := uint64(fi.Size()) - dataStart
+
+	// Validate every tensor offset against the data section — model
+	// metadata is never trusted (the C++ post-walk validation).
+	for i := range tensors {
+		tt := &tensors[i]
+		if tt.offset > dataBytes {
+			return nil, fmt.Errorf("tensor %q offset %d outside data section (%d bytes)", tt.name, tt.offset, dataBytes)
+		}
+		if nbytes := TensorBytesEstimate(tt.ggmlTyp, tt.dims[:tt.nDims]); nbytes > 0 {
+			var end uint64
+			if !ggufAddU64Checked(tt.offset, nbytes, &end) || end > dataBytes {
+				return nil, fmt.Errorf("tensor %q size exceeds the data section", tt.name)
+			}
+		}
+	}
+
+	card.TensorCount = len(tensors)
+	// WeightsBytes is the GGUF data section — the actual tensor payload on
+	// disk (the card's SizeBytes additionally covers header + padding).
+	if dataBytes <= uint64(math.MaxInt64) {
+		card.WeightsBytes = int64(dataBytes)
+	}
+	// Parameter count: the explicit general.parameter_count scalar wins;
+	// the tensor-table derivation (Σ Π(dims), the same rule the official
+	// gguf tooling applies) is the honest fallback.
+	if card.ParamsCount == 0 {
+		card.ParamsCount = derivedParams
+	}
 	return card, nil
+}
+
+// ggufCountingReader wraps the buffered card reader and counts the
+// logical bytes consumed (the header position), which the data-section
+// computation needs. bufio.Read never returns more than requested, so
+// the count is exact.
+type ggufCountingReader struct {
+	r   io.Reader
+	n   uint64
+	err error
+}
+
+func (c *ggufCountingReader) Read(p []byte) (int, error) {
+	n, err := c.r.Read(p)
+	c.n += uint64(n)
+	if err != nil {
+		c.err = err
+	}
+	return n, err
+}
+
+func (c *ggufCountingReader) consumed() uint64 { return c.n }
+
+// ggufTensorFacts mirrors one C++ TensorInfo for validation purposes:
+// only the fields the byte-size estimate and the data-section checks need.
+type ggufTensorFacts struct {
+	name    string
+	nDims   uint32
+	dims    [ggufMaxTensorDims]uint64
+	ggmlTyp uint32
+	offset  uint64
+}
+
+// readGGUFTensorTable is the Go rewrite of the C++ parse_tensors loop
+// (native/engine/src/gguf.cpp): hostile bounds on names/dims/types and
+// the overflow-checked derived parameter count Σ Π(dims). The per-tensor
+// offset validation against the data section runs AFTER the walk in the
+// caller (the C++ post-walk pass) — the data section is only known once
+// the table's own end position is. Nothing is materialized: tensor
+// payloads are never read.
+func readGGUFTensorTable(r *ggufCountingReader, count uint64) ([]ggufTensorFacts, uint64, error) {
+	tensors := make([]ggufTensorFacts, 0, min(count, 1024))
+	var derived uint64
+	for i := uint64(0); i < count; i++ {
+		var t ggufTensorFacts
+
+		name, err := readGGUFString(r)
+		if err != nil {
+			return nil, 0, fmt.Errorf("malformed tensor name at entry %d: %w", i, err)
+		}
+		if name == "" {
+			return nil, 0, fmt.Errorf("empty tensor name at entry %d", i)
+		}
+		t.name = name
+
+		nDims, err := readGGUFUint32(r)
+		if err != nil {
+			return nil, 0, fmt.Errorf("truncated tensor dims for %q: %w", t.name, err)
+		}
+		if nDims == 0 || nDims > ggufMaxTensorDims {
+			return nil, 0, fmt.Errorf("invalid dim count %d for tensor %q", nDims, t.name)
+		}
+		t.nDims = nDims
+
+		for d := uint32(0); d < t.nDims; d++ {
+			dim, err := readGGUFUint64(r)
+			if err != nil {
+				return nil, 0, fmt.Errorf("truncated tensor dims for %q: %w", t.name, err)
+			}
+			if dim == 0 {
+				return nil, 0, fmt.Errorf("zero dim in tensor %q", t.name)
+			}
+			t.dims[d] = dim
+		}
+
+		typ, err := readGGUFUint32(r)
+		if err != nil {
+			return nil, 0, fmt.Errorf("truncated tensor type for %q: %w", t.name, err)
+		}
+		t.ggmlTyp = typ
+
+		offset, err := readGGUFUint64(r)
+		if err != nil {
+			return nil, 0, fmt.Errorf("truncated tensor offset for %q: %w", t.name, err)
+		}
+		t.offset = offset
+
+		// The element count must be representable: a tensor whose dims
+		// product overflows uint64 cannot exist in any real file.
+		elements := uint64(1)
+		for d := uint32(0); d < t.nDims; d++ {
+			if !ggufMulU64Checked(elements, t.dims[d], &elements) {
+				return nil, 0, fmt.Errorf("tensor %q dims overflow (hostile header)", t.name)
+			}
+		}
+
+		// Unknown-type tensors keep the in-range offset check only — the
+		// same fallback the C++ parser applies (never a guess).
+
+		var total uint64
+		if ggufAddU64Checked(derived, elements, &total) {
+			derived = total
+		}
+		tensors = append(tensors, t)
+	}
+	return tensors, derived, nil
 }
 
 // ggufInt converts a parsed GGUF scalar into a Go int for the per-arch

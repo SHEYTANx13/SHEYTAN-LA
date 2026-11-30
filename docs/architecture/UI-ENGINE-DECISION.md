@@ -80,15 +80,15 @@ Go-Gui may replace Fyne only after, on one pinned version/commit:
 1. Windows/macOS/Linux/Android/iOS builds AND runtime launch;
 2. native file selection, permissions and lifecycle on all five;
 3. keyboard, paste, IME, CJK marked text, Persian/Arabic RTL + mixed LTR
-   verified with native speakers' fixtures;
+  verified with native speakers' fixtures;
 4. accessible semantic tree + screen-reader tests (UIA, AT-SPI,
-   VoiceOver, TalkBack, VoiceOver) — including the matrix gaps above
-   CLOSED or explicitly waived by the operator;
+  VoiceOver, TalkBack, VoiceOver) — including the matrix gaps above
+  CLOSED or explicitly waived by the operator;
 5. focus, touch, window/safe-area behavior;
 6. responsive layout, virtualization at 10k items, artifact rendering,
-   dialogs;
+  dialogs;
 7. stability soak + same-hardware performance benchmarks vs Fyne
-   (cold start, first frame, P50/P95/P99, typing latency, memory);
+  (cold start, first frame, P50/P95/P99, typing latency, memory);
 8. security + dependency + license review of the full module graph.
 
 Until every item is green, Fyne stays production and the candidate stays

@@ -24,42 +24,42 @@ release-contract suite).
 ```
 push (main, v* tags) + pull_request (main) + workflow_dispatch
   build.yml
-    platform-build   ONE matrix job, FIVE include entries, no needs:
-                     windows-x64        -> windows-2025     (zip)
-                     linux-x64          -> ubuntu-26.04     (tar.gz)
-                     macos-arm64        -> macos-15         (app zip)
-                     macos-x64          -> macos-15-intel   (app zip)
-                     android-arm64      -> ubuntu-26.04     (debug apk)
-                     strategy.fail-fast: EXPLICITLY false — a red lane
-                     never cancels its siblings; every lane runs to its
-                     terminal state and keeps its evidence. The iOS
-                     lanes are RETIRED (run 45323044820 repair, owner
-                     direction: iOS is not a current delivery target —
-                     see docs/retired.md). Each leg
-                     dispatches per-phase to scripts/build/{windows.ps1,
-                     linux.sh, macos.sh, android.sh}; every
-                     verification gate writes ci-logs/<target>-upstream-
-                     failure.txt so the if:always() package-gate
-                     reporter can name ONE root cause.
-    collect-errors   needs exactly [platform-build], if: always():
-                     scripts/ci/consolidate-run-log.sh writes the
-                     LOCAL workspace reports
-                     SHEYTAN-LA-errors-warnings.txt +
-                     run-diagnostics.json (run 44835425398 artifact
-                     policy: NEVER uploaded as artifacts — the built-in
-                     Actions job logs are the run's log surface); the
-                     concise status goes to the step summary; a final
-                     fail-closed step re-checks the collector rc and
-                     fails on coverage gaps.
-    final-verdict    needs [platform-build, collect-errors],
-                     if: !cancelled(): strict loop — every required
-                     gate must be success; a collector success can
-                     never override a platform failure.
-    release          tags only (refs/tags/v), needs all three above,
-                     contents: write: downloads the windows + linux
-                     packages, verifies the expected names, regenerates
-                     release-manifest.json + LC_ALL=C-sorted
-                     SHA256SUMS.txt, publishes the VERIFIED names.
+  platform-build  ONE matrix job, FIVE include entries, no needs:
+  windows-x64  -> windows-2025  (zip)
+  linux-x64  -> ubuntu-26.04  (tar.gz)
+  macos-arm64  -> macos-15  (app zip)
+  macos-x64  -> macos-15-intel  (app zip)
+  android-arm64  -> ubuntu-26.04  (debug apk)
+  strategy.fail-fast: EXPLICITLY false — a red lane
+  never cancels its siblings; every lane runs to its
+  terminal state and keeps its evidence. The iOS
+  lanes are RETIRED (run 45323044820 repair, owner
+  direction: iOS is not a current delivery target —
+  see docs/retired.md). Each leg
+  dispatches per-phase to scripts/build/{windows.ps1,
+  linux.sh, macos.sh, android.sh}; every
+  verification gate writes ci-logs/<target>-upstream-
+  failure.txt so the if:always() package-gate
+  reporter can name ONE root cause.
+  collect-errors  needs exactly [platform-build], if: always():
+  scripts/ci/consolidate-run-log.sh writes the
+  LOCAL workspace reports
+  SHEYTAN-LA-errors-warnings.txt +
+  run-diagnostics.json (run 44835425398 artifact
+  policy: NEVER uploaded as artifacts — the built-in
+  Actions job logs are the run's log surface); the
+  concise status goes to the step summary; a final
+  fail-closed step re-checks the collector rc and
+  fails on coverage gaps.
+  final-verdict  needs [platform-build, collect-errors],
+  if: !cancelled(): strict loop — every required
+  gate must be success; a collector success can
+  never override a platform failure.
+  release  tags only (refs/tags/v), needs all three above,
+  contents: write: downloads the windows + linux
+  packages, verifies the expected names, regenerates
+  release-manifest.json + LC_ALL=C-sorted
+  SHA256SUMS.txt, publishes the VERIFIED names.
 ```
 
 Rules pinned by the contracts:
@@ -104,10 +104,10 @@ The normal GitHub Actions job logs remain available in the run UI.
 Every platform gate emits exactly ONE machine-readable verdict line the
 collector aggregates:
 
-    PACKAGE_GATE_RESULT OK <verified artifact path>
-    PACKAGE_GATE_RESULT BLOCKED_BY_UPSTREAM_TEST_FAILURE <first failed gate>
-    PACKAGE_GATE_RESULT BLOCKED_BY_MISSING_APPLE_SIGNING <required secret names>
-    PACKAGE_GATE_RESULT PACKAGE_MISSING <expected path>
+  PACKAGE_GATE_RESULT OK <verified artifact path>
+  PACKAGE_GATE_RESULT BLOCKED_BY_UPSTREAM_TEST_FAILURE <first failed gate>
+  PACKAGE_GATE_RESULT BLOCKED_BY_MISSING_APPLE_SIGNING <required secret names>
+  PACKAGE_GATE_RESULT PACKAGE_MISSING <expected path>
 
 The top-level package verdict is OK only when EVERY platform-build matrix
 job reported OK — a blocked or silent lane can never be outvoted by a green
@@ -121,19 +121,19 @@ exists anymore (run 44835425398 artifact policy).
 ### Carried-over-as-FIXED packaging defects
 
 1. **macOS upload path**: the retired `build-macos.yml` line 209
-   uploaded `dist/macos-<arch>/SHEYTAN-LA-ALPHA-macos-<arch>.zip` while
-   the produced file carried the `-portable` suffix — the upload would
-   have found no files. The consolidated macOS lanes write the zip to
-   the dist ROOT under the artifact-derived
-   `dist/SHEYTAN-LA-ALPHA-macos-<arch>-portable.zip` name, and the
-   matrix upload stages `dist/SHEYTAN-LA-ALPHA-*` with
-   `if-no-files-found: error`.
+  uploaded `dist/macos-<arch>/SHEYTAN-LA-ALPHA-macos-<arch>.zip` while
+  the produced file carried the `-portable` suffix — the upload would
+  have found no files. The consolidated macOS lanes write the zip to
+  the dist ROOT under the artifact-derived
+  `dist/SHEYTAN-LA-ALPHA-macos-<arch>-portable.zip` name, and the
+  matrix upload stages `dist/SHEYTAN-LA-ALPHA-*` with
+  `if-no-files-found: error`.
 2. **Release publish names**: the retired orchestrator's release job
-   published `dist/SHEYTAN-LA-v${APP_VERSION}-windows-x64.zip`-style
-   names no lane ever produced. The release job now verifies and
-   publishes exactly `dist/SHEYTAN-LA-ALPHA-windows-x64-portable.zip`
-   and `dist/SHEYTAN-LA-ALPHA-linux-x64-portable.tar.gz` plus the
-   generated `release-manifest.json` and `SHA256SUMS.txt`.
+  published `dist/SHEYTAN-LA-v${APP_VERSION}-windows-x64.zip`-style
+  names no lane ever produced. The release job now verifies and
+  publishes exactly `dist/SHEYTAN-LA-ALPHA-windows-x64-portable.zip`
+  and `dist/SHEYTAN-LA-ALPHA-linux-x64-portable.tar.gz` plus the
+  generated `release-manifest.json` and `SHA256SUMS.txt`.
 
 ## 4. The consolidated diagnostic (work order §7)
 

@@ -9,7 +9,7 @@
 | Fact | Value | Verification |
 |---|---|---|
 | Module | `fyne.io/fyne/v2` **v2.8.2** | go.mod (pinned); matches the researched stability-comparator tag (released 2026-10-12); already at target → **no dependency churn** (work-order rule honored) |
-| Build/test gates | `go test ./ui/fyne/` (full suite, button-fit matrix, structural goldens, responsive/boundary/degenerate matrices, resize smoke under Xvfb) | locally green 2026-11-16 under Xvfb; hosted Fyne UI gate green for baseline `124b08a` (run 43773885283) |
+| Build/test gates | `go test ./ui/fyne/` (full suite, button-fit matrix, structural goldens, responsive/boundary/degenerate matrices, resize smoke under Xvfb) | locally green 2026-11-16 under Xvfb; hosted Fyne UI gate green for baseline (run 43773885283) |
 | Threading contract | ONE marshalling seam (`ui/fyne/ui_marshal.go`): production `fyne.Do`, test-mode mutex serialization | code + `go test -race` on critical packages |
 | Core independence | zero `fyne.io/fyne` imports under `internal/` and `cmd/` | search 2026-11-16 |
 | Accessibility | Fyne's a11y is an early opt-in implementation (`-tags accessibility`); the app does NOT claim full cross-platform AT coverage; actual tested technologies: none in this pass (hosted/physical gates remain the authority) | recorded honestly; see DECISION doc §4 |

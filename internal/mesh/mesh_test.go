@@ -205,22 +205,35 @@ func TestRetryCapAndFailClosed(t *testing.T) {
 	}
 }
 
-// TestLeaseExpiryRequeue pins the lease contract: a handler that sleeps
-// past its lease TTL finds its result REJECTED (lease expired), the job
-// re-queues, and the second attempt commits — while the total deadline
-// still allows.
+// TestLeaseExpiryRequeue pins the lease contract: a handler that
+// outlives its lease TTL finds its result REJECTED (lease expired), the
+// job re-queues, and the second attempt commits — while the total
+// deadline still allows.
+//
+// Determinism (run 46295590658 repair): the wall-clock version slept
+// 3×LeaseTTL inside the first handler and pinned BOTH attempts to the
+// same 60ms real-time window — on a loaded hosted runner (the android
+// lane host) a stall between the second GrantLease and DeliverResult
+// expired the SECOND lease too and failed the job at the retry cap. The
+// pinned contract is now driven by a test-owned fake clock: attempt 1
+// advances the clock past its own lease (the expiry), attempt 2 runs
+// against an untouched clock, so the verdict depends on the contract,
+// never on host speed. The ledger/coordinator code under test is the
+// production path unchanged.
 func TestLeaseExpiryRequeue(t *testing.T) {
 	c := testConfig()
 	c.LeaseTTL = 60 * time.Millisecond
 	m := newTestManager(t, c)
+	clock := newFakeClock(time.Now())
 	attempts := 0
 	if err := m.Register(JobTypeEmbeddingsBatch, HandlerFunc(func(_ context.Context, env Envelope) ([]byte, error) {
 		attempts++
 		if attempts == 1 {
-			time.Sleep(3 * c.LeaseTTL) // lease dies under the handler
+			// The lease dies under the handler: advance the clock past
+			// this attempt's ExpiresAt before its result is delivered.
+			clock.Advance(4 * c.LeaseTTL)
 		}
-		out := append([]byte(nil), env.Payload...)
-		return out, nil
+		return append([]byte(nil), env.Payload...), nil
 	})); err != nil {
 		t.Fatal(err)
 	}
@@ -228,6 +241,7 @@ func TestLeaseExpiryRequeue(t *testing.T) {
 	if err := m.Start(ctx); err != nil {
 		t.Fatal(err)
 	}
+	m.managerSetClock(clock)
 	defer func() { _ = m.Stop(ctx) }()
 
 	rec, err := m.Submit(ctx, allowlistedEnvelope())
@@ -239,6 +253,14 @@ func TestLeaseExpiryRequeue(t *testing.T) {
 	}
 	if len(rec.Attempts) != 2 || rec.Attempts[0].Epoch != 1 || rec.Attempts[1].Epoch != 2 {
 		t.Fatalf("attempts = %+v, want epochs 1 then 2", rec.Attempts)
+	}
+	// The first attempt must carry the expiry verdict for forensics; the
+	// second attempt commits the real result.
+	if rec.Attempts[0].ErrCode != ErrLeaseExpired.Error() {
+		t.Fatalf("attempt 1 err_code = %q, want the lease-expiry verdict", rec.Attempts[0].ErrCode)
+	}
+	if len(rec.Attempts[1].Result) == 0 {
+		t.Fatalf("attempt 2 must carry the delivered result")
 	}
 }
 

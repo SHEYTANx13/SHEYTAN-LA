@@ -129,7 +129,7 @@ func TestReadModelCardParsesSyntheticHeader(t *testing.T) {
 	}
 
 	putU32(3) // version 3
-	putU64(0) // tensor count (unused by the parser)
+	putU64(0) // tensor count
 	putU64(2) // kv count
 
 	// general.architecture = "qwen2" (type 8 string)
@@ -142,6 +142,17 @@ func TestReadModelCardParsesSyntheticHeader(t *testing.T) {
 	putU32(4)
 	putU32(15)
 
+	// The GGUF data section starts at the header end aligned up to
+	// general.alignment (default 32). The synthetic file must be
+	// structurally COMPLETE — the tensor-table validation (rewritten
+	// from the C++ parser) rejects a header that runs past EOF, exactly
+	// as the C++ parser does — so pad to the alignment and append the
+	// (empty) tensor payload region.
+	for int64(buf.Len())%32 != 0 {
+		buf.WriteByte(0)
+	}
+	buf.WriteString(strings.Repeat("\x00", 32)) // empty data section
+
 	if err := os.WriteFile(path, []byte(buf.String()), 0o644); err != nil {
 		t.Fatalf("write: %v", err)
 	}
@@ -152,6 +163,10 @@ func TestReadModelCardParsesSyntheticHeader(t *testing.T) {
 	}
 	if card == nil {
 		t.Fatal("card is nil")
+	}
+	if card.TensorCount != 0 || card.WeightsBytes != 32 {
+		t.Fatalf("tensor facts = (%d tensors, %d weights bytes), want (0, 32)",
+			card.TensorCount, card.WeightsBytes)
 	}
 	if card.Arch != "qwen2" {
 		t.Errorf("Arch = %q, want qwen2", card.Arch)

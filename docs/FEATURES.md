@@ -17,6 +17,12 @@ Hardware claims use five distinct classes everywhere: hardware **detected** (a p
 - Frozen AI-System revision binding — goals run against their frozen system revision; revised systems fail typed instead of silently substituting
 - One-authority runtime: single engine lifecycle, run registry, session store, tool registry, scheduler, downloader, memory manager, Runtime Governor
 
+### Open agent surface — API + MCP (local and online agent work combined)
+- MCP server support — SHEYTAN-LA is a Model Context Protocol SERVER (`internal/mcpserver`): desktop MCP hosts and online agents connect over JSON-RPC 2.0 on BOTH transports, stdio (`mcp-serve`, line-delimited — the transport local MCP hosts speak) and HTTP (`POST /mcp` on the core mux — the transport online agents speak), with protocol-version negotiation (2024-11-05 baseline, newer dated offers echoed when supported), typed JSON-RPC errors, notifications never answered, a 1 MiB message bound and a 32 KiB tool-result cap identical to the client side
+- Deny-by-default MCP tool surface — read-only tools (`core_health`, `sessions_list`, `session_read`, `models_list`, `tools_list`) return REAL core data through the ONE in-process core mux (no second transport, no duplicated validation, path-shaped session ids refused before the core is touched); the ONE mutating tool (`run_prompt`: explicit-session prompt + bounded settle wait, honest run identity on timeout) exists only when the owner allows it (`mcpAllowRunPrompt` / `SHEYTAN_MCP_ALLOW_RUN_PROMPT`) and is invisible AND uncallable otherwise
+- Authenticated API surface — `apiToken` (or `SHEYTAN_API_TOKEN`) turns the headless serve mode into a token-authenticated API+MCP endpoint: every `/api`, `/ws` and `/mcp` request must present the token (`Authorization: Bearer` or `X-SHEYTAN-API-Key`), compared in constant time over SHA-256 digests (no length leakage), refusals carry `WWW-Authenticate` and never echo credential material; the desktop localipc endpoint is NEVER wrapped (its identity contract is the per-user pipe/socket + handshake key); the token is redacted from every config API response
+- Real tensor facts on every model card — the GGUF tensor-table layer was REWRITTEN from the C++ native engine into Go (`internal/llm/gguf_tensors.go` + the card walk): bounds-checked tensor-table parsing, the exact ggml_nbytes byte estimation for every known GGML type, data-section validation against the file, overflow-checked derived parameter count; `/api/models` now reports `tensorCount` and `weightsBytes` (the on-disk weights alone) alongside file size
+
 ### Desktop (the adaptive web shell, rendered by the web workspace host)
 - ONE production desktop UI: the adaptive web shell (`internal/webshell`) rendered in the primary window by the Wails v3 web workspace host — no second UI toolkit; the registry IA is contract-pinned on both the Go and JS sides (`internal/webshell` contract suite)
 - Same-origin CSP shell (`default-src 'self'`, no remote origin anywhere in the assets — pinned by the CSP scan) with security headers beyond the policy, a boot splash that cannot trap the operator (first healthy core read + 6s safety timeout), first-paint skeletons and `aria-busy` in-flight states
@@ -41,7 +47,7 @@ Hardware claims use five distinct classes everywhere: hardware **detected** (a p
 
 ### Inference & hardware truth
 - Managed llama.cpp inference with modern CLI contract and strict numeric-argument validation before spawn
-- Native C++ engine path with real generation for validated llama-architecture models and honest fallback
+- Native C++ engine path with real generation for validated llama-architecture models and honest fallback (the C++ host builds green and passes its full CTest suite on the current tree; its GGUF tensor layer is now ALSO implemented in Go for the card surface — Go-primary migration in progress, C++ stays the optional supervised compute path)
 - Execution/evidence ladder: `detected → backend-available → device-selected → model-loaded → generation-executed → execution-evidence → verified`
 - Typed resolution causes — every accelerator resolution reports a stable machine-readable `reasonCode` alongside the human-readable reason; a code never upgrades the evidence state
 - AUTO GPU posture contract with honest separation of detection from execution

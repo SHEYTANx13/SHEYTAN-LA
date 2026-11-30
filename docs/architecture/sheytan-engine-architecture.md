@@ -62,27 +62,27 @@ token in the verified slice comes from real reference kernels over real
 ## Fixed decisions
 
 1. **Byte order**: the reference kernels use explicit little-endian
-   element codecs; container adapters declare/convert, kernels never
-   reinterpret bytes.
+  element codecs; container adapters declare/convert, kernels never
+  reinterpret bytes.
 2. **Write discipline**: `Tensor.Floats()/Ints()` are detached typed
-   copies; kernels materialize results back through
-   `copy(t.Bytes(), f32AsBytes(v))` — no unsafe aliasing in the
-   reference path.
+  copies; kernels materialize results back through
+  `copy(t.Bytes(), f32AsBytes(v))` — no unsafe aliasing in the
+  reference path.
 3. **Ties**: argmax/greedy resolve to the LOWEST index (documented,
-   tested).
+  tested).
 4. **KV state**: the fixture recomputes the FULL prefix attention each
-   step — correct, bounded, deterministic. Paged/prefix KV and prefix-cache
-   identity are the documented NEXT slice; nothing pretends a cache hit.
+  step — correct, bounded, deterministic. Paged/prefix KV and prefix-cache
+  identity are the documented NEXT slice; nothing pretends a cache hit.
 5. **Ownership**: no finalizers. Buffers are `Free()`d; backends
-   `Close()` everything; engines/sessions answer typed closed-errors
-   afterwards (tested).
+  `Close()` everything; engines/sessions answer typed closed-errors
+  afterwards (tested).
 6. **Bounded everything**: request caps (`MaxNewTokens`), context-length
-   enforcement, an admission queue with typed backpressure, allocation
-   caps in shape arithmetic (`checkedMul/checkedAdd/Numel` with a
-   2^40-element validation cap and a 100 MiB header cap).
+  enforcement, an admission queue with typed backpressure, allocation
+  caps in shape arithmetic (`checkedMul/checkedAdd/Numel` with a
+  2^40-element validation cap and a 100 MiB header cap).
 7. **Unknown = typed error**: unknown dtypes, quantizations, operators,
-   architectures and container records produce `*UnsupportedError` /
-   `ErrMalformedContainer` — never silent reinterpretation.
+  architectures and container records produce `*UnsupportedError` /
+  `ErrMalformedContainer` — never silent reinterpretation.
 
 ## Prerequisites for the next slices (exact, not vague)
 

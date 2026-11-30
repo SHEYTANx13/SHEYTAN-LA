@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/signal"
 	"runtime"
+	"strings"
 	"syscall"
 	"time"
 
@@ -83,8 +84,18 @@ func Serve(cfg *config.Config, args []string) int {
 	fmt.Printf("  sessions: %s\n", cfg.SessionsDir)
 	fmt.Printf("  data:    %s\n", cfg.DataDir)
 	fmt.Println()
-	fmt.Println("HTTP API mode: the JSON REST + WebSocket API serves at the URL above")
+	fmt.Println("HTTP API mode: the JSON REST + WebSocket + MCP API serves at the URL above")
 	fmt.Println("(the product UI is the desktop application; this mode is for tooling).")
+	// v1.12.0: the API surface story is printed, never the secret.
+	if strings.TrimSpace(cfg.APIToken) != "" {
+		fmt.Println("API token: REQUIRED — every /api, /ws and /mcp request must present it")
+		fmt.Println("(Authorization: Bearer <token> or X-SHEYTAN-API-Key; never expose this surface publicly without a token).")
+	} else {
+		fmt.Println("API token: not set — keep this surface on the loopback (set apiToken or SHEYTAN_API_TOKEN to require authentication).")
+	}
+	if cfg.MCPAllowRunPrompt {
+		fmt.Println("MCP run_prompt: ALLOWED by configuration (the owner opted in).")
+	}
 	fmt.Println("Ctrl-C to stop.")
 	fmt.Println()
 
@@ -93,8 +104,12 @@ func Serve(cfg *config.Config, args []string) int {
 	}
 
 	httpServer := &http.Server{
-		Addr:              addr,
-		Handler:           srv.Handler(),
+		Addr: addr,
+		// v1.12.0: when an API token is configured, EVERY request
+		// on this surface is authenticated (constant-time). The
+		// desktop localipc endpoint is never wrapped — its
+		// identity contract is the per-user pipe/socket.
+		Handler:           api.TokenGuard(srv.Handler(), cfg.APIToken),
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}

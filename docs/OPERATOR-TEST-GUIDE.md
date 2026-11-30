@@ -37,13 +37,13 @@ actually succeeded.
 
 1. First launch + onboarding cards + settings.
 2. Model import/download (pause/resume/cancel a download; verify the
-   checksum gate by interrupting one).
+  checksum gate by interrupting one).
 3. A chat turn against the installed model (stop/regenerate/copy).
 4. Workspace/project open + repository scan exclusions.
 5. Git clone of a small public repo (observe the destination
-   confirmation; no push/commit remote write exists in the product).
+  confirmation; no push/commit remote write exists in the product).
 6. Diagnostics page: startup phases, engine state, queue view, support
-   bundle (redaction preview; nothing uploads without consent).
+  bundle (redaction preview; nothing uploads without consent).
 7. Restart recovery: leave a download paused, restart, resume.
 
 ## 4. Known constraints for this candidate

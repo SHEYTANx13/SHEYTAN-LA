@@ -272,6 +272,11 @@ func dispatch(cfg *config.Config, defaultFn func() int) int {
 	case "serve", "s", "web", "ui":
 		return Serve(cfg, args[1:])
 
+	// v1.12.0: the MCP stdio server — the transport desktop MCP hosts
+	// and online agents use to combine local and online agent work.
+	case "mcp", "mcp-serve":
+		return MCPServe(cfg)
+
 	case "gui", "desktop":
 		if defaultFn != nil {
 			return defaultFn()

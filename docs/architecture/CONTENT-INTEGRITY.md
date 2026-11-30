@@ -12,24 +12,24 @@
 ## 1. Principles (binding)
 
 1. **Destructive operations are never silent and never unrecoverable by
-   default.** Deleting user-visible content from the active store is a
-   recoverable state change; permanent destruction is a separate,
-   explicit, second step.
+  default.** Deleting user-visible content from the active store is a
+  recoverable state change; permanent destruction is a separate,
+  explicit, second step.
 2. **Exact identity only.** Mutations resolve their target by stable id
-   inside the owning store — never by display name, "closest match" or
-   model-supplied path. Unknown ids fail honestly; repeat deletes error.
+  inside the owning store — never by display name, "closest match" or
+  model-supplied path. Unknown ids fail honestly; repeat deletes error.
 3. **Fail closed.** A hostile id, an occupied destination, a missing
-   payload or an unreadable record produces a typed error and leaves
-   existing data untouched — never a guess, never an overwrite.
+  payload or an unreadable record produces a typed error and leaves
+  existing data untouched — never a guess, never an overwrite.
 4. **The tombstone is metadata.** Recovery records carry id, title,
-   mode, message count, sequence, actor and timestamp — never message
-   payloads, prompts or secrets.
+  mode, message count, sequence, actor and timestamp — never message
+  payloads, prompts or secrets.
 5. **Path safety is sink-level.** Every session artifact path is built by
-   the id grammar + `os.Root` rooting (`internal/sessions`); the trash
-   uses the same root with re-validated relative joins.
+  the id grammar + `os.Root` rooting (`internal/sessions`); the trash
+  uses the same root with re-validated relative joins.
 6. **A database pointer never lies about bytes.** File-backed records are
-   staged, moved, then verified by reading them back before success is
-   reported.
+  staged, moved, then verified by reading them back before success is
+  reported.
 
 ## 2. Session deletion lifecycle (IMPLEMENTED_AND_TESTED, v1.11.1)
 

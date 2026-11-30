@@ -16,21 +16,21 @@ no shared device, no native-handle sharing exists — and none is claimed.
 ## Why (the honest reasons)
 
 1. **"Both are Go libraries" is not interop.** The work order's §1.2 rule:
-   never claim Go-Gui and GoGPU have direct interop just because both are
-   Go. A real bridge needs a proven pixel/texture path, and none was
-   tested here.
+  never claim Go-Gui and GoGPU have direct interop just because both are
+  Go. A real bridge needs a proven pixel/texture path, and none was
+  tested here.
 2. **The candidate APIs were not exercised for embedding.** The Go-Gui POC
-   verified its soft backend (headless renders, screenshots) — the
-   `PixelSurface` embedding path was never driven in this pass. Asserting
-   it would have been a fabricated claim.
+  verified its soft backend (headless renders, screenshots) — the
+  `PixelSurface` embedding path was never driven in this pass. Asserting
+  it would have been a fabricated claim.
 3. **Zero-copy would be a lie today.** Any Go-Gui↔GoGPU frame exchange in
-   the currently verifiable form is a CPU-side image copy at best. The
-   work order forbids labeling that zero-copy or GPU-to-GPU. We do not
-   label it at all — there is no bridge.
+  the currently verifiable form is a CPU-side image copy at best. The
+  work order forbids labeling that zero-copy or GPU-to-GPU. We do not
+  label it at all — there is no bridge.
 4. **One renderer owner per native surface** (work order §1.2). Two
-   independent GPU contexts/event loops attached to one window is exactly
-   the unsupported configuration the work order prohibits. Separate windows
-   are the safe, supported shape today.
+  independent GPU contexts/event loops attached to one window is exactly
+  the unsupported configuration the work order prohibits. Separate windows
+  are the safe, supported shape today.
 
 ## What a future bridge must prove (STAGED_WITH_GATE)
 
@@ -38,11 +38,11 @@ A GoGPU-in-Go-Gui embedded surface may only exist after, on one pinned
 candidate pair:
 
 1. the exact PixelSurface (or equivalent public API) path is exercised in
-   the candidate's own documentation AND in our tests — with a measured
-   frame transfer cost (CPU readback must be stated as CPU readback);
+  the candidate's own documentation AND in our tests — with a measured
+  frame transfer cost (CPU readback must be stated as CPU readback);
 2. bounded double/triple buffering with latest-frame-wins backpressure,
-   explicit stride/format/size and frame timestamps — never unbounded
-   queues, never a layout rebuild per frame;
+  explicit stride/format/size and frame timestamps — never unbounded
+  queues, never a layout rebuild per frame;
 3. resize, device-loss, rapid show/hide and teardown tests pass;
 4. the label is honest: CPU-copy bridges are documented as CPU-copy.
 

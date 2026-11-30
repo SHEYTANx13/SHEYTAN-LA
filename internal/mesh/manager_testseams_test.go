@@ -2,6 +2,7 @@ package mesh
 
 import (
 	"context"
+	"sync"
 	"time"
 )
 
@@ -84,6 +85,60 @@ func (m *Manager) ledgerExpireLeaseForRecovery(id string) error {
 		return nil
 	})
 	return err
+}
+
+// fakeClock is the deterministic wall clock for the lease-expiry tests
+// (run 46295590658 repair). The original TestLeaseExpiryRequeue used a
+// real 60ms lease and a real sleep, which pinned the SECOND attempt to
+// the same 60ms wall-clock window: on a loaded hosted runner (the
+// android lane host) a scheduling stall between the second GrantLease
+// and DeliverResult legitimately expired that lease too, and the job
+// failed closed at the retry cap — a load artifact, not a contract
+// violation. The fake clock keeps every ledger/coordinator decision
+// driven by `now()` while the TEST alone advances it, so the pinned
+// contract (expired lease → rejected result → requeue → commit on the
+// next epoch) is exercised with zero dependence on host speed.
+type fakeClock struct {
+	mu  sync.Mutex
+	now time.Time
+}
+
+func newFakeClock(start time.Time) *fakeClock { return &fakeClock{now: start} }
+
+func (c *fakeClock) Now() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.now
+}
+
+// Advance moves the clock forward by d in ONE step — the test's
+// stand-in for lease TTLs lapsing while the (in-process, synchronous)
+// dispatch is parked inside the handler.
+func (c *fakeClock) Advance(d time.Duration) {
+	c.mu.Lock()
+	c.now = c.now.Add(d)
+	c.mu.Unlock()
+}
+
+// managerSetClock swaps the live ledger and coordinator wall clocks for
+// the test's fake. It is a test-only seam over the unexported `now`
+// fields — the production surface is unchanged and the production
+// default (time.Now) is restored nowhere: the manager under test is
+// discarded when the test ends.
+func (m *Manager) managerSetClock(fc *fakeClock) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.ledger != nil {
+		m.ledger.mu.Lock()
+		m.ledger.now = fc.Now
+		m.ledger.mu.Unlock()
+	}
+	// The coordinator is lock-free by design: phase-1 dispatch runs one
+	// job synchronously in the caller's goroutine, so the `now` swap
+	// needs no synchronization on that side.
+	if m.coord != nil {
+		m.coord.now = fc.Now
+	}
 }
 
 var _ = context.Background // keep the import if future seams need it

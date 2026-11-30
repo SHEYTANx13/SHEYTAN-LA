@@ -6,7 +6,7 @@
 > integrity-first milestone session; this matrix is built from the
 > requirement-area enumeration of those reports as bound into the
 > milestone work order (its §13), and each row was verified against the
-> actual repository at commit `124b08a` (branch
+> actual repository at that commit (branch
 > `work/v1.11.1-integrity-stability-uiux` for the milestone changes).
 > When a report's full text becomes available, rows must be re-verified
 > against it — that re-verification is an explicit open item, not a
@@ -91,22 +91,22 @@ Statuses (exact set): `IMPLEMENTED_AND_TESTED`, `EXISTING_AND_VERIFIED`,
 ## Open verification items (never marked done without evidence)
 
 1. **Source-report full-text cross-check** — BLOCKED (reports not
-   attached to this session; matrix built from the work order's §13
-   enumeration).
+  attached to this session; matrix built from the work order's §13
+  enumeration).
 2. **Code Scanning live alert inventory** — BLOCKED (unauthenticated
-   GitHub API rate-limited from the execution sandbox; no token
-   available). See `download/code-scanning-alert-inventory.md`.
+  GitHub API rate-limited from the execution sandbox; no token
+  available). See `download/code-scanning-alert-inventory.md`.
 3. **Go-Gui platform gates beyond the headless POC** — STAGED_WITH_GATE
-   (accessibility trees, IME/CJK, native dialogs, physical devices).
+  (accessibility trees, IME/CJK, native dialogs, physical devices).
 4. **Trash/restore for non-session content classes** — STAGED_WITH_GATE.
 5. **Fyne-side launch action for the Go-Gui workspace** — STAGED_WITH_GATE
-   (authoring host cannot compile `ui/fyne`; no blind edit made).
+  (authoring host cannot compile `ui/fyne`; no blind edit made).
 6. **GoGPU hardware path and frame metrics** — STAGED_WITH_GATE (no
-   Vulkan ICD / no /dev/dri in the authoring environment; software render
-   verified, hardware NOT RUN).
+  Vulkan ICD / no /dev/dri in the authoring environment; software render
+  verified, hardware NOT RUN).
 7. **Native WebView adapters** — STAGED_WITH_GATE (see
-   WEBVIEW-CAPABILITY-MATRIX.md; Linux WebKitGTK headers absent in the
-   authoring environment).
+  WEBVIEW-CAPABILITY-MATRIX.md; Linux WebKitGTK headers absent in the
+  authoring environment).
 
 ---
 

@@ -154,6 +154,21 @@ type Config struct {
 	RemoteAPIKey  string `json:"remoteApiKey" yaml:"remoteApiKey"`
 	RemoteModel   string `json:"remoteModel" yaml:"remoteModel"`
 
+	// API surface (v1.12.0 API+MCP support).
+	//
+	// APIToken authenticates the headless HTTP API surface (serve mode):
+	// when set, every /api, /ws and /mcp request must present it
+	// (Authorization: Bearer or X-SHEYTAN-API-Key, constant-time
+	// compared). Empty = no guard and the surface stays loopback-only by
+	// its binding rules; the token NEVER applies to the desktop localipc
+	// endpoint, whose identity contract is the per-user pipe/socket.
+	// Redacted from every API response. Env: SHEYTAN_API_TOKEN.
+	APIToken string `json:"apiToken" yaml:"apiToken"`
+	// MCPAllowRunPrompt opts the owner into the ONE mutating MCP tool
+	// (run_prompt). Everything else the MCP server exposes is read-only.
+	// Deny-by-default. Env: SHEYTAN_MCP_ALLOW_RUN_PROMPT.
+	MCPAllowRunPrompt bool `json:"mcpAllowRunPrompt" yaml:"mcpAllowRunPrompt"`
+
 	// llama.cpp subprocess.
 	LlamaBinPath   string `json:"llamaBinPath" yaml:"llamaBinPath"`
 	LlamaHost      string `json:"llamaHost" yaml:"llamaHost"`
@@ -1128,6 +1143,13 @@ func applyEnv(cfg *Config) {
 	}
 	if v := os.Getenv("SHEYTAN_REMOTE_API_KEY"); v != "" {
 		cfg.RemoteAPIKey = v
+	}
+	// API+MCP surface (v1.12.0).
+	if v := os.Getenv("SHEYTAN_API_TOKEN"); v != "" {
+		cfg.APIToken = v
+	}
+	if v := os.Getenv("SHEYTAN_MCP_ALLOW_RUN_PROMPT"); v != "" {
+		cfg.MCPAllowRunPrompt = v == "1" || strings.EqualFold(v, "true") || strings.EqualFold(v, "yes") || strings.EqualFold(v, "on")
 	}
 	if v := os.Getenv("SHEYTAN_REMOTE_MODEL"); v != "" {
 		cfg.RemoteModel = v

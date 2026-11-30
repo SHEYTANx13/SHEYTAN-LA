@@ -148,10 +148,20 @@ func TestCoreClientWebSocketCallerCancelWindows(t *testing.T) {
 	defer acancel()
 	go func() { attachDone <- rt.AttachActivity(actx, sess.ID) }()
 
+	// Run 46295590658 diagnosability repair: the pump's terminal error
+	// is drained ALONGSIDE the frame wait. The blind frame-only wait
+	// turned a precise transport failure (the WS dial error that lands
+	// in attachDone at the handshake timeout) into a misleading "no
+	// attach frame within 15s" — the exact hosted failure signature
+	// this gate must never produce again. The window is 30s so a
+	// legitimate full busy-dial budget (10s) plus the upgrade
+	// exchange still fit; every failure now names its actual cause.
 	select {
 	case <-attached:
-	case <-time.After(15 * time.Second):
-		t.Fatal("no WebSocket attach frame within 15s — the streaming transport is broken over the named pipe")
+	case err := <-attachDone:
+		t.Fatalf("attach pump ended before the attach frame: %v", err)
+	case <-time.After(30 * time.Second):
+		t.Fatal("no WebSocket attach frame within 30s — the streaming transport is broken over the named pipe")
 	}
 
 	acancel() // the caller cancels: the pump must end with the context error

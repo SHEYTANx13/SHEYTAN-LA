@@ -70,8 +70,19 @@ func NewCoreClient(endpoint, key string) *CoreClient {
 			Timeout: 30 * time.Second,
 		},
 		wsdial: websocket.Dialer{
-			NetDialContext:   dial,
-			HandshakeTimeout: 10 * time.Second,
+			NetDialContext: dial,
+			// Run 46295590658 hardening: the handshake timeout must
+			// stay STRICTLY larger than localipc's documented
+			// busy-dial budget (pipeBusyDialBudget = 10s). Gorilla
+			// wraps the whole dial + upgrade in this timer, so at
+			// 10s the two limits raced at the same boundary: a
+			// pipe dial that legitimately consumed its full
+			// busy-wait budget under load could be clipped by the
+			// handshake timer instead of returning the dial's own
+			// typed verdict. The budget remains the binding bound
+			// for the pipe dial itself; this timer bounds only the
+			// HTTP upgrade exchange that follows it.
+			HandshakeTimeout: 20 * time.Second,
 		},
 		base: endpoint,
 		key:  key,

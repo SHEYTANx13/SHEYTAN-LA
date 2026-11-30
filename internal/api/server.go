@@ -39,6 +39,7 @@ import (
 	"github.com/SHEYTANx13/SHEYTAN-LA/internal/installer"
 	"github.com/SHEYTANx13/SHEYTAN-LA/internal/llm"
 	"github.com/SHEYTANx13/SHEYTAN-LA/internal/logging"
+	"github.com/SHEYTANx13/SHEYTAN-LA/internal/mcpserver"
 	nativeengine "github.com/SHEYTANx13/SHEYTAN-LA/internal/native/engine"
 	"github.com/SHEYTANx13/SHEYTAN-LA/internal/preflight"
 	"github.com/SHEYTANx13/SHEYTAN-LA/internal/recall"
@@ -240,6 +241,13 @@ type Server struct {
 	// seams holds the maintenance gate's test seams (nil in
 	// production — see maintenanceSeams).
 	seams *maintenanceSeams
+
+	// v1.12.0: the MCP server adapter (internal/mcpserver) — the
+	// ONE tool surface external MCP clients see. Built lazily by
+	// Handler() so it can wrap the finished mux without a cycle;
+	// its tool calls route back through baseMux (no /mcp route).
+	mcpOnce sync.Once
+	mcp     *mcpserver.Local
 
 	// v1.6.0 P3: the custom tools store — definitions persist under
 	// <DataDir>/custom-tools and register as FIRST-CLASS tools in the
@@ -846,7 +854,28 @@ func (s *Server) EnsureSetup() error {
 }
 
 // Handler returns the http.Handler with all routes mounted.
+// Handler returns the ONE core mux: the REST/WebSocket API plus the
+// v1.12.0 MCP server endpoint (/mcp — POST, one JSON-RPC message per
+// request). The MCP adapter is bound lazily so it can wrap the finished
+// mux; its tool calls route through baseMux, never through /mcp itself.
 func (s *Server) Handler() http.Handler {
+	s.mcpOnce.Do(func() {
+		s.mcp = mcpserver.NewLocal(
+			config.AppName, brand.DisplayVersion,
+			func() http.Handler { return s.baseMux() },
+			func() bool { return s.src.Load().MCPAllowRunPrompt },
+		)
+	})
+
+	mux := s.baseMux()
+	mux.Handle("/mcp", s.mcp.HTTPHandler())
+	return withCORS(mux)
+}
+
+// baseMux builds the REST/WebSocket mux without the MCP route (the MCP
+// adapter drives THIS surface for its tools — one authority, no
+// self-mount).
+func (s *Server) baseMux() *http.ServeMux {
 	mux := http.NewServeMux()
 
 	// No static UI: the ONE product UI is the in-process Fyne application
@@ -1019,7 +1048,7 @@ func (s *Server) Handler() http.Handler {
 	// WebSocket: real-time agent activity for a session
 	mux.HandleFunc("/ws/activity", s.handleActivityWS)
 
-	return withCORS(mux)
+	return mux
 }
 
 // withCORS allows only approved local origins during development and
@@ -1099,6 +1128,13 @@ type modelInfo struct {
 	Quantization  string `json:"quantization,omitempty"`
 	ContextLength int    `json:"contextLength,omitempty"`
 	ParameterInfo string `json:"parameterInfo,omitempty"`
+
+	// REAL tensor facts from the GGUF tensor table (rewritten from the
+	// C++ native engine's parser into Go): the validated tensor-entry
+	// count and the on-disk tensor payload size. SizeBytes additionally
+	// covers header + padding; WeightsBytes is the weights alone.
+	TensorCount  int   `json:"tensorCount,omitempty"`
+	WeightsBytes int64 `json:"weightsBytes,omitempty"`
 
 	// 1.1.6 §10 first-use model card: estimated memory footprint
 	// (weights + KV-cache at the recommended context + runtime
@@ -1309,6 +1345,9 @@ func (s *Server) handleModels(w http.ResponseWriter, r *http.Request) {
 			info.Quantization = card.Quant
 			info.ContextLength = card.ContextLength
 			info.ParameterInfo = card.FormatParams()
+			// The tensor-table facts rewritten from the C++ parser.
+			info.TensorCount = card.TensorCount
+			info.WeightsBytes = card.WeightsBytes
 
 			// 1.1.6 §10: the estimated footprint uses the model
 			// class' recommended context, not the global setting,
@@ -1870,6 +1909,8 @@ func (s *Server) handleSessionPurge(w http.ResponseWriter, r *http.Request, id s
 func (s *Server) redactedConfig() config.Config {
 	cfg := *s.src.Load()
 	cfg.RemoteAPIKey = ""
+	// v1.12.0: the API token is a credential — never served back.
+	cfg.APIToken = ""
 	return cfg
 }
 

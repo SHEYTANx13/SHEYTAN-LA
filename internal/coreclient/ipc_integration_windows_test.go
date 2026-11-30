@@ -159,8 +159,15 @@ func TestCoreClientEndToEndOverWindowsNamedPipe(t *testing.T) {
 	case <-streamSeen:
 		// The attached frame arrived: the WebSocket dialed through the
 		// shared named-pipe transport and the core answered.
-	case <-time.After(15 * time.Second):
-		t.Fatal("no WebSocket attach frame within 15s — the streaming transport is broken over the named pipe")
+	case err := <-attachDone:
+		// Run 46295590658 diagnosability repair: a pump that ends
+		// before any frame carries the REAL transport error —
+		// surface it verbatim instead of the misleading blind
+		// timeout (the hosted failure signature this lane must
+		// never produce again).
+		t.Fatalf("attach pump ended before the attach frame: %v", err)
+	case <-time.After(30 * time.Second):
+		t.Fatal("no WebSocket attach frame within 30s — the streaming transport is broken over the named pipe")
 	}
 
 	rt.DetachActivity()

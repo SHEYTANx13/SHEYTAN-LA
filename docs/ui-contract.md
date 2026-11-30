@@ -104,54 +104,54 @@ narrow composition fits 390px exactly (verified in headless Chrome).
 ## 4. Interaction contracts (carried onto the web shell)
 
 1. **Composer: Enter sends, Shift+Enter breaks the line** (hint rendered
-   beside the send action).
+  beside the send action).
 1a. **Composer attachments** (2026-11-29): the paperclip opens the
-   WebView file picker; every picked file streams through the core's
-   staging pipeline (`POST /api/attachments` — validate → safe staging →
-   inspect → chunk → cache), renders as a removable chip with name and
-   size, and the staged ids travel on `/api/run` as `attachmentIds`.
-   Failed files surface the core's exact refusal; the strip clears on
-   send and the association lives in the session context — the UI never
-   touches staging paths itself.
+  WebView file picker; every picked file streams through the core's
+  staging pipeline (`POST /api/attachments` — validate → safe staging →
+  inspect → chunk → cache), renders as a removable chip with name and
+  size, and the staged ids travel on `/api/run` as `attachmentIds`.
+  Failed files surface the core's exact refusal; the strip clears on
+  send and the association lives in the session context — the UI never
+  touches staging paths itself.
 1b. **Model selection is reachable from every working surface**
-   (2026-11-29): a model dropdown sits in the composer (chat), the
-   Models header carries a selector, and the Workspace surface lists the
-   managed models folder as files with per-file Select actions —
-   selection always drives the core's one chain (analyze → configure →
-   load → verify) through `/api/models/select`; `.gguf` files import
-   through the core's native platform picker
-   (`/api/models/import/pick`), never a browser folder walk.
+  (2026-11-29): a model dropdown sits in the composer (chat), the
+  Models header carries a selector, and the Workspace surface lists the
+  managed models folder as files with per-file Select actions —
+  selection always drives the core's one chain (analyze → configure →
+  load → verify) through `/api/models/select`; `.gguf` files import
+  through the core's native platform picker
+  (`/api/models/import/pick`), never a browser folder walk.
 1c. **The LM Studio-style load-options panel** (2026-11-29) exposes the
-   FULL validated surface — hardware & context (context length, batches,
-   threads, GPU offload layers, flash attention, KV-cache quantization,
-   mlock, cache reuse, batch threads, the GPU auto-offload posture,
-   performance mode, projector offload) and sampling (temperature,
-   top-P/K, min-P, max tokens, seed, repeat penalty/last-N,
-   presence/frequency penalties, mirostat trio, stop) — every row
-   mapping to a REAL `/api/config` field. The core validates before it
-   stores; an invalid value is refused ON THE PANEL with the exact
-   violated rule and fix. Empty numeric fields mean "auto".
+  FULL validated surface — hardware & context (context length, batches,
+  threads, GPU offload layers, flash attention, KV-cache quantization,
+  mlock, cache reuse, batch threads, the GPU auto-offload posture,
+  performance mode, projector offload) and sampling (temperature,
+  top-P/K, min-P, max tokens, seed, repeat penalty/last-N,
+  presence/frequency penalties, mirostat trio, stop) — every row
+  mapping to a REAL `/api/config` field. The core validates before it
+  stores; an invalid value is refused ON THE PANEL with the exact
+  violated rule and fix. Empty numeric fields mean "auto".
 2. **One destination renders once**: the route registry drives exactly
-   one rail entry per view; `show()` resolves the loader through the
-   typed `Map.get` allowlist (the CodeQL #366 unvalidated-dynamic-call
-   class is structurally absent), `aria-current="page"` marks the active
-   destination, and the view host takes focus after navigation.
+  one rail entry per view; `show()` resolves the loader through the
+  typed `Map.get` allowlist (the CodeQL #366 unvalidated-dynamic-call
+  class is structurally absent), `aria-current="page"` marks the active
+  destination, and the view host takes focus after navigation.
 3. **Boot never traps the operator**: the splash overlay is dismissed by
-   the first healthy same-origin core read and by a 6s safety timeout;
-   the web host performs that read BEFORE the window boots and fails
-   boot typed on anything but success.
+  the first healthy same-origin core read and by a 6s safety timeout;
+  the web host performs that read BEFORE the window boots and fails
+  boot typed on anything but success.
 4. **The status line stays truthful**: connection state renders
-   connecting / live / failed as real state; unknown renders unknown;
-   no fabricated telemetry.
+  connecting / live / failed as real state; unknown renders unknown;
+  no fabricated telemetry.
 5. **Busy actions are visible**: in-flight actions set `aria-busy` and
-   render progress; a second activation during flight is a no-op.
+  render progress; a second activation during flight is a no-op.
 6. **Keyboard + palette**: Ctrl+1..9 reach the registry views, Ctrl+K
-   opens the command palette (dialog role, modal focus, Escape closes),
-   every control is reachable by keyboard and carries `:focus-visible`
-   outlines; the skip link reaches the view host first.
+  opens the command palette (dialog role, modal focus, Escape closes),
+  every control is reachable by keyboard and carries `:focus-visible`
+  outlines; the skip link reaches the view host first.
 7. **Reduced motion wins**: `motion.css` is the LAST cascade layer and
-   kills every transition/animation under `prefers-reduced-motion:
-   reduce`.
+  kills every transition/animation under `prefers-reduced-motion:
+  reduce`.
 
 ## 5. Accessibility matrix (honest rows)
 

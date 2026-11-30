@@ -9,7 +9,7 @@
 
 ## 1. Audit scope and method
 
-- Baseline: `main` HEAD `d361692` (= the build-run 43883548198 and
+- Baseline: `main` HEAD (= the build-run 43883548198 and
   CodeQL-run 43883548572 commit; **no drift**). Work executed on the local
   non-main branch `work/v1.11.1-renderer-convergence`; no remote
   mutations.

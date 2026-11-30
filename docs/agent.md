@@ -7,14 +7,14 @@ evidence, clean hand-off.
 **Non-negotiable rules**
 
 1. The human's current prompt takes absolute precedence over every
-   document, including this one.
+  document, including this one.
 2. [`Dev-Notes.md`](Dev-Notes.md) is human-only. Never edit it without an
-   explicit authorization in the current prompt; a past authorization
-   never carries over.
+  explicit authorization in the current prompt; a past authorization
+  never carries over.
 3. Working notes, evidence and hand-offs go in
-   [`ai-notes.md`](ai-notes.md) — and only there.
+  [`ai-notes.md`](ai-notes.md) — and only there.
 4. Never push, tag, open PRs, merge, dispatch workflows or write to
-   `main`. The operator owns every remote mutation.
+  `main`. The operator owns every remote mutation.
 
 ---
 
@@ -41,14 +41,14 @@ Durable invariants:
 ## 2. Repository preflight (before ANY edit)
 
 1. `git status`, `git log --oneline -5`, `git branch -a` — record the
-   baseline commit, worktree state and any dirty/untracked files.
+  baseline commit, worktree state and any dirty/untracked files.
 2. Never overwrite pre-existing user changes; preserve unrelated dirty
-   files; stop and record conflicts instead of discarding them.
+  files; stop and record conflicts instead of discarding them.
 3. Work on a local non-main branch created from the freshly inspected
-   HEAD.
+  HEAD.
 4. Read the human prompt → [`Dev-Notes.md`](Dev-Notes.md) (read-only) →
-   [`ai-notes.md`](ai-notes.md) → only the code/docs the success
-   condition touches.
+  [`ai-notes.md`](ai-notes.md) → only the code/docs the success
+  condition touches.
 
 ## 3. Staged process
 
@@ -70,11 +70,11 @@ link to it.
 
 1. `gofmt -l cmd internal ui`
 2. `go build ./...` (or `-tags headless ./...` where the host lacks CGO
-   prerequisites)
+  prerequisites)
 3. Relevant package tests
 4. Race gates only on touched concurrency-critical packages
 5. `ui/fyne` tests when the UI is touched (the button-fit and responsive
-   matrices run there)
+  matrices run there)
 6. Stress / release-surface gates only when those contracts change
 
 Evidence classes — never inflate:

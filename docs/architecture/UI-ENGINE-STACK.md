@@ -14,26 +14,26 @@ is a CLIENT surface that dispatches typed commands through the existing
 permission/service boundary — no renderer writes to a store, ever.
 
 ```
-             Existing SHEYTAN-LA Go application core
-    conversation · projects · providers · agents · tools
-       permissions · context · persistence · artifacts
-                         │
-              typed commands / events / DTOs
-                         │
-                Workspace / Host Router
-        ┌────────────────┼─────────────────┐
-        │                │                 │
-   Fyne Shell       Go-Gui Workspace    Native WebAppHost
-   default UI       advanced native     actual web content
-   (production)     workspace (POC)     (contract; adapters gated)
-        │                │                 │
-        │                └───────┬─────────┘
-        │                        │
-        │                 GoGPU / WGPU
-        │           GPU visual surfaces only (POC)
-        │           — separate native window, by design
-        │
-        └── shared permission, diagnostics and storage services
+  Existing SHEYTAN-LA Go application core
+  conversation · projects · providers · agents · tools
+  permissions · context · persistence · artifacts
+  │
+  typed commands / events / DTOs
+  │
+  Workspace / Host Router
+  ┌────────────────┼─────────────────┐
+  │  │  │
+  Fyne Shell  Go-Gui Workspace  Native WebAppHost
+  default UI  advanced native  actual web content
+  (production)  workspace (POC)  (contract; adapters gated)
+  │  │  │
+  │  └───────┬─────────┘
+  │  │
+  │  GoGPU / WGPU
+  │  GPU visual surfaces only (POC)
+  │  — separate native window, by design
+  │
+  └── shared permission, diagnostics and storage services
 ```
 
 ## 2. Surface ownership (one renderer owner per native surface)

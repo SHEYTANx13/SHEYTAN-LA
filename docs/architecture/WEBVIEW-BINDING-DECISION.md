@@ -33,20 +33,20 @@ session, a different concern; it is not a user-facing host.
 ## Decision rule (binding for the adapter gate)
 
 1. The smallest candidate that passes the SAME security/runtime tests
-   wins — never the largest feature list.
+  wins — never the largest feature list.
 2. Before any adoption, on a host that can actually build and run the
-   engine: availability probe, HTTPS navigation, external-protocol
-   behavior, page failure, download approval, origin isolation, bridge
-   disabled for remote origins, safe shutdown, missing-runtime fallback
-   (work order §14.2).
+  engine: availability probe, HTTPS navigation, external-protocol
+  behavior, page failure, download approval, origin isolation, bridge
+  disabled for remote origins, safe shutdown, missing-runtime fallback
+  (work order §14.2).
 3. The glaze Windows undocumented-export risk must be closed with a
-   verified runtime fallback before glaze may be pinned; otherwise
-   webview_go (or a different candidate) is preferred regardless of CGO
-   cost.
+  verified runtime fallback before glaze may be pinned; otherwise
+  webview_go (or a different candidate) is preferred regardless of CGO
+  cost.
 4. No adoption is recorded as success: v1.11.1 ships the platform-neutral
-   contract (`internal/webapphost`) with zero adapters, and the matrix in
-   [`WEBVIEW-CAPABILITY-MATRIX.md`](WEBVIEW-CAPABILITY-MATRIX.md) stays
-   STAGED_WITH_GATE.
+  contract (`internal/webapphost`) with zero adapters, and the matrix in
+  [`WEBVIEW-CAPABILITY-MATRIX.md`](WEBVIEW-CAPABILITY-MATRIX.md) stays
+  STAGED_WITH_GATE.
 
 ---
 

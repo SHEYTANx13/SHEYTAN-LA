@@ -16,46 +16,46 @@ Read this BEFORE touching the shell assets, the CodeQL workflow or the
 Models surface again. The decisive facts:
 
 1. **ICON SIZES BELONG TO THE CASCADE — `icon()` must NEVER set inline
-   width/height.** The inline `width/height:100%` on every SVG overrode
-   `.rail-item svg`/`.iconbtn svg`; indefinite containers then resolved
-   the replaced element to 300×150 (rail icons ~200px, palette button
-   612px) — THE reported "desktop UI is still broken". If you add an
-   icon context, size it in CSS (`--icon-*` tokens), never inline.
+  width/height.** The inline `width/height:100%` on every SVG overrode
+  `.rail-item svg`/`.iconbtn svg`; indefinite containers then resolved
+  the replaced element to 300×150 (rail icons ~200px, palette button
+  612px) — THE reported "desktop UI is still broken". If you add an
+  icon context, size it in CSS (`--icon-*` tokens), never inline.
 2. **The CodeQL run goes GREEN by RECOGNIZING alerts** (owner directive,
-   run 46245169979): the export job's "Open-alert recognition" step
-   verifies the report's `SUMMARY BY STATE` (missing = fail closed — a
-   broken report, not an alert), warns with the count, exits 0. Do NOT
-   reintroduce exit-1-on-open; also do NOT touch the query suites. The
-   prior verdict step carried a malformed unterminated `echo` that broke
-   at zero alerts — keep the final line quoted.
+  run 46245169979): the export job's "Open-alert recognition" step
+  verifies the report's `SUMMARY BY STATE` (missing = fail closed — a
+  broken report, not an alert), warns with the count, exits 0. Do NOT
+  reintroduce exit-1-on-open; also do NOT touch the query suites. The
+  prior verdict step carried a malformed unterminated `echo` that broke
+  at zero alerts — keep the final line quoted.
 3. **Frame tracks are `minmax(0, 1fr)`** (layout.css + adaptive.css). A
-   bare `1fr` track's auto minimum is the widest min-content; the nowrap
-   statusbar text pushed the whole grid to 546px at 390px. Keep the
-   ellipsis truncation on `.brand-name` / `#core-state` / statusbar
-   spans — they are load-bearing, verified at 390px exactly.
+  bare `1fr` track's auto minimum is the widest min-content; the nowrap
+  statusbar text pushed the whole grid to 546px at 390px. Keep the
+  ellipsis truncation on `.brand-name` / `#core-state` / statusbar
+  spans — they are load-bearing, verified at 390px exactly.
 4. **The shell's load-options panel is DATA-DRIVEN** (`LOAD_OPTION_SPEC`
-   in app.js): rows and the patch builder come from ONE spec keyed to
-   real `/api/config` fields; numbers are coerced to the stored field
-   type (the core's json decoder rejects string-into-int). The sampling
-   gate answers invalid values with the exact rule — rendered on
-   `#opt-state`, not only a toast.
+  in app.js): rows and the patch builder come from ONE spec keyed to
+  real `/api/config` fields; numbers are coerced to the stored field
+  type (the core's json decoder rejects string-into-int). The sampling
+  gate answers invalid values with the exact rule — rendered on
+  `#opt-state`, not only a toast.
 5. **Attachments flow through the core's staging pipeline only**: the
-   composer uploads multipart to `/api/attachments?sessionId=`, chips
-   render `{id,name,size}`, ids ride `/api/run` as `attachmentIds`, the
-   association lands in the session context. Never touch staging paths
-   in the UI.
+  composer uploads multipart to `/api/attachments?sessionId=`, chips
+  render `{id,name,size}`, ids ride `/api/run` as `attachmentIds`, the
+  association lands in the session context. Never touch staging paths
+  in the UI.
 6. **Background pollers are QUIET** (`api(path, {quiet:true})` never
-   toasts) and the download poll runs only on the Engines surface or
-   while a download is in flight (`downloadPollNeeded()`).
+  toasts) and the download poll runs only on the Engines surface or
+  while a download is in flight (`downloadPollNeeded()`).
 7. **Driver-update truth ships in `/api/environment`** (`gpuView` embeds
-   `hardware.GPU` + `driverUpdate{url,note}`; `driverUpdateFor` maps
-   vendor → official page; Apple/unknown = guidance only, no invented
-   URL; the JSON shape is pinned by `TestGPUViewJSONKeepsFieldShape`).
-8. The two CodeQL alerts on `765aed6` (#369 unused `res` @1033, #370
-   unused `editedJob` @1188) are closed by removal; the icon cascade fix
-   + the feature block are verified live (headless Chrome + a real core
-   through a same-origin bridge). Hosted CI on the candidate: NOT RUN
-   (no push authorized) — RED naming applies to this candidate.
+  `hardware.GPU` + `driverUpdate{url,note}`; `driverUpdateFor` maps
+  vendor → official page; Apple/unknown = guidance only, no invented
+  URL; the JSON shape is pinned by `TestGPUViewJSONKeepsFieldShape`).
+8. The two CodeQL alerts on that commit (#369 unused `res` @1033, #370
+  unused `editedJob` @1188) are closed by removal; the icon cascade fix
+  + the feature block are verified live (headless Chrome + a real core
+  through a same-origin bridge). Hosted CI on the candidate: NOT RUN
+  (no push authorized) — RED naming applies to this candidate.
 
 ## CURRENT HANDOFF (SUPERSEDED 2026-11-29 by the run 46245169979 handoff above) — run 46208038529 repaired (gofmt scope, alert #368, open-only alert report), the Android lane restored as the webworkspace-era cross-compile, the code-only video engine + live editing + merging shipped (2026-11-29) — supersedes all handoffs below
 
@@ -63,56 +63,56 @@ Read this BEFORE touching the asset surface, the platform matrix or the
 CodeQL workflow again. The decisive facts:
 
 1. **THE GOFMT GATE SCOPE IS `cmd internal scripts` — NEVER re-list a
-   retired directory.** Run 46208038529 failed all four lanes because the
-   scope still carried `ui` after the tree deletion: gofmt exits 2 at
-   INVOCATION (`lstat ui: no such file or directory`), which reads as
-   "gofmt invocation failed", not as a formatting violation. Every lane
-   script (linux.sh, macos.sh, windows.ps1) and the Builder Blueprint's
-   checkpoint text carry the corrected scope; keep them in parity.
+  retired directory.** Run 46208038529 failed all four lanes because the
+  scope still carried `ui` after the tree deletion: gofmt exits 2 at
+  INVOCATION (`lstat ui: no such file or directory`), which reads as
+  "gofmt invocation failed", not as a formatting violation. Every lane
+  script (linux.sh, macos.sh, windows.ps1) and the Builder Blueprint's
+  checkpoint text carry the corrected scope; keep them in parity.
 2. **CODEQL #368 (js/xss-through-dom) — the barrier is `encodeURI` at the
-   sink.** The query (XssThroughDomQuery.qll) taints the RESULT of
-   `URL.createObjectURL(file)` from its threat-model source (file input)
-   via an EXPLICIT additional flow step, and `thumb.src` is a
-   WriteUrlSink; the ignore-pair only covers `.src`-read sources. The
-   query's own sanitizer set (UriEncodingSanitizer) is
-   `encodeURI`/`encodeURIComponent`/`escape` — the shell assigns
-   `thumb.src = encodeURI(afImageURL)` (a byte-for-byte no-op on blob:
-   URLs). Do not remove the wrapper and do not assign DOM-derived values
-   to URL sinks raw anywhere else.
+  sink.** The query (XssThroughDomQuery.qll) taints the RESULT of
+  `URL.createObjectURL(file)` from its threat-model source (file input)
+  via an EXPLICIT additional flow step, and `thumb.src` is a
+  WriteUrlSink; the ignore-pair only covers `.src`-read sources. The
+  query's own sanitizer set (UriEncodingSanitizer) is
+  `encodeURI`/`encodeURIComponent`/`escape` — the shell assigns
+  `thumb.src = encodeURI(afImageURL)` (a byte-for-byte no-op on blob:
+  URLs). Do not remove the wrapper and do not assign DOM-derived values
+  to URL sinks raw anywhere else.
 3. **THE ALERT REPORT LISTS OPEN ISSUES ONLY** (owner directive, 2026-11-29).
-   The fetch stays unfiltered so SUMMARY BY STATE proves completeness; the
-   ALERT INVENTORY section and the severity summary describe state=open
-   alerts only. The open-alert verdict step still fails the job on any
-   open alert — do not weaken it.
+  The fetch stays unfiltered so SUMMARY BY STATE proves completeness; the
+  ALERT INVENTORY section and the severity summary describe state=open
+  alerts only. The open-alert verdict step still fails the job on any
+  open alert — do not weaken it.
 4. **THE PLATFORM MATRIX IS FIVE TARGETS AGAIN** — windows-x64,
-   linux-x64, macos-arm64, macos-x64 and android-arm64 (run 46208038529
-   work order). The android lane is the webworkspace-era pure-Go
-   cross-compile (`scripts/build/android.sh`: GOOS=android GOARCH=arm64,
-   CGO disabled, headless tags; portable DEVELOPMENT/TEST tar.gz with
-   BUILD-INFO + honest README). It is NOT the retired mobile-shell
-   packaging: gomobile/gobind/cmd/sheytan-mobile stay banned
-   (mobile_dependency_contract_test.go pins those tokens and paths), and
-   the iOS lanes stay banned. Never claim APK or on-device runtime for
-   the android artifact — the lane's README states the boundary.
+  linux-x64, macos-arm64, macos-x64 and android-arm64 (run 46208038529
+  work order). The android lane is the webworkspace-era pure-Go
+  cross-compile (`scripts/build/android.sh`: GOOS=android GOARCH=arm64,
+  CGO disabled, headless tags; portable DEVELOPMENT/TEST tar.gz with
+  BUILD-INFO + honest README). It is NOT the retired mobile-shell
+  packaging: gomobile/gobind/cmd/sheytan-mobile stay banned
+  (mobile_dependency_contract_test.go pins those tokens and paths), and
+  the iOS lanes stay banned. Never claim APK or on-device runtime for
+  the android artifact — the lane's README states the boundary.
 5. **THE CREATOR'S NEW CORE SURFACES.** motion.go is the code-only video
-   engine: a validated spec (hard bounds, DisallowUnknownFields) renders
-   DETERMINISTIC frames into a seamlessly looping GIF (loop count 0;
-   every primitive is periodic with period 2π). quality.go is the
-   automatic low-quality gate — ReviewQuality runs inside
-   ParseModelResult AND ExportCustom AND Merge; a rejected result is
-   typed ErrLowQuality, never sticker-warned. service.go drains ONE
-   bounded queue (64) with a FIXED 2-worker pool; jobs are
-   queued/running/done/failed with observable positions and a bounded
-   event trace; Delete refuses in-flight jobs; Clear keeps them.
-   ExportCustom re-validates operator edits through ValidateEditedFiles
-   — the presentation never validates, the core owns every refusal.
-   The shell records video through MediaRecorder with honest capability
-   detection (MP4 only when truly produced, else WebM, said as such).
+  engine: a validated spec (hard bounds, DisallowUnknownFields) renders
+  DETERMINISTIC frames into a seamlessly looping GIF (loop count 0;
+  every primitive is periodic with period 2π). quality.go is the
+  automatic low-quality gate — ReviewQuality runs inside
+  ParseModelResult AND ExportCustom AND Merge; a rejected result is
+  typed ErrLowQuality, never sticker-warned. service.go drains ONE
+  bounded queue (64) with a FIXED 2-worker pool; jobs are
+  queued/running/done/failed with observable positions and a bounded
+  event trace; Delete refuses in-flight jobs; Clear keeps them.
+  ExportCustom re-validates operator edits through ValidateEditedFiles
+  — the presentation never validates, the core owns every refusal.
+  The shell records video through MediaRecorder with honest capability
+  detection (MP4 only when truly produced, else WebM, said as such).
 6. **THE SHELL CSP SCAN ALLOWS ONE EXTERNAL SPELLING**: navigation anchors
-   with rel="noopener" (the footer GitHub link,
-   https://github.com/SHEYTANx13). Everything else remote stays a hard
-   test failure (webshell_test.go TestShellAssetContract). Keep new
-   external references inside that exact shape.
+  with rel="noopener" (the footer GitHub link,
+  https://github.com/SHEYTANx13). Everything else remote stays a hard
+  test failure (webshell_test.go TestShellAssetContract). Keep new
+  external references inside that exact shape.
 
 ## CURRENT HANDOFF — CodeQL #366 provably closed, the CodeQL evidence surface fixed, Go-GUI/GoGPU removed, GUI Asset Creator + Builder Blueprint shipped (2026-11-29) (superseded)
 
@@ -120,48 +120,48 @@ Read this BEFORE touching the web shell, the CodeQL workflow, the renderer
 registry or the asset surface again. The decisive facts:
 
 1. **CODEQL #366 — THE QUERY SOURCE DECIDES.** The alert reopened because
-   the earlier "typed Map.get" claim was wrong: the taint configuration
-   (github/codeql, javascript/ql/lib/semmle/javascript/security/dataflow/)
-   explicitly tracks a user-controlled key through `Map.get(key)` into the
-   `maybe-non-function` state, and `CalleeAsSink` covers BARE variable
-   invocations (`not invk.getCallee() instanceof DotExpr`), excluding only
-   `foo.bar()` forms. The barrier that works is `FunctionCheck` — the
-   `typeof loader === "function"` guard now at app.js `show()`. Do NOT
-   replace it with a truthiness check, and do not route user-controlled
-   ids into bare calls anywhere else.
+  the earlier "typed Map.get" claim was wrong: the taint configuration
+  (github/codeql, javascript/ql/lib/semmle/javascript/security/dataflow/)
+  explicitly tracks a user-controlled key through `Map.get(key)` into the
+  `maybe-non-function` state, and `CalleeAsSink` covers BARE variable
+  invocations (`not invk.getCallee() instanceof DotExpr`), excluding only
+  `foo.bar()` forms. The barrier that works is `FunctionCheck` — the
+  `typeof loader === "function"` guard now at app.js `show()`. Do NOT
+  replace it with a truthiness check, and do not route user-controlled
+  ids into bare calls anywhere else.
 2. **THE CODEQL RUN IS NOW A GATE ON OPEN ALERTS.** export-alert-report
-   ends with an open-alert verdict step (reads `SUMMARY BY STATE` from
-   reports/code-scanning-alerts.txt; any `open:` count > 0 fails the job;
-   a missing summary fails closed). The collector artifact is uploaded
-   with `archive: false` (ONE plain .txt) and mirrored into the step
-   summary. If the run goes red with an open alert, FIX THE SOURCE — do
-   not weaken the verdict.
+  ends with an open-alert verdict step (reads `SUMMARY BY STATE` from
+  reports/code-scanning-alerts.txt; any `open:` count > 0 fails the job;
+  a missing summary fails closed). The collector artifact is uploaded
+  with `archive: false` (ONE plain .txt) and mirrored into the step
+  summary. If the run goes red with an open alert, FIX THE SOURCE — do
+  not weaken the verdict.
 3. **GO-GUI / GoGPU ARE GONE — AND CONTRACT-PINNED GONE.** No `ui/gogui`,
-   `cmd/sheytan-mobile`, `cmd/sheytan-renderprobe`, `internal/render`,
-   `internal/renderstate`, `internal/renderboot`,
-   `internal/platform/providers_gogui.go`, no go-gui/gogpu/goffi/purego
-   module graph, no Android lane. releasecontract now FAILS on
-   reappearance; renderer registry test pins the removal; the webshell
-   registry contract pins the exact 10 primary + 5 utility IA (Go registry
-   == index.html sections == app.js REGISTRY — the ONE IA).
+  `cmd/sheytan-mobile`, `cmd/sheytan-renderprobe`, `internal/render`,
+  `internal/renderstate`, `internal/renderboot`,
+  `internal/platform/providers_gogui.go`, no go-gui/gogpu/goffi/purego
+  module graph, no Android lane. releasecontract now FAILS on
+  reappearance; renderer registry test pins the removal; the webshell
+  registry contract pins the exact 10 primary + 5 utility IA (Go registry
+  == index.html sections == app.js REGISTRY — the ONE IA).
 4. **THE GUI ASSET CREATOR (`internal/assetforge` + view `assetforge`).**
-   The model proposes, the core validates: strict envelope
-   (DisallowUnknownFields + whole-payload), per-kind extensions, safe
-   paths, hard bounds, fail-closed SVG review (REJECT, never rewrite), a
-   validated 3D spec, and a deterministic three.js composer — model code
-   is NEVER executed. Grounding: Go palette extraction from a reference
-   picture (+ optional message-images vision path). Export: Go-composed
-   zip with the SHEYTAN license header + tag on every human-readable file.
-   The shell serves the vendored three.js at /vendor/three from the SAME
-   embedded pin the 3D Studio uses (no CDN, no import maps; the preview
-   orbit is first-party).
+  The model proposes, the core validates: strict envelope
+  (DisallowUnknownFields + whole-payload), per-kind extensions, safe
+  paths, hard bounds, fail-closed SVG review (REJECT, never rewrite), a
+  validated 3D spec, and a deterministic three.js composer — model code
+  is NEVER executed. Grounding: Go palette extraction from a reference
+  picture (+ optional message-images vision path). Export: Go-composed
+  zip with the SHEYTAN license header + tag on every human-readable file.
+  The shell serves the vendored three.js at /vendor/three from the SAME
+  embedded pin the 3D Studio uses (no CDN, no import maps; the preview
+  orbit is first-party).
 5. **THE BUILDER BLUEPRINT (view `blueprint`).** The 0-to-100 guide lives
-   as first-party data in asset-adjacent module blueprint.js (prompt + Go
-   code + checkpoint per step, progress persisted). Keep steps aligned
-   with the repo's real architecture when the architecture changes.
+  as first-party data in asset-adjacent module blueprint.js (prompt + Go
+  code + checkpoint per step, progress persisted). Keep steps aligned
+  with the repo's real architecture when the architecture changes.
 6. **THE LOADING LANGUAGE.** Boot splash + generation overlay share the
-   sigil stage (CSS 3D rings + pentagram); motion.css kills it under
-   prefers-reduced-motion. Do not add a second loading spinner.
+  sigil stage (CSS 3D rings + pentagram); motion.css kills it under
+  prefers-reduced-motion. Do not add a second loading spinner.
 
 Wails stays pinned at v3.1.0 and Go at the go.mod toolchain (go1.27.4 ==
 the CI setup-go pin) — unchanged, version-matched. Hosted verification on
@@ -187,7 +187,7 @@ run lands green on the exact final commit.
   gate path (`internal/coreclient`) and the nested android APK
   directory; its shell upgrades (splash, skeletons, Multi-Agent
   surface, live model load options, GPU & drivers card,
-  Permissions-Policy/COOP/CORP hardening) are all on main via 2d23a59.
+  Permissions-Policy/COOP/CORP hardening) are all on main via that commit.
 - CodeQL #366 (unvalidated dynamic method call) and #367 (unused
   variable) are closed at the root on main: the loader table is a
   `Map` with a typed `loaders.get(id)` call (see item 11 above).
