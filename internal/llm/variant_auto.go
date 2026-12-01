@@ -283,8 +283,7 @@ func (s *LlamaServer) autoProbeVerify(probe int64, ev *autoProbeEvidence) varian
 		// model-load output by the line writers (ParseOffloadLine).
 		evidence := s.OffloadEvidence()
 		if strings.TrimSpace(evidence) == "" {
-			return "", fmt.Errorf(
-				"the Vulkan candidate served a real generation but produced NO GPU-offload evidence (no \"offloaded N/M layers to GPU\" line) — execution is UNVERIFIED; refusing to claim GPU_VULKAN without execution proof")
+			return "", fmt.Errorf("%s", s.unprovenGPUExecutionDiagnosis())
 		}
 
 		source := "engine-enumeration"
@@ -303,6 +302,32 @@ func (s *LlamaServer) autoProbeVerify(probe int64, ev *autoProbeEvidence) varian
 			"AUTO candidate execution verified: device %q, real generation succeeded, offload evidence %q",
 			deviceIdentity, evidence), nil
 	}
+}
+
+// unprovenGPUExecutionDiagnosis explains WHY the candidate produced no
+// usable offload evidence (v1.11.2): either the engine itself reported an
+// offloaded 0/M count (nothing was offloaded — the device was rejected or
+// the backend fell back to CPU), or its bounded load-output tail carries
+// the closest available clue (device enumeration results, tensor buffer
+// sizes). The failure stays an honest refusal — the diagnosis just makes
+// it actionable in the runtime log and the probe state.
+func (s *LlamaServer) unprovenGPUExecutionDiagnosis() string {
+	diag := "the Vulkan candidate served a real generation but produced NO usable GPU-offload evidence (no \"offloaded N/M layers to GPU\" line with a non-zero layer count) — execution is UNVERIFIED; refusing to claim GPU_VULKAN without execution proof"
+
+	lines := s.outRing.lines()
+
+	for _, line := range lines {
+		lower := strings.ToLower(line)
+		if strings.Contains(lower, "offloaded") && strings.Contains(lower, "layers to") {
+			return diag + fmt.Sprintf("; the engine itself reported %q — the offloaded count is 0, so NOTHING was offloaded", strings.TrimSpace(line))
+		}
+	}
+
+	if tail := compactLines(lines, 8); tail != "" {
+		diag += "; engine load-output tail: " + tail
+	}
+
+	return diag
 }
 
 // probeServingGeneration runs ONE bounded real generation against the

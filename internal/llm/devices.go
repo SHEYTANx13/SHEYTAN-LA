@@ -282,9 +282,16 @@ func truncateOut(s string, n int) string {
 //
 //	offloaded 33/33 layers to GPU
 //	llm_load_tensors: offloaded 33/33 layers to GPU
+//	load_tensors: offloaded 33/33 layers to GPU
 //
 // The function returns the normalized evidence text and whether the line
 // carried any.
+//
+// v1.11.2 evidence-quality rule: an offloaded 0/M count is NOT execution
+// proof. When a GPU build is handed --n-gpu-layers but no usable device
+// materializes (driver mismatch, rejected --device), llama.cpp still
+// prints "offloaded 0/33 layers to GPU" — accepting that line would
+// "verify" a CPU execution as GPU. The numerator must be > 0.
 func ParseOffloadLine(line string) (string, bool) {
 	lower := strings.ToLower(line)
 
@@ -296,6 +303,16 @@ func ParseOffloadLine(line string) (string, bool) {
 		return "", false
 	}
 
+	// Only count GPU offload as GPU evidence (CPU offload lines exist for
+	// hybrid splits — the GPU must appear in the same line).
+	if !strings.Contains(lower, "gpu") {
+		return "", false
+	}
+
+	if offloadedLayers(line) == 0 {
+		return "", false
+	}
+
 	trimmed := strings.TrimSpace(line)
 
 	// Strip the common prefix (e.g. "llm_load_tensors: ").
@@ -303,13 +320,38 @@ func ParseOffloadLine(line string) (string, bool) {
 		trimmed = trimmed[idx:]
 	}
 
-	// Only count GPU offload as GPU evidence (CPU offload lines exist for
-	// hybrid splits — the GPU must appear in the same line).
-	if !strings.Contains(lower, "gpu") {
-		return "", false
+	return trimmed, true
+}
+
+// offloadedLayers extracts the offloaded-layer count from an
+// "offloaded N/M layers" line (0 when the count cannot be read — a
+// malformed line is not evidence either).
+func offloadedLayers(line string) int {
+	idx := strings.Index(strings.ToLower(line), "offloaded")
+	if idx < 0 {
+		return 0
 	}
 
-	return trimmed, true
+	rest := strings.TrimSpace(line[idx+len("offloaded"):])
+	if rest == "" {
+		return 0
+	}
+
+	end := 0
+	for end < len(rest) && rest[end] >= '0' && rest[end] <= '9' {
+		end++
+	}
+
+	if end == 0 {
+		return 0
+	}
+
+	n, err := strconv.Atoi(rest[:end])
+	if err != nil {
+		return 0
+	}
+
+	return n
 }
 
 // ObserveEngineLine feeds ONE engine log line to the runtime-evidence

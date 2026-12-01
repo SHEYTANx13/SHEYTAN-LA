@@ -41,6 +41,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+	"unicode/utf16"
 	"unicode/utf8"
 
 	"github.com/SHEYTANx13/SHEYTAN-LA/internal/chunking"
@@ -873,6 +874,35 @@ func (m *Manager) RetrieveWithStats(
 		}
 	}
 
+	// v1.11.2 ZERO-OVERLAP DELIVERY: chunk scoring is lexical —
+	// query-term overlap against chunk previews. A question that shares
+	// no terms with the document ("summarize this file", "what does
+	// this say") scored 0 on every chunk, selected nothing, and
+	// degraded to the metadata-only block below — the model then
+	// received no content at all and answered that the file was EMPTY.
+	// That is the reported attachment defect. Attachments staged for
+	// THIS turn are selected context, not a passive retrieval corpus:
+	// when nothing scored, deliver each staged text attachment's chunks
+	// in staged order (deterministic tie-break below) under the same
+	// budget. The metadata-only fallback stays for sets with no text
+	// chunks (images, binaries).
+	if len(candidates) == 0 {
+		for _, att := range outAttachments {
+			if att.Kind != KindText {
+				continue
+			}
+
+			for _, ch := range att.Chunks {
+				if ctx.Err() != nil {
+					break
+				}
+
+				stats.ChunksConsidered++
+				candidates = append(candidates, scored{att: att, chunk: ch, score: 0})
+			}
+		}
+	}
+
 	// Highest score first; ties broken by attachment then index for
 	// determinism.
 	sort.Slice(candidates, func(i, j int) bool {
@@ -991,61 +1021,80 @@ func (m *Manager) RetrieveWithStats(
 
 // objectSource serves chunk text for one retrieval call. Each object is
 // read at most once (whole-file, reused for every chunk of that
-// attachment) while the retained bytes stay under cap; over the cap it
-// degrades to exact byte-range reads — correct, just more syscalls.
+// attachment); objects under the per-call retention cap stay retained
+// for the call, over the cap a ONE-SLOT cache holds exactly the
+// attachment currently being sliced (memory bounded by the largest
+// object instead of their sum — each slot replacement sheds the
+// previous one, measured in sheds).
+//
+// v1.11.2 COORDINATE FIX: chunk Offset/Bytes are derived from the
+// NORMALIZED text (NormalizeText — BOM dropped, CRLF folded, UTF-16
+// decoded), so slices must come from the same normalized bytes. Slicing
+// the RAW object served drifted text for CRLF files and NUL-laden
+// garbage for UTF-16 files — attachments looked garbled or empty to the
+// model. The source now normalizes once per attachment per call and
+// slices the normalized text.
 type objectSource struct {
 	m         *Manager
 	cap       int64
 	bytes     map[string][]byte
 	retained  int64
+	curID     string
+	curData   []byte
 	reads     int
 	bytesRead int64
 	sheds     uint64
 }
 
-// chunkText returns the exact byte range of one chunk. Falls back to the
-// preview when the object vanished or the stored range no longer exists
-// (the cache entry is invalidated so stale previews stop circulating) —
-// the same fallback semantics the pre-Phase-3 path had.
-func (o *objectSource) chunkText(att *Attachment, ch Chunk) string {
+// loadNormalized returns the normalized text of one stored object,
+// reading it at most once per attachment per call.
+func (o *objectSource) loadNormalized(att *Attachment) ([]byte, bool) {
 	if data, ok := o.bytes[att.ID]; ok {
-		return sliceChunk(data, ch, ch.Preview)
+		return data, true
 	}
 
-	if att.Size <= o.cap-o.retained {
-		data, err := o.m.readObject(att.ID)
-		o.reads++
-		if err != nil {
-			o.m.cache.Invalidate(
-				contextcache.Key("attachments:chunks", att.SHA256, o.m.version),
-			)
-			return ch.Preview
-		}
-		o.bytesRead += int64(len(data))
-
-		// Retain only while it fits; large objects stream per chunk below.
-		if int64(len(data)) <= o.cap-o.retained {
-			o.bytes[att.ID] = data
-			o.retained += int64(len(data))
-		}
-
-		return sliceChunk(data, ch, ch.Preview)
+	if att.ID == o.curID && o.curData != nil {
+		return o.curData, true
 	}
 
-	// Over the retention cap: read exactly the chunk's byte range.
-	text, ok := o.m.readObjectRange(att.ID, ch.Offset, ch.Bytes)
+	data, err := o.m.readObject(att.ID)
 	o.reads++
-	o.bytesRead += int64(len(text))
-	if !ok || text == "" {
+	if err != nil {
 		o.m.cache.Invalidate(
 			contextcache.Key("attachments:chunks", att.SHA256, o.m.version),
 		)
+		return nil, false
+	}
+	o.bytesRead += int64(len(data))
+
+	text := []byte(NormalizeText(data))
+
+	if att.Size <= o.cap-o.retained {
+		// Under the retention cap: keep for the rest of the call.
+		o.bytes[att.ID] = text
+		o.retained += int64(len(text))
+	} else {
+		// Over the retention cap: the one-slot cache. Each load
+		// sheds the previous slot (bounded memory, still one read
+		// per attachment per call).
+		o.curID, o.curData = att.ID, text
 		o.sheds++
+	}
+
+	return text, true
+}
+
+// chunkText returns the exact normalized byte range of one chunk. Falls
+// back to the preview when the object vanished or the stored range no
+// longer exists (the cache entry is invalidated so stale previews stop
+// circulating) — the same fallback semantics the pre-Phase-3 path had.
+func (o *objectSource) chunkText(att *Attachment, ch Chunk) string {
+	text, ok := o.loadNormalized(att)
+	if !ok || len(text) == 0 {
 		return ch.Preview
 	}
 
-	o.sheds++
-	return text
+	return sliceChunk(text, ch, ch.Preview)
 }
 
 // release drops the retained object buffers (called at the end of the
@@ -1055,6 +1104,8 @@ func (o *objectSource) release() {
 		delete(o.bytes, k)
 	}
 	o.retained = 0
+	o.curID = ""
+	o.curData = nil
 }
 
 // sliceChunk extracts one chunk range from a loaded object; out-of-range
@@ -1088,50 +1139,23 @@ func (m *Manager) readObject(id string) ([]byte, error) {
 	return data, err
 }
 
-// readObjectRange reads exactly [offset, offset+length) from the stored
-// object (counted). ok=false when the object is missing.
-func (m *Manager) readObjectRange(id string, offset, length int) (string, bool) {
-	path, err := m.objectPath(id)
-	if err != nil {
-		return "", false
-	}
-	f, err := os.Open(path)
-	if err != nil {
-		return "", false
-	}
-	defer f.Close()
-
-	if offset < 0 || length <= 0 {
-		return "", false
-	}
-
-	buf := make([]byte, length)
-	n, err := io.ReadFull(io.NewSectionReader(f, int64(offset), int64(length)), buf)
-	m.res.objectReads.Add(1)
-
-	if err != nil && err != io.ErrUnexpectedEOF && err != io.EOF {
-		return "", false
-	}
-
-	m.res.readBytes.Add(uint64(n))
-	return string(buf[:n]), true
-}
-
-// chunkText reads the exact byte range of one chunk from the stored
-// object (single-chunk convenience path: a range read — the whole object
-// is NOT loaded for one chunk). Falls back to the preview when the object
-// vanished (the cache entry is invalidated so stale previews stop
-// circulating).
+// chunkText reads one chunk's exact normalized byte range (single-chunk
+// convenience path: one object read, then a slice in the SAME normalized
+// coordinates the chunk metadata uses — v1.11.2 coordinate fix; the old
+// raw-range read served drifted text for CRLF files). Falls back to the
+// preview when the object vanished (the cache entry is invalidated so
+// stale previews stop circulating).
 func (m *Manager) chunkText(att *Attachment, ch Chunk) string {
-	text, ok := m.readObjectRange(att.ID, ch.Offset, ch.Bytes)
-	if !ok {
+	data, err := m.readObject(att.ID)
+	if err != nil {
 		m.cache.Invalidate(
 			contextcache.Key("attachments:chunks", att.SHA256, m.version),
 		)
+
 		return ch.Preview
 	}
 
-	return text
+	return sliceChunk([]byte(NormalizeText(data)), ch, ch.Preview)
 }
 
 // --- persistence ----------------------------------------------------------
@@ -1244,9 +1268,20 @@ func SanitizeName(name string) string {
 
 // classify decides text/image/binary from the name extension and a
 // content sniff (a renamed .exe must not pass as text).
+//
+// v1.11.2 ENCODING FIX: a UTF-16LE/BE byte-order mark is TEXT. Windows
+// editors (Notepad's "Unicode" save) write .txt files with that BOM, and
+// the interleaved NUL bytes previously tripped the binary sniff — such
+// attachments were classified binary ("not inlined"), the model never
+// saw any content, and the file was reported as empty. NormalizeText
+// decodes the stream to UTF-8.
 func classify(name string, data []byte) Kind {
 	if vision.IsImageFile(name) {
 		return KindImage
+	}
+
+	if hasUTF16BOM(data) {
+		return KindText
 	}
 
 	if looksBinary(data) {
@@ -1258,6 +1293,13 @@ func classify(name string, data []byte) Kind {
 	}
 
 	return KindBinary
+}
+
+// hasUTF16BOM reports whether the head starts with a UTF-16 byte-order
+// mark (little- or big-endian).
+func hasUTF16BOM(data []byte) bool {
+	return len(data) >= 2 &&
+		((data[0] == 0xFF && data[1] == 0xFE) || (data[0] == 0xFE && data[1] == 0xFF))
 }
 
 // looksBinary reports whether the head of the content has binary
@@ -1300,8 +1342,9 @@ func isUTF8ish(data []byte) bool {
 	return total > 0 && bad*10 < total
 }
 
-// NormalizeText converts staged bytes into prompt-ready text: invalid
-// UTF-8 replaced, BOM dropped, CRLF normalized, trailing newlines trimmed.
+// NormalizeText converts staged bytes into prompt-ready text: UTF-16
+// (BOM) decoded, invalid UTF-8 replaced, BOM dropped, CRLF normalized,
+// trailing newlines trimmed.
 //
 // v1.1.5 Phase 3: the clean case (valid UTF-8, no BOM, no CR) returns the
 // ORIGINAL bytes without a single full-content copy — previously every
@@ -1310,7 +1353,9 @@ func isUTF8ish(data []byte) bool {
 func NormalizeText(data []byte) string {
 	b := data
 
-	if len(b) >= 3 && b[0] == 0xEF && b[1] == 0xBB && b[2] == 0xBF {
+	if dec, ok := decodeUTF16BOM(b); ok {
+		b = []byte(dec)
+	} else if len(b) >= 3 && b[0] == 0xEF && b[1] == 0xBB && b[2] == 0xBF {
 		b = b[3:]
 	}
 
@@ -1323,6 +1368,29 @@ func NormalizeText(data []byte) string {
 	s = strings.ReplaceAll(s, "\r", "\n")
 
 	return strings.TrimRight(s, "\n")
+}
+
+// decodeUTF16BOM decodes a BOM-prefixed UTF-16 stream (LE or BE) to a
+// UTF-8 string (v1.11.2 encoding fix). An odd trailing byte (corrupt
+// tail) is ignored; unpaired surrogates decode to U+FFFD via utf16.Decode.
+func decodeUTF16BOM(b []byte) (string, bool) {
+	if !hasUTF16BOM(b) {
+		return "", false
+	}
+
+	units := make([]uint16, 0, (len(b)-2)/2)
+	little := b[0] == 0xFF
+
+	for i := 2; i+1 < len(b); i += 2 {
+		u := uint16(b[i]) | uint16(b[i+1])<<8
+		if !little {
+			u = uint16(b[i])<<8 | uint16(b[i+1])
+		}
+
+		units = append(units, u)
+	}
+
+	return string(utf16.Decode(units)), true
 }
 
 // tokenize lowercases and splits a query into overlap terms.

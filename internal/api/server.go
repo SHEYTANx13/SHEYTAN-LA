@@ -3,11 +3,13 @@
 package api
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -869,7 +871,10 @@ func (s *Server) Handler() http.Handler {
 
 	mux := s.baseMux()
 	mux.Handle("/mcp", s.mcp.HTTPHandler())
-	return withCORS(mux)
+	// v1.11.2 runtime-log catcher: user-visible API errors are
+	// recorded. withErrorLog wraps OUTSIDE CORS, so even CORS-rejected
+	// responses pass through the recorder and reach the log.
+	return withErrorLog(withCORS(mux))
 }
 
 // baseMux builds the REST/WebSocket mux without the MCP route (the MCP
@@ -3929,9 +3934,83 @@ func writeJSON(w http.ResponseWriter, v any) {
 	framedJSON(w, http.StatusOK, v)
 }
 
+// writeErr answers one request with a JSON error envelope. It is the ONE
+// chokepoint every handler answers failures through — which makes it the
+// hook point of the v1.11.2 RUNTIME-LOG CATCHER: the response metadata is
+// tagged onto the error-log recorder the outer middleware installed, and
+// that middleware records ONE log line (method, path, status, message)
+// for every user-visible API error. An error shown on the screen now
+// always has its runtime-log counterpart (405 method mismatches, native
+// picker refusals, attachment refusals, import failures, 5xx …).
 func writeErr(w http.ResponseWriter, code int, err error) {
+	if rec, ok := w.(*errLogRecorder); ok {
+		rec.status = code
+		rec.errText = err.Error()
+	}
+
 	framedJSON(w, code, map[string]string{
 		"error": err.Error(),
+	})
+}
+
+// errLogRecorder is the response-writer extension the error-log
+// middleware installs. Handlers receive it as their ordinary
+// http.ResponseWriter; writeErr tags it. The middleware owns the actual
+// logging (it is the only layer with the request context).
+type errLogRecorder struct {
+	http.ResponseWriter
+	status  int
+	errText string
+}
+
+func (e *errLogRecorder) WriteHeader(code int) {
+	if e.status == 0 {
+		e.status = code
+	}
+
+	e.ResponseWriter.WriteHeader(code)
+}
+
+// Flush and Hijack pass through to the underlying writer: the activity
+// WebSocket route (/ws/activity) upgrades and streams through this
+// recorder, so the recorder must stay transparent for it.
+func (e *errLogRecorder) Flush() {
+	if f, ok := e.ResponseWriter.(http.Flusher); ok {
+		f.Flush()
+	}
+}
+
+func (e *errLogRecorder) Hijack() (net.Conn, *bufio.ReadWriter, error) {
+	h, ok := e.ResponseWriter.(http.Hijacker)
+	if !ok {
+		return nil, nil, fmt.Errorf("response writer does not support hijacking")
+	}
+
+	return h.Hijack()
+}
+
+// withErrorLog is the runtime-log catcher for user-visible API errors:
+// after the handler chain completes, any response writeErr tagged is
+// recorded as ONE bounded log line (method, path, status, message).
+// Request bodies and query strings are never logged — no chat content,
+// no user paths beyond what the response itself already carries.
+// 4xx records at WARN, 5xx at ERROR.
+func withErrorLog(h http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		rec := &errLogRecorder{ResponseWriter: w}
+
+		h.ServeHTTP(rec, r)
+
+		if rec.errText == "" {
+			return
+		}
+
+		logf := logging.Default().Warn
+		if rec.status >= http.StatusInternalServerError {
+			logf = logging.Default().Error
+		}
+
+		logf("api", "%s %s -> %d: %s", r.Method, r.URL.Path, rec.status, rec.errText)
 	})
 }
 

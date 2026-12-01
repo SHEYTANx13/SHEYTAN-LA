@@ -1535,6 +1535,16 @@
     "status": "test"
   },
   {
+    "path": "internal/api/errorlog_test.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Tests for internal/api (deterministic, table-driven where applicable)",
+    "layer": "domain",
+    "subsystem": "internal/api",
+    "testOnly": true,
+    "status": "test"
+  },
+  {
     "path": "internal/api/fakellama_v181_test.go",
     "type": "go",
     "language": "Go",
@@ -5437,6 +5447,15 @@
     "status": "active"
   },
   {
+    "path": "internal/native/filedialog_size_64.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Implementation file in internal/native — Native-engine (llama.cpp) lifecycle bindings and integration contracts",
+    "layer": "domain",
+    "subsystem": "internal/native",
+    "status": "active"
+  },
+  {
     "path": "internal/native/filedialog_windows.go",
     "type": "go",
     "language": "Go",
@@ -5454,6 +5473,16 @@
     "layer": "domain",
     "subsystem": "internal/native",
     "status": "active"
+  },
+  {
+    "path": "internal/native/native_test.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Tests for internal/native (deterministic, table-driven where applicable)",
+    "layer": "domain",
+    "subsystem": "internal/native",
+    "testOnly": true,
+    "status": "test"
   },
   {
     "path": "internal/netcheck/netcheck.go",

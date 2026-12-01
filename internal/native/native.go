@@ -122,3 +122,67 @@ func splitNulls(buf []uint16) []string {
 func utf16ToString(u []uint16) string {
 	return string(utf16.Decode(u))
 }
+
+// CommDlgExtendedError code families (documented Win32 values).
+const (
+	cdErrDialogFailure      = 0xFFFF
+	cdErrStructSize         = 0x0001
+	cdErrInitialization     = 0x0002
+	cdErrNoTemplate         = 0x0003
+	cdErrNoHInstance        = 0x0004
+	cdErrLoadStrFailure     = 0x0005
+	cdErrFindResFailure     = 0x0006
+	cdErrLoadResFailure     = 0x0007
+	cdErrLockResFailure     = 0x0008
+	cdErrMemAllocFailure    = 0x0009
+	cdErrMemLockFailure     = 0x0010
+	cdErrNoHook             = 0x000B
+	cdErrRegisterMsgFailure = 0x000C
+	fnErrSubclassDifficulty = 0x3001
+	fnErrInvalidFilename    = 0x3002
+	fnErrBufferTooSmall     = 0x3003
+)
+
+// CommDlgErrorText maps a CommDlgExtendedError() code to a
+// human-readable cause (v1.11.2 picker fix). The raw numeric code alone
+// ("code 1") forced every diagnosis through a web search; the named
+// cause is actionable in the UI and in the runtime log. Pure logic —
+// shared by every platform and unit-tested everywhere.
+func CommDlgErrorText(code uintptr) string {
+	switch code {
+	case cdErrDialogFailure:
+		return "dialog failure (the common-dialog subsystem could not be initialized)"
+	case cdErrStructSize:
+		return "struct size mismatch (dialog structure does not match the OS ABI)"
+	case cdErrInitialization:
+		return "initialization failure (the dialog could not be created on this session)"
+	case cdErrNoTemplate:
+		return "missing dialog template resource"
+	case cdErrNoHInstance:
+		return "missing instance handle for a custom dialog template"
+	case cdErrLoadStrFailure:
+		return "resource string load failure"
+	case cdErrFindResFailure:
+		return "dialog resource lookup failure"
+	case cdErrLoadResFailure:
+		return "dialog resource load failure"
+	case cdErrLockResFailure:
+		return "dialog resource lock failure"
+	case cdErrMemAllocFailure:
+		return "out of memory while creating the dialog"
+	case cdErrMemLockFailure:
+		return "memory lock failure while creating the dialog"
+	case cdErrNoHook:
+		return "hook procedure missing (OFN_ENABLEHOOK without a hook)"
+	case cdErrRegisterMsgFailure:
+		return "private message registration failure"
+	case fnErrSubclassDifficulty:
+		return "file dialog subclassing not possible in this process"
+	case fnErrInvalidFilename:
+		return "the file name did not fit the dialog's character rules"
+	case fnErrBufferTooSmall:
+		return "the path buffer is too small for the selection"
+	default:
+		return "common-dialog error"
+	}
+}

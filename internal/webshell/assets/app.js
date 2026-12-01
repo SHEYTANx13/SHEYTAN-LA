@@ -949,7 +949,7 @@ loaders.set("system", () => {
   bindOnce("#netcheck-btn", () => withBusy($("#netcheck-btn"), async () => {
     const host = $("#sys-netcheck");
     if (host) host.textContent = "";
-    const data = await api("/api/netcheck", { method: "POST" });
+    const data = await api("/api/netcheck", { method: "GET" });
     if (host) renderKV(host, data);
   }));
   every(15000, loadSystem);

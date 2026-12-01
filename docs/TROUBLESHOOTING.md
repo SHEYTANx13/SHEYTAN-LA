@@ -161,6 +161,33 @@ safety design). The smoke gates label this exact shape
 **Recovery** — retry the engine install (the transaction re-downloads
 and re-validates); the log names the exact failing stage.
 
+## Model import: "GetOpenFileNameW failed (code …)"
+
+The Model section's file picker talks to the Windows common-dialog API
+directly. A failure code is now named in the message (for example
+"code 1: struct size mismatch" was a real layout defect, fixed in
+v1.11.2). If the dialog still refuses to open on your machine, type or
+paste the model path into the import field — the same flow validates and
+imports it, and the picker failure is recorded in the runtime log
+(every API error the UI shows is logged under the `api` category).
+
+## Network check shows "method not allowed"
+
+This was a frontend/backend method mismatch (the UI sent POST, the
+endpoint answers GET), fixed in v1.11.2. If you still see it after
+updating, report it — the runtime log now records the exact method and
+path of every refused request.
+
+## A .txt attachment "reads as empty"
+
+Attachments staged for the current turn are delivered to the model even
+when your question shares no words with the document (previously a
+question like "summarize this file" matched no chunk and only a
+metadata note reached the model). Windows-encoded text files (Notepad
+"Unicode" = UTF-16 with BOM) and CRLF text are decoded and sliced
+correctly as of v1.11.2. Genuinely empty (0-byte) files are still
+refused with an explicit message.
+
 ## Buttons or text look cut off at very small window sizes
 
 The supported minimum logical width is 320 (phone-class portrait); at

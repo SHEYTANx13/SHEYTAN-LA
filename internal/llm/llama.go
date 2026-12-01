@@ -92,6 +92,12 @@ type LlamaServer struct {
 	detail  string
 	logBuf  *ringBuffer
 	errRing *ringBuffer
+	// outRing is the bounded tail of the engine's OWN stdout load output
+	// (v1.11.2): when a GPU candidate fails to prove execution, its
+	// load_tensors lines are included in the failure diagnosis so the
+	// reason (device rejected, CPU fallback, driver mismatch) is visible
+	// instead of an opaque refusal.
+	outRing *ringBuffer
 
 	loaded   string // absolute path of the model currently loaded by the subprocess
 	switchMu sync.Mutex
@@ -315,6 +321,7 @@ func NewLlamaServer(src *config.Source) *LlamaServer {
 		state:   StateIdle,
 		logBuf:  newRing(500),
 		errRing: newRing(64),
+		outRing: newRing(64),
 		subs:    make(map[int]chan EngineEvent),
 	}
 }
@@ -1771,6 +1778,7 @@ func (s *LlamaServer) launchArgs(
 
 	cmd.Stdout = newLineWriter(func(line string) {
 		s.logf("[llama.cpp] %s", line)
+		s.outRing.add(line)
 
 		// v1.2.6: capture the runtime offload evidence (the real
 		// "offloaded N/M layers to GPU" line) for the accelerator
@@ -1779,6 +1787,7 @@ func (s *LlamaServer) launchArgs(
 	})
 
 	s.errRing.reset()
+	s.outRing.reset()
 
 	cmd.Stderr = newLineWriter(func(line string) {
 		s.logf("[llama.cpp!] %s", line)

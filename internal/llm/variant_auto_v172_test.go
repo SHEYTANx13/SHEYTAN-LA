@@ -255,7 +255,7 @@ func TestAutoProbeGenerationWithoutOffloadEvidenceRollsBack(t *testing.T) {
 	if outcome.Err == nil {
 		t.Fatal("generation without offload evidence must FAIL the AUTO probe (unverified execution)")
 	}
-	if !strings.Contains(outcome.Err.Error(), "NO GPU-offload evidence") {
+	if !strings.Contains(outcome.Err.Error(), "NO usable GPU-offload evidence") {
 		t.Fatalf("the unverified-execution reason must be exact: %v", outcome.Err)
 	}
 

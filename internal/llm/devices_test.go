@@ -95,13 +95,18 @@ func TestParseOffloadLine(t *testing.T) {
 		want string
 		ok   bool
 	}{
-		"plain":     {"offloaded 33/33 layers to GPU", "offloaded 33/33 layers to GPU", true},
-		"prefixed":  {"llm_load_tensors: offloaded 35/35 layers to GPU", "offloaded 35/35 layers to GPU", true},
-		"partial":   {"offloaded 20/35 layers to GPU", "offloaded 20/35 layers to GPU", true},
-		"cpu only":  {"offloaded 33/33 layers to CPU", "", false},
-		"unrelated": {"llama_new_context_with_model: n_ctx = 8192", "", false},
-		"kv line":   {"KV self size = 1024.00 MiB", "", false},
-		"empty":     {"", "", false},
+		"plain":        {"offloaded 33/33 layers to GPU", "offloaded 33/33 layers to GPU", true},
+		"prefixed":     {"llm_load_tensors: offloaded 35/35 layers to GPU", "offloaded 35/35 layers to GPU", true},
+		"prefixed-new": {"load_tensors: offloaded 33/33 layers to GPU", "offloaded 33/33 layers to GPU", true},
+		"partial":      {"offloaded 20/35 layers to GPU", "offloaded 20/35 layers to GPU", true},
+		// v1.11.2 evidence-quality rule: 0/M is NOT execution proof — a
+		// GPU build with no usable device still prints the 0-count line.
+		"zero plain":    {"offloaded 0/33 layers to GPU", "", false},
+		"zero prefixed": {"load_tensors: offloaded 0/35 layers to GPU", "", false},
+		"cpu only":      {"offloaded 33/33 layers to CPU", "", false},
+		"unrelated":     {"llama_new_context_with_model: n_ctx = 8192", "", false},
+		"kv line":       {"KV self size = 1024.00 MiB", "", false},
+		"empty":         {"", "", false},
 	}
 
 	for name, tc := range cases {

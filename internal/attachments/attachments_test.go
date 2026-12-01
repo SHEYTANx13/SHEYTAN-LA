@@ -615,3 +615,112 @@ func TestConcurrentRetrieveSameAttachment(t *testing.T) {
 		t.Fatalf("concurrent retrieve: %v", err)
 	}
 }
+
+// TestRetrieveZeroOverlapDeliversContent pins the v1.11.2 fix for the
+// reported ".txt attachment reads as empty" defect: a query that shares
+// no lexical terms with the document ("summarize this file") previously
+// scored 0 on every chunk and the model received ONLY a metadata block
+// ("full text available at …") — no content. Staged attachments are
+// selected context: the leading chunks must be delivered instead.
+func TestRetrieveZeroOverlapDeliversContent(t *testing.T) {
+	m := newTestManager(t)
+
+	content := []byte("The alpaca grazes quietly on the mountain meadow.\n")
+	att, err := m.Add(context.Background(), "s", "notes.txt", bytes.NewReader(content))
+	if err != nil {
+		t.Fatalf("Add: %v", err)
+	}
+
+	block := m.Retrieve(context.Background(), "summarize this file completely", []string{att.ID}, 0)
+
+	if !strings.Contains(block, "alpaca grazes") {
+		t.Fatalf("zero-overlap query must deliver attachment content, got:\n%s", block)
+	}
+
+	if strings.Contains(block, "full text available at") {
+		t.Fatalf("metadata-only fallback must not replace content:\n%s", block)
+	}
+}
+
+// TestRetrieveCRLFChunkCoordinates pins the v1.11.2 coordinate fix: chunk
+// offsets are computed on the LF-normalized text, so slices must come
+// from normalized bytes too. Slicing the raw CRLF object drifted every
+// chunk after the first line ending.
+func TestRetrieveCRLFChunkCoordinates(t *testing.T) {
+	m := newTestManager(t)
+
+	var b strings.Builder
+	for i := 0; i < 40; i++ {
+		fmt.Fprintf(&b, "line %02d: %s\r\n", i, strings.Repeat("0123456789", 20))
+	}
+
+	att, err := m.Add(context.Background(), "s", "report.txt", bytes.NewReader([]byte(b.String())))
+	if err != nil {
+		t.Fatalf("Add: %v", err)
+	}
+
+	if len(att.Chunks) < 2 {
+		t.Fatalf("expected multiple chunks for the CRLF document, got %d", len(att.Chunks))
+	}
+
+	// The coordinate contract: each chunk slice is the EXACT byte range
+	// of the LF-normalized text at the chunk's offset. The expected text
+	// is rebuilt from the original CRLF content independently of the
+	// manager (not from NormalizeText), so this catches raw-object
+	// slicing drift rather than mirroring the implementation.
+	wantText := strings.ReplaceAll(b.String(), "\r\n", "\n")
+	wantText = strings.TrimRight(wantText, "\n")
+
+	for _, ch := range att.Chunks {
+		if ch.Offset+ch.Bytes > len(wantText) {
+			t.Fatalf("chunk %d range [%d,%d) exceeds normalized text %d", ch.Index, ch.Offset, ch.Offset+ch.Bytes, len(wantText))
+		}
+
+		want := wantText[ch.Offset : ch.Offset+ch.Bytes]
+		got := m.chunkText(att, ch)
+		if got != want {
+			t.Fatalf("chunk %d slice drifted: got %q, want %q", ch.Index, clip(got), clip(want))
+		}
+	}
+}
+
+// clip shortens a string for failure messages.
+func clip(s string) string {
+	if len(s) > 60 {
+		return s[:60] + "…"
+	}
+	return s
+}
+
+// TestUTF16BOMTextAttachment pins the v1.11.2 encoding fix: Windows
+// editors save .txt with a UTF-16 BOM; its NUL bytes previously tripped
+// the binary sniff so the attachment was never inlined and the model saw
+// nothing. It must stage as text, chunk decoded, and retrieve decoded.
+func TestUTF16BOMTextAttachment(t *testing.T) {
+	m := newTestManager(t)
+
+	text := "Intel Arc graphics share memory with the system.\r\n"
+	var u16 []byte
+	u16 = append(u16, 0xFF, 0xFE) // UTF-16LE BOM
+	for _, r := range text {
+		u16 = append(u16, byte(r), 0)
+	}
+
+	att, err := m.Add(context.Background(), "s", "notepad-unicode.txt", bytes.NewReader(u16))
+	if err != nil {
+		t.Fatalf("Add: %v", err)
+	}
+
+	if att.Kind != KindText {
+		t.Fatalf("UTF-16 BOM .txt must classify as text, got %s", att.Kind)
+	}
+
+	if len(att.Chunks) == 0 {
+		t.Fatal("UTF-16 BOM .txt must produce chunks")
+	}
+
+	block := m.Retrieve(context.Background(), "summarize this file completely", []string{att.ID}, 0)
+	if !strings.Contains(block, "Intel Arc graphics share memory") {
+		t.Fatalf("retrieval must deliver decoded UTF-16 content, got:\n%s", block)
+	}
+}
