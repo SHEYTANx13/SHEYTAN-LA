@@ -22,6 +22,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+	"unicode"
 
 	"github.com/SHEYTANx13/SHEYTAN-LA/internal/accelerator"
 	"github.com/SHEYTANx13/SHEYTAN-LA/internal/agent"
@@ -73,6 +74,12 @@ type Server struct {
 	installer *installer.Manager
 	sys       *sysinfo.SysInfo
 	recall    *recall.Engine // v1.0.2 persistent memory over past chats
+
+	// clientLog is the fixed-window admission limiter of the client
+	// exception sink (/api/logs/client, v1.11.3 NEXT-005 completion):
+	// a frontend exception storm must throttle to silence here instead
+	// of filling the runtime log it feeds.
+	clientLog *clientLogLimiter
 
 	// continuum evaluates chapter rollover after long sessions
 	// (v1.1.4: the manager was fully implemented and tested but never
@@ -643,6 +650,7 @@ func New(cfg *config.Config) (*Server, error) {
 		assets:    assetforge.New(stack.Engine),
 		runs:      make(map[string]*runState),
 		outcomes:  newRunRegistry(),
+		clientLog: newClientLogLimiter(clientLogBudget, clientLogWindow),
 		standby:   make(map[string][]*standbyConn),
 		// v1.2.6 continuation: startup must NEVER block on the deep
 		// hardware probe. The previous code called sysinfo.Probe()
@@ -1044,6 +1052,7 @@ func (s *Server) baseMux() *http.ServeMux {
 	// diagnostics — read-only surfaces over existing infrastructure.
 	mux.HandleFunc("/api/perf", s.handlePerf)
 	mux.HandleFunc("/api/logs", s.handleLogs)
+	mux.HandleFunc("/api/logs/client", s.handleClientLog)
 	mux.HandleFunc("/api/netcheck", s.handleNetcheck)
 
 	// v1.6.0 P0: the startup maintenance gate's explicit state —
@@ -4012,6 +4021,150 @@ func withErrorLog(h http.Handler) http.Handler {
 
 		logf("api", "%s %s -> %d: %s", r.Method, r.URL.Path, rec.status, rec.errText)
 	})
+}
+
+// ---------------------------------------------------------------------------
+// v1.11.3 CLIENT EXCEPTION CATCHER (NEXT-005 completion): the runtime-log
+// catcher above records every USER-VISIBLE API error, but an exception
+// inside the shell itself (window.onerror / unhandledrejection) never
+// reached any log — the operator saw a frozen or half-broken UI with no
+// runtime counterpart. The shell now posts bounded failure metadata to
+// /api/logs/client and this sink records ONE sanitized WARN line per
+// admitted event. Trust boundary: the payload is UNTRUSTED client input —
+// hard body cap, per-field truncation, control-character flattening,
+// fixed-window admission — and it logs failure metadata only, never chat
+// content or user data. Admission runs BEFORE anything else so even 405 /
+// 400 / 413 answers stay inside the per-window budget; a frontend exception
+// storm throttles to silent 429s instead of filling the log it feeds.
+// ---------------------------------------------------------------------------
+
+const (
+	clientLogMaxBodyBytes = 16 << 10    // hard request-body cap
+	clientLogMaxMessage   = 500         // message runes kept
+	clientLogMaxSource    = 200         // source-file runes kept
+	clientLogMaxStack     = 4000        // stack runes kept
+	clientLogBudget       = 20          // admitted events per window
+	clientLogWindow       = time.Minute // fixed admission window
+)
+
+// clientLogLimiter is a fixed-window admission limiter for the client
+// exception sink. Concurrency-safe; the clock is injectable so tests pin
+// window rollover deterministically.
+type clientLogLimiter struct {
+	mu       sync.Mutex
+	budget   int
+	window   time.Duration
+	cur      int
+	winStart time.Time
+}
+
+func newClientLogLimiter(budget int, window time.Duration) *clientLogLimiter {
+	return &clientLogLimiter{budget: budget, window: window}
+}
+
+func (l *clientLogLimiter) allowAt(now time.Time) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	if l.winStart.IsZero() || now.Sub(l.winStart) >= l.window {
+		l.winStart = now
+		l.cur = 0
+	}
+
+	if l.cur >= l.budget {
+		return false
+	}
+
+	l.cur++
+	return true
+}
+
+// clientException is the bounded payload the shell posts from
+// window.onerror / unhandledrejection. Unknown JSON fields are ignored
+// (forward-compatible); no field is ever echoed verbatim into the log
+// without sanitization.
+type clientException struct {
+	Kind    string `json:"kind"`
+	Message string `json:"message"`
+	Source  string `json:"source"`
+	Line    int    `json:"line"`
+	Col     int    `json:"col"`
+	Stack   string `json:"stack"`
+}
+
+// sanitizeClientText flattens every control character (including the
+// newlines of a JS stack trace) to a single space so the event stays ONE
+// log line, then truncates on rune boundaries. Log parsers are line-based;
+// a raw multi-line stack would otherwise poison the stream.
+func sanitizeClientText(s string, max int) string {
+	s = strings.Map(func(r rune) rune {
+		if r == '\n' || r == '\r' || r == '\t' || unicode.IsControl(r) {
+			return ' '
+		}
+		return r
+	}, s)
+	s = strings.TrimSpace(s)
+	if runes := []rune(s); len(runes) > max {
+		s = string(runes[:max])
+	}
+	return s
+}
+
+func (s *Server) handleClientLog(w http.ResponseWriter, r *http.Request) {
+	// Admission control first: every response below is budget-bounded.
+	if !s.clientLog.allowAt(time.Now()) {
+		// Deliberately NOT routed through writeErr: a 429 from the log
+		// sink is not a user-visible action failure, and the catcher
+		// recording it would let a client exception storm fill the
+		// runtime log through its own throttle refusals.
+		framedJSON(w, http.StatusTooManyRequests, map[string]string{
+			"error": "client exception log rate limit exceeded",
+		})
+		return
+	}
+
+	if r.Method != http.MethodPost {
+		writeErr(w, http.StatusMethodNotAllowed, errMethodNotAllowed())
+		return
+	}
+
+	var ce clientException
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, clientLogMaxBodyBytes))
+	if err := dec.Decode(&ce); err != nil {
+		var tooBig *http.MaxBytesError
+		if errors.As(err, &tooBig) {
+			writeErr(w, http.StatusRequestEntityTooLarge, fmt.Errorf("client exception payload exceeds %d bytes", clientLogMaxBodyBytes))
+			return
+		}
+		writeErr(w, http.StatusBadRequest, fmt.Errorf("malformed client exception payload: %v", err))
+		return
+	}
+
+	kind := sanitizeClientText(ce.Kind, 32)
+	if kind != "unhandledrejection" {
+		kind = "error"
+	}
+
+	message := sanitizeClientText(ce.Message, clientLogMaxMessage)
+	if message == "" {
+		message = "unspecified client " + kind
+	}
+
+	source := sanitizeClientText(ce.Source, clientLogMaxSource)
+	stack := sanitizeClientText(ce.Stack, clientLogMaxStack)
+
+	line := "client exception: " + message
+	if source != "" {
+		line += fmt.Sprintf(" (%s:%d:%d)", source, ce.Line, ce.Col)
+	}
+	if stack != "" {
+		line += " stack: " + stack
+	}
+
+	logging.Default().Warn("ui", "%s", line)
+	// 204 carries no body by contract — framedJSON would still frame
+	// "null", so the status is written directly here.
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func errMethodNotAllowed() error {

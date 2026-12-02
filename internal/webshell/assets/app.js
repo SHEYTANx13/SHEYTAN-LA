@@ -1779,6 +1779,58 @@ function setupPalette() {
 }
 
 /* ------------------------------------------------------------------ */
+/* Client exception catcher (v1.11.3, NEXT-005): exceptions thrown by  */
+/* the shell itself reach the same runtime log as API errors through   */
+/* POST /api/logs/client. The reporter uses plain fetch — never api(), */
+/* never notify(): it must stay silent and non-recursive, and a dead   */
+/* core must not turn one exception into a toast/poll storm. Client    */
+/* throttling mirrors the server's fixed-window admission budget.      */
+/* ------------------------------------------------------------------ */
+
+const clientLogState = { busy: false, last: 0, dropped: 0 };
+
+function reportClientException(payload) {
+  const now = Date.now();
+  if (clientLogState.busy || now - clientLogState.last < 3000) {
+    clientLogState.dropped++;
+    return;
+  }
+  clientLogState.last = now;
+  clientLogState.busy = true;
+  const body = JSON.stringify(Object.assign(
+    { kind: "error", message: "", source: "", line: 0, col: 0, stack: "" },
+    payload
+  ));
+  fetch("/api/logs/client", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Accept": "application/json" },
+    body: body
+  }).catch(() => {}).finally(() => { clientLogState.busy = false; });
+}
+
+function setupClientExceptionCatcher() {
+  window.addEventListener("error", (e) => {
+    reportClientException({
+      message: e && e.message ? String(e.message) : "unknown script error",
+      source: e && e.filename ? String(e.filename) : "",
+      line: e ? (e.lineno || 0) : 0,
+      col: e ? (e.colno || 0) : 0,
+      stack: e && e.error && e.error.stack ? String(e.error.stack) : ""
+    });
+  });
+  window.addEventListener("unhandledrejection", (e) => {
+    const reason = e && e.reason;
+    reportClientException({
+      kind: "unhandledrejection",
+      message: reason && reason.message ? String(reason.message)
+        : reason !== undefined && reason !== null ? String(reason).slice(0, 500)
+        : "unhandled promise rejection",
+      stack: reason && reason.stack ? String(reason.stack) : ""
+    });
+  });
+}
+
+/* ------------------------------------------------------------------ */
 /* Boot.                                                               */
 /* ------------------------------------------------------------------ */
 
@@ -1798,6 +1850,7 @@ function boot() {
   setupAppearance();
   window.addEventListener("hashchange", () => show(currentRoute()));
   window.addEventListener("resize", applyClass);
+  setupClientExceptionCatcher();
   applyClass();
   show(currentRoute());
   splashStage("core handshake");
