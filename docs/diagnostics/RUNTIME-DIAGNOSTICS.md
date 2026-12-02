@@ -56,7 +56,8 @@ persistence and core services are usable.
 ## 4. Support bundle (`sheytan diagnostics`)
 
 `cmd/diagnostics.go` exports `<data>/diagnostics/sheytan-diagnostics.zip`
-containing logs, stats, crash records, a sysinfo snapshot and the
+containing logs, stats, crash records, a sysinfo snapshot, the
+Go-Debugger self-check results (`debugger-checks.json`) and the
 REDACTED config — generated only on explicit user action, never
 auto-uploaded. Excluded by contract: prompts, response bodies, API keys,
 tokens, cookies, auth headers, raw environment, private files, model
@@ -87,6 +88,33 @@ verified (run-settlement tests).
 NOT RUN in this pass: physical GPU/driver enumeration reporting on real
 hardware, UI-frame percentile capture, assistive-technology behavior —
 hosted/physical classes remain their authority.
+
+## 7. Debugger toolchain forwarding (2026-12-02 update)
+
+Two top-level toolkits forward subsystem diagnostics INTO the central
+logger above — there is no second logging system:
+
+- **`Go-Debugger/` (package `godebug`)** — the Go reliability layer:
+  panic containment (`Guard`/`GoSafe`; a contained panic reaches the
+  crash catcher as ONE record — the `crashes/crash-*.log` file plus its
+  app.log ERROR line), severity classification (warning / recoverable /
+  critical / diagnostic), bounded stack capture (16 KiB, explicit
+  truncation marker), a bounded named-goroutine census, and timed
+  self-checks (exported in the support bundle, §4). Forwarding is
+  recursion-guarded: a sink fault while reporting falls to one bounded
+  stderr line, never back into the sink.
+- **`Wails-Debugger/` (package `wailsdebug`)** — the Wails reliability
+  layer: a bounded event-subscription ledger with leak/drain semantics,
+  guarded bridge calls, a lifecycle stage recorder and deduplicated
+  bridge-health warnings. It forwards THROUGH the Go-Debugger reporter
+  under the `[wails]` category. Honest limits: WebView-internal console
+  output and the native event loop are not observable from Go; frontend
+  exceptions reach this log through the client exception catcher
+  (`/api/logs/client`, `[ui]` WARN lines).
+
+Verified 2026-12-02: `go test ./Go-Debugger/ ./Wails-Debugger/` green;
+headless suite, release-contract, race, fixtures, stress 47/47 and the
+catalog-freshness gate green on the same tree (worklog 2026-12-02 row).
 
 ---
 

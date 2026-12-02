@@ -1,11 +1,14 @@
 package cmd
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
+	"time"
 
+	godebug "github.com/SHEYTANx13/SHEYTAN-LA/Go-Debugger"
 	"github.com/SHEYTANx13/SHEYTAN-LA/internal/config"
 	"github.com/SHEYTANx13/SHEYTAN-LA/internal/logging"
 	"github.com/SHEYTANx13/SHEYTAN-LA/internal/sysinfo"
@@ -36,6 +39,17 @@ func Diagnostics(cfg *config.Config, args []string) int {
 		tmp := filepath.Join(os.TempDir(), "sheytan-sysinfo.json")
 		if os.WriteFile(tmp, data, 0o644) == nil {
 			extra["sysinfo.json"] = tmp
+		}
+	}
+
+	// Go-Debugger self-checks (the debugging-infrastructure update):
+	// bounded, fast, failure metadata only — the diagnostics bundle shows
+	// the health of the central logging layer itself, where every layer's
+	// diagnostics converge.
+	if data, err := json.MarshalIndent(godebug.RunChecks(context.Background(), 5*time.Second, godebug.SelfChecks()), "", "  "); err == nil {
+		tmp := filepath.Join(os.TempDir(), "sheytan-debugger-checks.json")
+		if os.WriteFile(tmp, data, 0o644) == nil {
+			extra["debugger-checks.json"] = tmp
 		}
 	}
 	path, err := m.Diagnostics(out, cfg.ConfigPath(), extra)

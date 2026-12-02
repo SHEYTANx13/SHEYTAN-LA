@@ -20,6 +20,8 @@ import (
 	"fmt"
 	"sync"
 
+	godebug "github.com/SHEYTANx13/SHEYTAN-LA/Go-Debugger"
+	wailsdebug "github.com/SHEYTANx13/SHEYTAN-LA/Wails-Debugger"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
@@ -78,26 +80,44 @@ func (WailsProvider) Open(ctx context.Context, spec Spec) error {
 	default:
 	}
 
-	app := appRuntime()
+	// Debugger toolchain (the debugging-infrastructure update): the
+	// Wails-API-facing code inside the guard stays byte-identical to the
+	// verified v3.1.0 surface — the debuggers wrap it from OUTSIDE. The
+	// Go-Debugger panic guard turns a window-creation panic into a central
+	// crash report instead of a dead desktop host; the Wails-Debugger
+	// lifecycle recorder and bridge health time, classify and forward the
+	// outcome to the central runtime log.
+	openErr := godebug.Guard("wails", "window/open", func() error {
+		app := appRuntime()
 
-	win := app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Name:            "workspace-" + spec.Title,
-		Title:           "SHEYTAN-LA — " + spec.Title,
-		Width:           orDefault(spec.Width, 1100),
-		Height:          orDefault(spec.Height, 720),
-		MinWidth:        360,
-		MinHeight:       480,
-		URL:             spec.EntryURL,
-		DevToolsEnabled: !spec.Policy.DisableDeveloperTools,
+		win := app.Window.NewWithOptions(application.WebviewWindowOptions{
+			Name:            "workspace-" + spec.Title,
+			Title:           "SHEYTAN-LA — " + spec.Title,
+			Width:           orDefault(spec.Width, 1100),
+			Height:          orDefault(spec.Height, 720),
+			MinWidth:        360,
+			MinHeight:       480,
+			URL:             spec.EntryURL,
+			DevToolsEnabled: !spec.Policy.DisableDeveloperTools,
+		})
+
+		if win == nil {
+			return fmt.Errorf("%w: the runtime refused the secondary workspace window", ErrPolicyViolation)
+		}
+
+		win.Show()
+
+		return nil
 	})
 
-	if win == nil {
-		return fmt.Errorf("%w: the runtime refused the secondary workspace window", ErrPolicyViolation)
+	if openErr == nil {
+		wailsdebug.DefaultBridge().RecordOK()
+	} else {
+		wailsdebug.DefaultBridge().RecordFail("window/open", openErr)
 	}
+	wailsdebug.DefaultLifecycle().Mark(wailsdebug.StageWindowOpen, openErr)
 
-	win.Show()
-
-	return nil
+	return openErr
 }
 
 func orDefault(v, def int) int {

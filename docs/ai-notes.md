@@ -10,7 +10,38 @@ session; rewrite this note so it stays true.
 
 ---
 
-## CURRENT HANDOFF — run 46245169979 repaired (CodeQL #369/#370, open-alert recognition, THE desktop-UI root cause) + the operator's desktop surface shipped (attachments, model selection everywhere, LM Studio-style load options, text/icon scales, driver-update truth) (2026-11-29) — supersedes all handoffs below
+## CURRENT HANDOFF — run 46785222957 repaired (windows TempDir-vs-open-log-sink) + the debugger toolchains shipped (2026-12-02) — supersedes all handoffs below
+
+The decisive facts:
+
+1. **A `logging.Manager` over `t.TempDir()` must be closed via
+   `t.Cleanup` BEFORE the TempDir cleanup runs** (register the close
+   AFTER TempDir is created — cleanups run LIFO). Windows cannot unlink
+   open files: run 46785222957 failed all three v1.11.3 runtime-log
+   catcher tests on windows/amd64 with `unlinkat ... app.log: The
+   process cannot access the file because it is being used by another
+   process`, while Linux unlinked open files and hid the handle leak.
+   The shared helper is `newDefaultLogManager` in
+   `internal/api/errorlog_test.go` — copy that pattern; never leave a
+   bare `logging.New(t.TempDir())` without a close cleanup.
+2. **The debugger toolchains live at the repo root**: `Go-Debugger/`
+   (package `godebug`) and `Wails-Debugger/` (package `wailsdebug`).
+   Both forward into the central runtime logger (`internal/logging`) —
+   no second logging system. The Wails adapter's window-open path runs
+   under the panic guard + lifecycle + bridge health
+   (`internal/webworkspace/wails_adapter.go`, build tag `webworkspace`;
+   the wiring type-checks via `GOOS=windows go build -tags webworkspace
+   ./internal/webworkspace/`). `recover()` must be called DIRECTLY by
+   the deferred function — `godebug.Capture(sub, op, recover())` exists
+   for exactly that shape.
+3. **Run 46785222957's 13 reported errors reduce to ONE root cause**
+   (item 1): the package gate reported BLOCKED_BY_UPSTREAM_TEST_FAILURE
+   against the headless suite and never produced a package. Full
+   contract, evidence and the next-run items: the delivery `notela.md`.
+
+---
+
+## Prior handoff (superseded 2026-12-02) — run 46245169979 repaired (CodeQL #369/#370, open-alert recognition, THE desktop-UI root cause) + the operator's desktop surface shipped (attachments, model selection everywhere, LM Studio-style load options, text/icon scales, driver-update truth) (2026-11-29)
 
 Read this BEFORE touching the shell assets, the CodeQL workflow or the
 Models surface again. The decisive facts:

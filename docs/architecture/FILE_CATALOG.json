@@ -63,6 +63,88 @@
     "status": "active"
   },
   {
+    "path": "Go-Debugger/README.md",
+    "type": "doc",
+    "language": "Markdown",
+    "purpose": "Repository file — README.md",
+    "layer": "root",
+    "subsystem": "Go-Debugger",
+    "status": "active"
+  },
+  {
+    "path": "Go-Debugger/checks.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Repository file — checks.go",
+    "layer": "root",
+    "subsystem": "Go-Debugger",
+    "status": "active"
+  },
+  {
+    "path": "Go-Debugger/classify.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Repository file — classify.go",
+    "layer": "root",
+    "subsystem": "Go-Debugger",
+    "status": "active"
+  },
+  {
+    "path": "Go-Debugger/doc.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Repository file — doc.go",
+    "layer": "root",
+    "subsystem": "Go-Debugger",
+    "status": "active"
+  },
+  {
+    "path": "Go-Debugger/godebug_test.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Tests for Go-Debugger (deterministic, table-driven where applicable)",
+    "layer": "root",
+    "subsystem": "Go-Debugger",
+    "testOnly": true,
+    "status": "test"
+  },
+  {
+    "path": "Go-Debugger/goroutine.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Repository file — goroutine.go",
+    "layer": "root",
+    "subsystem": "Go-Debugger",
+    "status": "active"
+  },
+  {
+    "path": "Go-Debugger/panic.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Repository file — panic.go",
+    "layer": "root",
+    "subsystem": "Go-Debugger",
+    "status": "active"
+  },
+  {
+    "path": "Go-Debugger/report.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Repository file — report.go",
+    "layer": "root",
+    "subsystem": "Go-Debugger",
+    "status": "active"
+  },
+  {
+    "path": "Go-Debugger/selfcheck.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Repository file — selfcheck.go",
+    "layer": "root",
+    "subsystem": "Go-Debugger",
+    "status": "active"
+  },
+  {
     "path": "LICENSE.md",
     "type": "doc",
     "language": "Markdown",
@@ -97,6 +179,79 @@
     "layer": "root",
     "subsystem": ".",
     "status": "active"
+  },
+  {
+    "path": "Wails-Debugger/README.md",
+    "type": "doc",
+    "language": "Markdown",
+    "purpose": "Repository file — README.md",
+    "layer": "root",
+    "subsystem": "Wails-Debugger",
+    "status": "active"
+  },
+  {
+    "path": "Wails-Debugger/bindings.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Repository file — bindings.go",
+    "layer": "root",
+    "subsystem": "Wails-Debugger",
+    "status": "active"
+  },
+  {
+    "path": "Wails-Debugger/bridge.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Repository file — bridge.go",
+    "layer": "root",
+    "subsystem": "Wails-Debugger",
+    "status": "active"
+  },
+  {
+    "path": "Wails-Debugger/defaults.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Repository file — defaults.go",
+    "layer": "root",
+    "subsystem": "Wails-Debugger",
+    "status": "active"
+  },
+  {
+    "path": "Wails-Debugger/doc.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Repository file — doc.go",
+    "layer": "root",
+    "subsystem": "Wails-Debugger",
+    "status": "active"
+  },
+  {
+    "path": "Wails-Debugger/events.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Repository file — events.go",
+    "layer": "root",
+    "subsystem": "Wails-Debugger",
+    "status": "active"
+  },
+  {
+    "path": "Wails-Debugger/lifecycle.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Repository file — lifecycle.go",
+    "layer": "root",
+    "subsystem": "Wails-Debugger",
+    "status": "active"
+  },
+  {
+    "path": "Wails-Debugger/wailsdebug_test.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Tests for Wails-Debugger (deterministic, table-driven where applicable)",
+    "layer": "root",
+    "subsystem": "Wails-Debugger",
+    "testOnly": true,
+    "status": "test"
   },
   {
     "path": "build/config.yml",

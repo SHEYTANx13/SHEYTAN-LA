@@ -14,20 +14,40 @@ import (
 	"github.com/SHEYTANx13/SHEYTAN-LA/internal/logging"
 )
 
-// TestWithErrorLogRecordsUserVisibleErrors pins the v1.11.2 runtime-log
-// catcher contract: every user-visible API error answered through
-// writeErr is recorded in the runtime log with its method, path, status
-// and message — an error shown on the screen always has a log
-// counterpart. Successful responses and untagged writers log nothing.
-func TestWithErrorLogRecordsUserVisibleErrors(t *testing.T) {
+// newDefaultLogManager installs a canonical Manager over a fresh TempDir
+// as the process-wide default, mirroring the production wiring the
+// runtime-log catchers run under. The Manager's sinks are closed through
+// t.Cleanup, registered AFTER t.TempDir's own cleanup, so LIFO order runs
+// the close BEFORE the TempDir RemoveAll — the run-46785222957 root
+// cause: on Windows an open app.log cannot be unlinked ("The process
+// cannot access the file because it is being used by another process"),
+// so the failed cleanup failed all three catcher tests on windows/amd64
+// while Linux (which unlinks open files) silently hid the handle leak.
+// The process-wide default is restored by cleanup as well, so the global
+// logger state survives even a panicking test.
+func newDefaultLogManager(t *testing.T) *logging.Manager {
+	t.Helper()
+
 	mgr, err := logging.New(t.TempDir())
 	if err != nil {
 		t.Fatalf("logging.New: %v", err)
 	}
 
 	prev := logging.Default()
+	t.Cleanup(func() { logging.SetDefault(prev) })
+	t.Cleanup(func() { mgr.Close() })
 	logging.SetDefault(mgr)
-	defer logging.SetDefault(prev)
+
+	return mgr
+}
+
+// TestWithErrorLogRecordsUserVisibleErrors pins the v1.11.2 runtime-log
+// catcher contract: every user-visible API error answered through
+// writeErr is recorded in the runtime log with its method, path, status
+// and message — an error shown on the screen always has a log
+// counterpart. Successful responses and untagged writers log nothing.
+func TestWithErrorLogRecordsUserVisibleErrors(t *testing.T) {
+	mgr := newDefaultLogManager(t)
 
 	h := withErrorLog(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
@@ -113,14 +133,7 @@ func postClientException(t *testing.T, ts *httptest.Server, body string) *http.R
 // flattening), malformed and oversized payloads answer 400/413 through
 // the standard writeErr envelope, and a wrong method answers 405.
 func TestClientExceptionLogRecordsUIErrors(t *testing.T) {
-	mgr, err := logging.New(t.TempDir())
-	if err != nil {
-		t.Fatalf("logging.New: %v", err)
-	}
-
-	prev := logging.Default()
-	logging.SetDefault(mgr)
-	defer logging.SetDefault(prev)
+	mgr := newDefaultLogManager(t)
 
 	ts := newNativeTestServer(t, "llama")
 
@@ -212,14 +225,7 @@ func TestClientExceptionLogRecordsUIErrors(t *testing.T) {
 // 429 itself is never routed into the runtime log, so an exception storm
 // cannot fill the log through its own throttle refusals.
 func TestClientExceptionLogRateLimited(t *testing.T) {
-	mgr, err := logging.New(t.TempDir())
-	if err != nil {
-		t.Fatalf("logging.New: %v", err)
-	}
-
-	prev := logging.Default()
-	logging.SetDefault(mgr)
-	defer logging.SetDefault(prev)
+	mgr := newDefaultLogManager(t)
 
 	ts := newNativeTestServer(t, "llama")
 
