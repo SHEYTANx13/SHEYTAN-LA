@@ -109,7 +109,7 @@ jobs:
         # extracted is still valuable diagnostics and the SARIF upload must
         # still happen. The analyze condition below keys off this outcome.
         id: codeql-init
-        uses: github/codeql-action/init@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4
+        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4
         with:
           languages: ${{ matrix.language }}
           build-mode: ${{ matrix.build-mode }}
@@ -182,7 +182,7 @@ jobs:
       # default): SARIF is uploaded for successful AND failed runs.
       - name: Analyze and upload CodeQL results
         if: ${{ !cancelled() && steps.codeql-init.outcome == 'success' }}
-        uses: github/codeql-action/analyze@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4
+        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4
         with:
           category: "/language:${{ matrix.language }}"
           upload: always
