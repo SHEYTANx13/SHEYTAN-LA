@@ -60,3 +60,50 @@
 }
 
 .nav-toggle { display: none; }
+
+/* ------------------------------------------------------------------ */
+/* Work order §6 (run 47247596066): the workspace-focused rail.         */
+/*                                                                      */
+/* Chat and Agent own the horizontal space: entering either workspace   */
+/* collapses the rail into the SAME compact icon rail the medium band   */
+/* already renders (one navigation system, no second one). The desktop  */
+/* #rail-shade button is the preserved manual control; the drawer band  */
+/* (<600px) keeps its own nav-toggle and is never touched by this       */
+/* state. Tooltips carry the destination names while labels are hidden. */
+/* ------------------------------------------------------------------ */
+
+.rail-shade { display: none; }
+
+@media (min-width: 900px) {
+  .rail-shade { display: inline-flex; }
+
+  html.expanded body.rail-compact .app,
+  html.wide body.rail-compact .app {
+    grid-template-columns: 64px minmax(0, 1fr);
+  }
+
+  html.expanded body.rail-compact .rail-item span.label,
+  html.wide body.rail-compact .rail-item span.label,
+  html.expanded body.rail-compact .rail-heading,
+  html.wide body.rail-compact .rail-heading,
+  html.expanded body.rail-compact .rail-foot,
+  html.wide body.rail-compact .rail-foot,
+  html.expanded body.rail-compact .brand-name,
+  html.wide body.rail-compact .brand-name,
+  html.expanded body.rail-compact .brand-stage,
+  html.wide body.rail-compact .brand-stage {
+    display: none;
+  }
+
+  html.expanded body.rail-compact .rail-item,
+  html.wide body.rail-compact .rail-item {
+    justify-content: center;
+    padding: 0;
+  }
+
+  /* The kbd hint is meaningless at 64px and only causes clipping. */
+  html.expanded body.rail-compact .rail-item .kbd,
+  html.wide body.rail-compact .rail-item .kbd {
+    display: none;
+  }
+}

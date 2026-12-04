@@ -2814,6 +2814,37 @@ func (s *Server) handleRun(w http.ResponseWriter, r *http.Request) {
 			// late-attaching socket replays).
 			live.settleTerminal(result, caption, persisted, replyText, reasonText)
 
+			// v1.11.2 (run 47247596066 work order §4 P0): a
+			// settle with ZERO published activities is INVISIBLE
+			// to every already-connected socket — the client's
+			// live status only transitions on frames, so a
+			// frameless settle left the interface on Preparing
+			// forever even though the authoritative state was
+			// terminal. A frameless settle therefore carries its
+			// own terminal frames in the standard vocabulary
+			// (cumulative response, then done/aborted/error) —
+			// the client needs no new frame type. It cannot
+			// duplicate anything: no frame preceded it.
+			if tl.events == 0 && hub != nil {
+				if (result == "done" || result == "aborted") && replyText != "" {
+					hub.publish(agent.Activity{
+						Type:      "response",
+						RunID:     runID,
+						Seq:       live.nextSeq(),
+						Caption:   replyText,
+						Timestamp: time.Now(),
+					})
+				}
+
+				hub.publish(agent.Activity{
+					Type:      result, // "done" | "aborted" | "error"
+					RunID:     runID,
+					Seq:       live.nextSeq(),
+					Caption:   caption,
+					Timestamp: time.Now(),
+				})
+			}
+
 			ms := func(a, b time.Time) int64 {
 				if a.IsZero() || b.IsZero() || b.Before(a) {
 					return 0

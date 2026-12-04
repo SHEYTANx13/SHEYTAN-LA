@@ -236,6 +236,15 @@ const maxJSONLineBytes = 1 << 20 // 1 MiB
 // readLine reads one newline-terminated line with a hard length bound;
 // exceeding the bound returns an error (the caller kills the
 // connection).
+//
+// v1.11.2 (run 47247596066 work order §3.A) framing honesty: EOF in the
+// MIDDLE of a line is a broken frame, never a complete one. The previous
+// form returned the partial bytes as if the line had terminated, which
+// silently swallowed the transport failure: the truncated JSON failed to
+// parse, the loop continued, and only the NEXT read surfaced the EOF as
+// a bare connection error — a mid-response death replaced the caller's
+// real answer (or the contractual pre-decode refusal) with an
+// unattributable EOF.
 func (c *Client) readLine() (string, error) {
 	var b []byte
 	for {
@@ -244,7 +253,7 @@ func (c *Client) readLine() (string, error) {
 			if len(b) == 0 {
 				return "", err
 			}
-			return string(b), nil
+			return "", fmt.Errorf("mcp: connection ended mid-frame after %d bytes: %w", len(b), err)
 		}
 		if ch == '\n' {
 			return string(b), nil

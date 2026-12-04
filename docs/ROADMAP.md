@@ -42,8 +42,7 @@ Status: **DELIVERED** — proven by current repository behaviour, code, tests or
 - Deterministic repository navigation (`repo_nav`)
 - Progressive disclosure hardening
 
-### One-Go-UI (Fyne)
-- Single Go + Fyne desktop running in-process over secured local IPC
+### One-Go-UI (Fyne) — HISTORICAL/SUPERSEDED (the Wails v3 web workspace is the production shell; kept as the recorded direction)
 - Full retirement of Qt/QML and React/Vite
 - Responsive three-zone shell
 - Session-list generation guard, non-wedging live streaming, zero-session Send

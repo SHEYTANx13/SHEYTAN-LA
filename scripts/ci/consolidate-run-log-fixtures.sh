@@ -586,7 +586,7 @@ else
 fi
 
 # 18. workflow shape contract (clause O, 2026-11-23 artifact policy) ----
-# The ONE consolidated platform-build workflow (build.yml): the FOUR-target
+# The ONE consolidated platform-build workflow (build.yml): the FIVE-target
 # matrix replaced the five reusable lanes (the Android lane retired with
 # the go-gui mobile shell, 2026-11-29); the collector uploads EXACTLY
 # the ONE curated errors/warnings report (the owner reads the diagnosis

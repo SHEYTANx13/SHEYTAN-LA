@@ -40,10 +40,13 @@ func TestMain(m *testing.M) {
 // initialize handshake, then scripted misbehavior for tools/call.
 func runFakeServer(mode string) {
 	// Read lines from stdin; answer initialize; answer tools/call per mode.
+	// v1.11.2 (run 47247596066 work order §3.A): chunked reads — the
+	// previous reader consumed stdin ONE BYTE per syscall, multiplying
+	// scheduling/syscall pressure for every request on a loaded runner.
 	scanner := func() func() string {
 		lines := make(chan string, 16)
 		go func() {
-			buf := make([]byte, 1, 64<<10)
+			buf := make([]byte, 4<<10)
 			cur := make([]byte, 0, 64<<10)
 			for {
 				n, err := os.Stdin.Read(buf)
@@ -66,7 +69,15 @@ func runFakeServer(mode string) {
 			select {
 			case l := <-lines:
 				return l
-			case <-time.After(5 * time.Second):
+				// v1.11.2 (§3.A): the idle deadline must exceed EVERY test
+				// deadline (the longest is the 10 s per-call budget plus
+				// spawn+handshake). The previous 5 s idle exit killed the
+				// fake MID-TEST on a loaded runner (the macOS x64 lane of
+				// run 47247596066): a scheduling stall between two request
+				// lines — not protocol — surfaced to the caller as a bare
+				// connection EOF instead of the scripted behavior the
+				// tests exist to observe.
+			case <-time.After(60 * time.Second):
 				return ""
 			}
 		}
@@ -126,8 +137,17 @@ func startFake(t *testing.T, mode string) *Client {
 		t.Skipf("cannot re-exec test binary: %v", err)
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-	t.Cleanup(cancel)
+	// v1.11.2 (run 47247596066 work order §3.A): the child lives for the
+	// WHOLE test (t.Context is canceled just before the cleanups), not
+	// under an arbitrary wall-clock budget. The previous 20 s context
+	// raced the test itself on a loaded runner: spawn + handshake on a
+	// slow lane could consume most of it, and the mid-test kill arrived
+	// while the oversized-response call was in flight — the caller saw a
+	// connection EOF instead of the contractual size refusal (the macOS
+	// x64 lane of run 47247596066). Per-call deadlines below stay in
+	// charge of call-level timing; cleanup still kills the child
+	// deterministically.
+	ctx := t.Context()
 
 	c, err := Start(ctx, ServerConfig{
 		Name:    "fake",

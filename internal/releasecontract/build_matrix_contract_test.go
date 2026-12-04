@@ -85,7 +85,7 @@ func TestBuildMatrixNoDuplicatePlatformMapping(t *testing.T) {
 	for _, e := range include {
 		pair, known := matrixBuildIdentity[e.Target]
 		if !known {
-			t.Errorf("matrix target %q is not one of the four contracted platform identities — an unknown target recreates an uncontracted lane", e.Target)
+			t.Errorf("matrix target %q is not one of the five contracted platform identities — an unknown target recreates an uncontracted lane", e.Target)
 			continue
 		}
 

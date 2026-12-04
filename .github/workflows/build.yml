@@ -1173,7 +1173,7 @@ jobs:
   # the workflow still fails whenever ANY required gate is not success.
   #   - No continue-on-error anywhere: job continuation (gates run) and
   #     result acceptance (gates must be green) are different concerns.
-  #   - The loop below is the required-gate list: platform-build (the six
+  #   - The loop below is the required-gate list: platform-build (the five
   #     matrix lanes) AND collect-errors. A collector SUCCESS can never
   #     override a platform failure (the platform gate is checked in the
   #     same loop), and a collector coverage-gap failure keeps the run red.
@@ -1194,7 +1194,7 @@ jobs:
       - name: Render the gate matrix
         run: |
           echo "Required gates: platform-build=${{ needs.platform-build.result }} collect-errors=${{ needs.collect-errors.result }}"
-          echo "platform-build is the FOUR-target matrix (windows-x64, linux-x64, macos-arm64, macos-x64); with fail-fast: false every lane ran to its terminal state. The retired Android lane stayed removed (docs/retired.md)."
+          echo "platform-build is the FIVE-target matrix (windows-x64, linux-x64, macos-arm64, macos-x64, android-arm64); with fail-fast: false every lane ran to its terminal state (the Android lane is the webworkspace-era cross-compile target, docs/retired.md keeps only the retired mobile-shell packaging stack banned)."
       - name: Verdict (fail unless every required gate is success)
         run: |
           verdict=0

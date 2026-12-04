@@ -405,6 +405,29 @@ func runFakeLlamaServer() {
 		mux = wrapped
 	}
 
+	// v1.11.2 (run 47247596066 work order §4): mode "slow-boot" — the
+	// engine takes a bounded, env-tunable time to reach readiness (the
+	// port stays unbound while the "model loads"). This is the operator
+	// scenario behind the chat-reliability work order: a run accepted
+	// while the boot is still in flight must WAIT for verified
+	// readiness, never race it. The delay is clamped so a stray value
+	// cannot wedge the suite.
+	if mode == "slow-boot" {
+		delayMs := 2500
+		if v := os.Getenv("SHEYTAN_FAKE_SLOW_BOOT_MS"); v != "" {
+			if n, perr := strconv.Atoi(v); perr == nil {
+				delayMs = n
+			}
+		}
+		if delayMs < 0 {
+			delayMs = 0
+		}
+		if delayMs > 10000 {
+			delayMs = 10000
+		}
+		time.Sleep(time.Duration(delayMs) * time.Millisecond)
+	}
+
 	if ephemeralAddrFile != "" {
 		l, lerr := net.Listen("tcp", "127.0.0.1:0")
 		if lerr != nil {
@@ -423,17 +446,57 @@ func runFakeLlamaServer() {
 
 	server := &http.Server{Addr: fmt.Sprintf("127.0.0.1:%d", port), Handler: mux}
 
+	// v1.11.2 (run 47247596066 work order §3.B): the OWNERSHIP-HANDOFF
+	// BIND WINDOW. The test fixture owns the engine port through a held
+	// listener and releases it at the last instant the fixture controls;
+	// the engine is spawned only after the parent's preflight/capability
+	// probes have run. On a loaded runner (the macOS x64 lane of run
+	// 47247596066) a parallel process can win the released port inside
+	// that window, and the previous behavior — ignore the listen error,
+	// fall through to os.Exit(0) — died SILENTLY with exit code 0 and an
+	// empty stderr. The parent then reported the unattributable bare
+	// "llama.cpp exited during startup" (cmd.Wait() = nil for exit 0),
+	// which read as a product defect instead of the fixture-port race it
+	// was (the same run #41415240891 fixture-port class).
+	//
+	// The fake now mirrors the REAL llama-server contract honestly:
+	// retry the bind for a bounded window (bridging the handoff gap),
+	// and on final failure print the bind error to stderr and exit 1 —
+	// visible diagnostics, classified exit, no silent zero exit. A
+	// genuinely foreign holder still fails the boot after the bound
+	// window, so no real collision is masked.
+	var listener net.Listener
+	var bindErr error
+	bindDeadline := time.Now().Add(5 * time.Second)
+	for {
+		listener, bindErr = net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port))
+		if bindErr == nil {
+			break
+		}
+		if time.Now().After(bindDeadline) {
+			break
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
+	if bindErr != nil {
+		fmt.Fprintf(os.Stderr, "llama-server: failed to bind %s: %v\n", fmt.Sprintf("127.0.0.1:%d", port), bindErr)
+		os.Exit(1)
+	}
+
 	if mode == "crash" {
 		go func() {
 			// Become healthy, then die — the watchdog must observe a real
-			// process death while running.
+			// process death while running. Exit NON-ZERO directly: the
+			// previous Close-then-exit form raced the main goroutine's
+			// exit-0 fallback (server.Close() unblocks ListenAndServe),
+			// so the observed crash exit code was nondeterministic and a
+			// crash could surface as a clean exit.
 			time.Sleep(500 * time.Millisecond)
-			_ = server.Close()
 			os.Exit(1)
 		}()
 	}
 
-	_ = server.ListenAndServe()
+	_ = server.Serve(listener)
 	// Exit when the server closes or the parent kills us.
 	os.Exit(0)
 }

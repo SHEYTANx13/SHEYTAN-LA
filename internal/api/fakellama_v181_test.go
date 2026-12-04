@@ -25,8 +25,10 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"runtime"
 	"strconv"
 	"testing"
+	"time"
 )
 
 // ---------------------------------------------------------------------------
@@ -94,6 +96,55 @@ func runFakeLlamaServerV181() {
 
 	if port == 0 {
 		os.Exit(2)
+	}
+
+	// v1.11.2 (run 47247596066 work order §4): deterministic boot-failure
+	// modes for the run-gate readiness regressions.
+	//
+	//   loader-fail — every server launch dies with the classified
+	//       Windows entry-point loader error and exit 57 (the engine can
+	//       NEVER become ready; argv probes still answer so the boot
+	//       reaches the real launch and fails there, like the llm
+	//       package's fixture).
+	//   slow-boot — the port stays UNBOUND for SHEYTAN_FAKE_SLOW_BOOT_MS
+	//       (clamped to [0,10000], default 2500) while the "model
+	//       loads", so a run accepted meanwhile lands while the boot is
+	//       still in flight.
+	mode := os.Getenv("GO_FAKE_LLAMA_MODE")
+
+	launchedAsServer := false
+	for _, a := range os.Args {
+		if a == "--port" {
+			launchedAsServer = true
+			break
+		}
+	}
+
+	if mode == "loader-fail" && launchedAsServer {
+		fmt.Fprintln(os.Stderr,
+			"loader error: STATUS_ENTRYPOINT_NOT_FOUND (0xC0000139) — the procedure entry point ggml_backend_sched_alloc could not be located")
+
+		if runtime.GOOS == "windows" {
+			os.Exit(-1073741511)
+		}
+
+		os.Exit(57)
+	}
+
+	if mode == "slow-boot" {
+		delayMs := 2500
+		if v := os.Getenv("SHEYTAN_FAKE_SLOW_BOOT_MS"); v != "" {
+			if n, perr := strconv.Atoi(v); perr == nil {
+				delayMs = n
+			}
+		}
+		if delayMs < 0 {
+			delayMs = 0
+		}
+		if delayMs > 30000 {
+			delayMs = 30000
+		}
+		time.Sleep(time.Duration(delayMs) * time.Millisecond)
 	}
 
 	// The chat-request evidence recorder: the E2E test asserts the run

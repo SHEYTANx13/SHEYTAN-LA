@@ -931,6 +931,33 @@ function clearChatLiveBubbles() {
   h.log.querySelectorAll('[data-live]').forEach((n) => n.remove());
 }
 
+/* Terminal-frame lifecycle (run 47247596066 work order §4): every
+   terminal frame — done, aborted, error — must END the live-status
+   lifecycle identically: stop the elapsed timer, hide the stop control,
+   keep the outcome readable for a moment, then release the socket and
+   refresh the transcript. The pre-fix surface settled "done" but let an
+   "error" frame leave the strip mid-lifecycle (timer running, socket
+   open, transcript stale) and ignored "aborted" entirely — an aborted or
+   failed run left the status on its last phase (Preparing/Thinking)
+   indefinitely. */
+function finishChatTerminalStrip() {
+  if (chatElapsedTimer) {
+    window.clearInterval(chatElapsedTimer);
+    chatElapsedTimer = null;
+  }
+  // Keep the strip readable for a beat (same grace as settleChatRun),
+  // then release the socket and reload the persisted transcript. The
+  // close is bound to THIS run's socket: a newer run that attached
+  // inside the grace window is never torn down by the older terminal.
+  const sockAtTerminal = chatWS;
+  window.setTimeout(() => {
+    if (chatWS !== null && chatWS === sockAtTerminal) {
+      closeChatSocket();
+      if (currentSession) openSessionQuiet(currentSession).catch(() => {});
+    }
+  }, 2500);
+}
+
 function settleChatRun(outcome) {
   const h = chatStatusHosts();
   if (h.text) {
@@ -1029,9 +1056,15 @@ function openChatSocket(sessionId, runId) {
             break;
           case "error":
             showChatStatus("Failed: " + (frame.caption || "the run reported an error"), { error: true });
+            finishChatTerminalStrip();
+            break;
+          case "aborted":
+            settleChatRun("aborted");
+            finishChatTerminalStrip();
             break;
           case "done":
             settleChatRun("done");
+            finishChatTerminalStrip();
             break;
           default:
             break; // plan/other captions never fabricate a state
@@ -1218,10 +1251,11 @@ loaders.set("automation", () => {
 });
 
 async function loadAutomation() {
+  let tasks = [];
   const list = $("#automation-list");
   if (list) {
     const data = await api("/api/automation/tasks", { quiet: true });
-    const tasks = Array.isArray(data) ? data : data && data.tasks ? data.tasks : [];
+    tasks = Array.isArray(data) ? data : data && data.tasks ? data.tasks : [];
     list.textContent = "";
     if (!tasks.length) list.appendChild(el("li", "muted", "no tasks"));
     for (const t of tasks.slice(0, 15)) {
@@ -1237,15 +1271,37 @@ async function loadAutomation() {
   }
   const artifacts = $("#artifact-list");
   if (artifacts) {
-    const data = await api("/api/automation/artifacts", { quiet: true });
-    const arts = Array.isArray(data) ? data : data && data.artifacts ? data.artifacts : [];
-    artifacts.textContent = "";
-    if (!arts.length) artifacts.appendChild(el("li", "muted", "no artifacts"));
-    for (const a of arts.slice(0, 15)) {
-      const li = el("li");
-      li.appendChild(el("div", "grow", a.name || a.id || "artifact"));
-      li.appendChild(el("span", "sub", a.createdAt ? when(a.createdAt) : ""));
-      artifacts.appendChild(li);
+    /* v1.11.2 (run 47247596066 work order §9, app.log 05:40:40): the
+       artifact registry is PER-TASK — the core answers
+       GET /api/automation/artifacts only with ?task=<id> and refuses the
+       bare call with 400. The pre-fix surface called the endpoint
+       WITHOUT the parameter on every Automation load: a guaranteed 400
+       plus an unhandled client exception (api() throws even when quiet).
+       The card now follows the first known task and degrades to an
+       honest hint when no task exists or the listing fails. */
+    const firstTask = tasks.find((t) => t && (t.id || t.name));
+    if (!firstTask) {
+      artifacts.textContent = "";
+      artifacts.appendChild(el("li", "muted", "no artifacts"));
+    } else {
+      try {
+        const data = await api(
+          "/api/automation/artifacts?task=" + encodeURIComponent(firstTask.id || firstTask.name),
+          { quiet: true },
+        );
+        const arts = Array.isArray(data) ? data : data && data.artifacts ? data.artifacts : [];
+        artifacts.textContent = "";
+        if (!arts.length) artifacts.appendChild(el("li", "muted", "no artifacts"));
+        for (const a of arts.slice(0, 15)) {
+          const li = el("li");
+          li.appendChild(el("div", "grow", a.name || a.id || "artifact"));
+          li.appendChild(el("span", "sub", a.createdAt ? when(a.createdAt) : ""));
+          artifacts.appendChild(li);
+        }
+      } catch (err) {
+        artifacts.textContent = "";
+        artifacts.appendChild(el("li", "muted", "artifacts unavailable"));
+      }
     }
   }
 }
@@ -1439,7 +1495,12 @@ loaders.set("engines", () => {
       return;
     }
     if (!window.confirm("Start an engine update from the official source now?")) return;
-    await api("/api/engine/update", { method: "POST" });
+    /* v1.11.2 (run 47247596066 work order §5.A, app.log 05:39:11): the
+       endpoint decodes {"tag": …} — a bodyless POST reached the handler
+       as EOF and surfaced "decode engine-update body: EOF" twice in the
+       operator log. The trigger now sends the documented empty object
+       (tag-less = newest matching release). */
+    await api("/api/engine/update", { method: "POST", body: {} });
     notify("ok", "engine update started — progress is on this surface");
     startPolling();
   }));
@@ -1884,6 +1945,67 @@ function bindOnce(sel, fn) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Work order §6 (run 47247596066): the workspace-focused rail.         */
+/* ------------------------------------------------------------------ */
+
+/* Chat and Agent are the workspaces where conversation width matters:
+   entering either collapses the navigation rail into the compact icon
+   rail (the SAME one the medium band renders — no second navigation
+   system); leaving restores the navigation state the operator had
+   before, SUBJECT to their explicit manual toggle during the focused
+   stay (their choice wins, and re-entry starts a fresh focused stay).
+   The narrow band (<600px) is a drawer with its own toggle and is
+   never touched; the medium band is already the compact rail. */
+let railAutoSaved = null;       /* the pre-focus rail state to restore */
+let railManualOverride = false; /* the operator toggled the rail manually */
+
+function railFocusedWorkspace(id) {
+  return id === "chat" || id === "agent";
+}
+
+function railCompactDesired() {
+  return document.body.classList.contains("rail-compact");
+}
+
+function applyRailCompact(on) {
+  document.body.classList.toggle("rail-compact", !!on);
+  const shade = $("#rail-shade");
+  if (shade) shade.setAttribute("aria-expanded", on ? "false" : "true");
+}
+
+function syncRailForRoute(id) {
+  if (window.innerWidth < 900) return; /* drawer + medium bands own the rail */
+
+  if (railFocusedWorkspace(id)) {
+    if (railAutoSaved === null) {
+      railAutoSaved = railCompactDesired() ? "compact" : "full";
+    }
+    if (!railManualOverride) applyRailCompact(true);
+    return;
+  }
+
+  if (railAutoSaved !== null) {
+    if (!railManualOverride) applyRailCompact(railAutoSaved === "compact");
+    railAutoSaved = null;
+    railManualOverride = false;
+  }
+}
+
+function setupRailShade() {
+  const shade = $("#rail-shade");
+  if (!shade) return;
+  shade.appendChild(icon("menu"));
+  shade.addEventListener("click", () => {
+    applyRailCompact(!railCompactDesired());
+    /* An explicit toggle during a focused stay is the operator's own
+       navigation preference: it wins over the automatic restore. */
+    if (railFocusedWorkspace(currentRoute()) && railAutoSaved !== null) {
+      railManualOverride = true;
+    }
+  });
+}
+
+/* ------------------------------------------------------------------ */
 /* Router: hash routing, ONE active view, rail state, screen class.    */
 /* ------------------------------------------------------------------ */
 
@@ -1938,6 +2060,8 @@ function show(id) {
   document.body.classList.remove("nav-open");
   const toggle = $("#nav-toggle");
   if (toggle) toggle.setAttribute("aria-expanded", "false");
+  /* Work order §6: the workspace-focused rail follows the route. */
+  syncRailForRoute(id);
   // CodeQL #366 (js/unvalidated-dynamic-method-call), REPAIRED for good
   // this time: `id` is user-controlled (location.hash) and the query
   // explicitly tracks tainted keys through Map.get() into a
@@ -1962,6 +2086,11 @@ function buildRail() {
     const item = el("button", "rail-item");
     item.type = "button";
     item.id = "nav-" + w.id;
+    /* Work order §6: the compact rail hides the text labels — the
+       destination name must survive as a native tooltip AND an
+       accessible name, or the collapsed rail becomes unusable. */
+    item.title = w.title;
+    item.setAttribute("aria-label", w.title);
     item.appendChild(icon(w.id));
     const label = el("span", "label", w.title);
     item.appendChild(label);
@@ -2167,13 +2296,20 @@ function boot() {
   const navToggle = $("#nav-toggle");
   if (navToggle) navToggle.appendChild(icon("menu"));
   buildRail();
+  setupRailShade();
   setupComposer();
   setupAttach();
   setupPalette();
   setupKeys();
   setupAppearance();
   window.addEventListener("hashchange", () => show(currentRoute()));
-  window.addEventListener("resize", applyClass);
+  window.addEventListener("resize", () => {
+    applyClass();
+    /* Work order §6: crossing the 900px band changes who owns the rail
+       (drawer / medium compact / expanded full). Re-sync against the
+       CURRENT route so the state stays coherent after every resize. */
+    syncRailForRoute(currentRoute());
+  });
   setupClientExceptionCatcher();
   applyClass();
   show(currentRoute());

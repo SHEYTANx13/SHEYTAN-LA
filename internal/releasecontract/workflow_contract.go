@@ -289,7 +289,7 @@ func ValidatePlatformMatrixStructure(workflowText string) error {
 			}
 		}
 		if !found {
-			errs = append(errs, fmt.Sprintf("matrix target %q is missing — the four-target platform matrix is incomplete", want.Target))
+			errs = append(errs, fmt.Sprintf("matrix target %q is missing — the five-target platform matrix is incomplete", want.Target))
 		}
 	}
 

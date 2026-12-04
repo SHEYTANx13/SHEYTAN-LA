@@ -1593,7 +1593,20 @@ func (s *Stack) EnsureLLMContext(ctx context.Context) error {
 	select {
 	case err := <-errCh:
 		if err == nil {
-			return nil
+			// v1.11.2 (run 47247596066 work order §4 P0): Start()
+			// returns nil when a boot is ALREADY in flight (the
+			// StateStarting passthrough in LlamaServer.startLocked
+			// is its concurrency guard — that nil means "a boot is
+			// converging", never "the engine is ready"). Treating
+			// that nil as readiness opened the run gate against a
+			// still-loading engine: the orchestrator raced the
+			// model load and the first chat after import settled
+			// error with zero streamed activities, leaving the
+			// interface on Preparing. The gate's documented
+			// contract is to WAIT for a cold engine — bounded by
+			// the caller's deadline — so wait for the in-flight
+			// boot to conclude before admitting generation.
+			return s.waitBootingLLama(ctx)
 		}
 
 		// v1.6.0 repair (the cold-start native race, part 2): resolving
@@ -1612,6 +1625,53 @@ func (s *Stack) EnsureLLMContext(ctx context.Context) error {
 			"engine startup still in progress: %w",
 			ctx.Err(),
 		)
+	}
+}
+
+// waitBootingLLama waits (bounded by ctx) while a boot that THIS call did
+// not start is converging, and returns only when the engine reaches a
+// genuinely serving state. Start() legitimately returns nil for an
+// in-flight boot (its StateStarting passthrough is the concurrency guard
+// that keeps two boots from racing) — the RUN GATE, however, must not
+// mistake that for readiness: generation is admitted only after the boot
+// concludes alive (ready/running/busy). A boot that dies (stopped/failed)
+// or that never concludes inside the caller's deadline surfaces as an
+// honest gate error — the run settles visibly instead of racing a loading
+// engine and failing with zero activities.
+//
+// The authoritative state machine is polled on a bounded cadence rather
+// than consumed through SubscribeEvents: the event fan-out deliberately
+// DROPS transitions for slow consumers, so an event-driven wait can miss
+// the one transition it is waiting for and stall until the deadline. The
+// poll never blocks the engine and the caller's ctx bounds everything.
+func (s *Stack) waitBootingLLama(ctx context.Context) error {
+	poll := 150 * time.Millisecond
+
+	for {
+		switch st := s.Llama.State(); st {
+		case llm.StateReady, llm.StateRunning, llm.StateBusy:
+			return nil
+
+		case llm.StateStarting, llm.StateDownloading:
+			// The boot is still converging — keep waiting,
+			// bounded by the caller's deadline.
+
+		default: // failed / stopped / idle: the boot concluded without serving
+			return fmt.Errorf(
+				"engine boot did not reach a serving state (%s): %s",
+				st, s.Llama.Detail(),
+			)
+		}
+
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf(
+				"engine startup still in progress: %w",
+				ctx.Err(),
+			)
+
+		case <-time.After(poll):
+		}
 	}
 }
 

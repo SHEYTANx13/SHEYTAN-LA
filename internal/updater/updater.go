@@ -334,16 +334,11 @@ func pageReleasesForAsset(ctx context.Context, want func(tag string) string) (st
 			lastErr = err
 			continue
 		}
-		var releases []ghRelease
-		decodeErr := json.NewDecoder(resp.Body).Decode(&releases)
+		releases, parseErr := parseReleaseListResponse(resp, u)
 		_ = resp.Body.Close()
 		cancel()
-		if decodeErr != nil {
-			lastErr = decodeErr
-			continue
-		}
-		if resp.StatusCode != 200 {
-			lastErr = fmt.Errorf("HTTP %d from %s", resp.StatusCode, u)
+		if parseErr != nil {
+			lastErr = parseErr
 			continue
 		}
 		if tag := firstReleaseWithAsset(releases, want); tag != "" {
@@ -356,6 +351,74 @@ func pageReleasesForAsset(ctx context.Context, want func(tag string) string) (st
 	}
 	return "", lastErr
 }
+
+// ghAPIErrorBody is the OBJECT GitHub returns for API errors and rate
+// limits: {"message": …, "documentation_url": …}.
+//
+// v1.11.2 (NEXT-004, run 47247596066 work order §5.A; observed twice in
+// the operator's app.log on 2026-12-03): the pre-fix lister decoded the
+// body straight into []ghRelease, so every rate-limit/error response
+// surfaced as the cryptic "json: cannot unmarshal object into Go value
+// of type []updater.ghRelease". The response is now classified honestly:
+// status first, then body shape — a typed rate-limit/error condition
+// that keeps the atom-feed fallback working.
+type ghAPIErrorBody struct {
+	Message          string `json:"message"`
+	DocumentationURL string `json:"documentation_url"`
+}
+
+// ghErrorBodyLimit bounds how much of an error body is read for the
+// typed classification.
+const ghErrorBodyLimit = 8 << 10
+
+// parseReleaseListResponse turns ONE GitHub release-list HTTP response
+// into the release list or a typed error. The status is evaluated BEFORE
+// the decode; an object body is a GitHub API error/rate-limit shape, not
+// a decode accident. Pure on resp — the caller closes the body.
+func parseReleaseListResponse(resp *http.Response, u string) ([]ghRelease, error) {
+	if resp.StatusCode != http.StatusOK {
+		raw, _ := io.ReadAll(io.LimitReader(resp.Body, ghErrorBodyLimit))
+		var eb ghAPIErrorBody
+		_ = json.Unmarshal(raw, &eb)
+		detail := strings.TrimSpace(eb.Message)
+		switch resp.StatusCode {
+		case http.StatusForbidden, http.StatusTooManyRequests:
+			if detail == "" {
+				detail = "rate limit or access restriction"
+			}
+			return nil, fmt.Errorf("GitHub release list unavailable (HTTP %d, rate limit): %s", resp.StatusCode, detail)
+		case http.StatusNotFound:
+			return nil, fmt.Errorf("GitHub release list unavailable (HTTP 404): %s", u)
+		default:
+			if detail == "" {
+				detail = fmt.Sprintf("HTTP %d from %s", resp.StatusCode, u)
+			}
+			return nil, fmt.Errorf("GitHub release list unavailable (HTTP %d): %s", resp.StatusCode, detail)
+		}
+	}
+
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, ghListBodyLimit))
+	if err != nil {
+		return nil, fmt.Errorf("read GitHub release list: %w", err)
+	}
+
+	var releases []ghRelease
+	if err := json.Unmarshal(raw, &releases); err != nil {
+		// HTTP 200 with an object body is the GitHub API error
+		// shape reaching a "success" status — classify it from
+		// its own message instead of a JSON type mismatch.
+		var eb ghAPIErrorBody
+		if json.Unmarshal(raw, &eb) == nil && strings.TrimSpace(eb.Message) != "" {
+			return nil, fmt.Errorf("GitHub release list returned an API error object: %s", strings.TrimSpace(eb.Message))
+		}
+		return nil, fmt.Errorf("decode GitHub release list: %w", err)
+	}
+	return releases, nil
+}
+
+// ghListBodyLimit bounds the release-list body read (30 releases of
+// metadata; the hard cap absorbs pathological responses).
+const ghListBodyLimit = 8 << 20
 
 // firstReleaseWithAsset walks a newest-first release list and returns
 // the first tag carrying the asset named by want(tag).
