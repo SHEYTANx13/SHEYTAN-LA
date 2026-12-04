@@ -1048,9 +1048,21 @@ jobs:
   # page (raw job logs need admin access). Every other evidence class
   # stays banned: no raw logs, no verbose compiler output, no diagnostics
   # index, no test reports (run-diagnostics.json stays a workspace file;
-  # see internal/releasecontract). The collector still exits nonzero on
-  # coverage gaps and its verdict step still fails this REQUIRED gate on
-  # such a gap.
+  # see internal/releasecontract).
+  # VERDICT POLICY (2026-12-03, run 46937940834 root cause): the
+  # collector's exit code reports whether COLLECTION AND REPORT
+  # GENERATION succeeded — never whether findings exist and never whether
+  # an individual job log happened to be downloadable. Transient log
+  # retrieval failures (HTTP 503 on GitHub's signed-URL service) get a
+  # bounded retry window and then land as MISSING LOG SOURCES rows +
+  # coverage=INCOMPLETE in the report; they can no longer turn an
+  # all-green build run red, because job conclusions come from the
+  # authoritative jobs API metadata. Fail-closed semantics are preserved
+  # for collector defects (metadata unavailable, non-terminal non-self
+  # job, empty/unwritable report, run-identity mismatch): those still
+  # fail this REQUIRED gate. Findings (errors/warnings) stay visible in
+  # the report and the step summary; actual build-gate failures still
+  # fail the run in final-verdict.
   # ==========================================================================
   collect-errors:
     name: Collect errors
@@ -1095,13 +1107,13 @@ jobs:
             --json-out run-diagnostics.json || rc=$?
           echo "rc=$rc" >> "$GITHUB_OUTPUT"
           if [ "$rc" -ne 0 ]; then
-            echo "::error::Collect errors: collector reported a coverage/verification gap (rc=$rc) - the report still carries the diagnosis"
+            echo "::error::Collect errors: collector reported a collection/report-generation defect (rc=$rc) - fail closed; the report still carries the evidence"
           fi
           {
             echo "## Consolidated run log"
             echo ""
             echo "The errors/warnings report \`SHEYTAN-LA-errors-warnings.txt\` (ONE errors/warnings-only plain-text file, attempt ${{ github.run_attempt }} recorded INSIDE it) is UPLOADED as this job's artifact — errors and warnings only, with the exact file:line or build stage. \`run-diagnostics.json\` (machine-readable per-job index) stays a local workspace file. The Actions job logs above remain the raw surface."
-            echo "If the report contains a MISSING LOG SOURCES section, job logs could not be recovered for those jobs and coverage=INCOMPLETE."
+            echo "If the report contains a MISSING LOG SOURCES section, those job logs could not be retrieved for THIS run (after a bounded transient-retry window) and coverage=INCOMPLETE: a coverage fact, never a verdict input and never fabricated data — job conclusions come from the authoritative jobs API (run 46937940834 policy)."
             echo ""
             echo "Job results: platform-build=${{ needs.platform-build.result }} (the five-target matrix; this collector job reports its own conclusion in the run page)"
           } >> "$GITHUB_STEP_SUMMARY"
@@ -1141,7 +1153,7 @@ jobs:
           retention-days: 30
           overwrite: true
 
-      - name: Collector verdict (fail the job on coverage gaps)
+      - name: Collector verdict (fail the job on collection defects)
         if: ${{ !cancelled() }}
         run: |
           rc="${{ steps.collector.outputs.rc }}"
@@ -1150,10 +1162,10 @@ jobs:
             exit 1
           fi
           if [ "$rc" != "0" ]; then
-            echo "::error::collector exited $rc - the LOCAL report and the step summary name the missing log sources / errors"
+            echo "::error::collector exited $rc - collection or report generation failed; the LOCAL report and the step summary name the defect"
             exit 1
           fi
-          echo "collector verdict: complete report (rc=0)"
+          echo "collector verdict: report generated and collected (rc=0); collected errors/warnings and missing log sources are recorded in the report and the step summary - findings are evidence, never verdict input; gate truth stays with final-verdict (run 46937940834 policy)"
 
   # ==========================================================================
   # Final verdict - the STRICT overall conclusion. Separating evidence

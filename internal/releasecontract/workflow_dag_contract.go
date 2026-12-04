@@ -194,7 +194,10 @@ func ValidateFinalVerdictJob(workflowText string) error {
 // errors/warnings report (ConsolidatedLogReportArtifactName staging
 // ConsolidatedLogReportFileName — never the diagnostics index, never any
 // other evidence), and its own verdict step still fails the REQUIRED
-// collector gate on a coverage gap.
+// collector gate on a collection/report-generation defect (2026-12-03
+// policy, run 46937940834: coverage facts are recorded evidence in the
+// report — missing log sources, findings — and are never verdict input;
+// collector DEFECTS still fail closed).
 func ValidateFailureTolerantCollector(workflowText string) error {
 	doc, err := parseWorkflow(workflowText)
 	if err != nil {

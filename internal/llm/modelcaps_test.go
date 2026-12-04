@@ -104,3 +104,59 @@ func TestNativeArchitectureSupport(t *testing.T) {
 		t.Fatal("non-llama arch must be honestly declined with a reason")
 	}
 }
+
+// TestResolveSessionContextCompositeCeiling pins the run-46937940834 §5
+// formula end to end: the effective context ceiling is the SMALLEST
+// verified applicable limit —
+//
+//	effective = min(user/configured limit, model GGUF limit,
+//	                engine limit, per-session policy)
+//
+// — verified across every binding-limit ordering. A session may never
+// advertise (or plan against) a window any authority in the chain
+// cannot serve, and the decision trail must name the binding limit.
+func TestResolveSessionContextCompositeCeiling(t *testing.T) {
+	cfg := config.Default()
+
+	// 1. The user-configured ceiling is the smallest known limit.
+	cfg.LLM.NumCtx = 2048
+	ec := ResolveSessionContext(cfg, &ModelCapabilities{ContextLength: 131072}, 65536, 0)
+	if ec.Effective != 2048 {
+		t.Fatalf("user limit must bind: effective=%d want 2048", ec.Effective)
+	}
+
+	// 2. The per-session policy is the smallest limit (a user limit set
+	//    LOWER for one conversation must be honored, never raised).
+	cfg.LLM.NumCtx = 32768
+	ec = ResolveSessionContext(cfg, &ModelCapabilities{ContextLength: 131072}, 65536, 4096)
+	if ec.Effective != 4096 || ec.SessionPolicy != 4096 || ec.Requested != 4096 {
+		t.Fatalf("session policy must bind: effective=%d policy=%d requested=%d", ec.Effective, ec.SessionPolicy, ec.Requested)
+	}
+
+	// 3. The model's GGUF training limit is the smallest limit even when
+	//    every configured authority asks for more (the never-exceed
+	//    contract of §5).
+	cfg.LLM.NumCtx = 65536
+	ec = ResolveSessionContext(cfg, &ModelCapabilities{ContextLength: 8192}, 65536, 65536)
+	if ec.Effective != 8192 || ec.ModelMax != 8192 {
+		t.Fatalf("model limit must bind: effective=%d modelMax=%d", ec.Effective, ec.ModelMax)
+	}
+	if len(ec.Reasons) == 0 {
+		t.Fatalf("the binding-limit decision must be explained: %+v", ec)
+	}
+
+	// 4. The engine's own served window is the smallest limit.
+	cfg.LLM.NumCtx = 65536
+	ec = ResolveSessionContext(cfg, &ModelCapabilities{ContextLength: 65536}, 16384, 65536)
+	if ec.Effective != 16384 || ec.EngineLimit != 16384 {
+		t.Fatalf("engine limit must bind: effective=%d engineLimit=%d", ec.Effective, ec.EngineLimit)
+	}
+
+	// 5. A session asking for MORE than the resolved chain allows is
+	//    clamped to the chain, never honored beyond it.
+	cfg.LLM.NumCtx = 4096
+	ec = ResolveSessionContext(cfg, &ModelCapabilities{ContextLength: 4096}, 4096, 1048576)
+	if ec.Effective != 4096 || ec.Requested != 1048576 {
+		t.Fatalf("an oversized session policy must clamp: effective=%d requested=%d", ec.Effective, ec.Requested)
+	}
+}

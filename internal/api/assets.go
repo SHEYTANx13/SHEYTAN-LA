@@ -67,7 +67,7 @@ func (s *Server) handleAssetsGenerate(w http.ResponseWriter, r *http.Request) {
 		brief.Palette = grounding.Palette
 	}
 
-	id, err := s.assets.Generate(r.Context(), brief, imageData)
+	id, err := s.assets.Generate(brief, imageData)
 	if err != nil {
 		writeErr(w, assetErrStatus(err), err)
 		return
@@ -147,13 +147,20 @@ func (s *Server) handleAssetsImageClear(w http.ResponseWriter, r *http.Request) 
 	writeJSON(w, map[string]bool{"cleared": true})
 }
 
-// handleAssetsJob observes one generation (GET) or deletes one finished
+// handleAssetsJob observes one generation (GET), cancels one
+// queued-or-running generation (POST .../cancel — the operator-facing
+// cancellation path, run 46937940834 fix), or deletes one finished
 // asset from the session store (DELETE — the delete option for created
 // assets, run 46208038529 work order).
 func (s *Server) handleAssetsJob(w http.ResponseWriter, r *http.Request) {
 	id := strings.TrimPrefix(r.URL.Path, "/api/assets/job/")
 	if id == "" {
 		writeErr(w, http.StatusBadRequest, errors.New("the job id is required"))
+		return
+	}
+
+	if strings.HasSuffix(id, "/cancel") {
+		s.handleAssetsJobCancel(w, r, strings.TrimSuffix(id, "/cancel"))
 		return
 	}
 
@@ -176,6 +183,22 @@ func (s *Server) handleAssetsJob(w http.ResponseWriter, r *http.Request) {
 	default:
 		writeErr(w, http.StatusMethodNotAllowed, errMethodNotAllowed())
 	}
+}
+
+// handleAssetsJobCancel cancels one queued-or-running generation
+// (POST /api/assets/job/{id}/cancel).
+func (s *Server) handleAssetsJobCancel(w http.ResponseWriter, r *http.Request, id string) {
+	if r.Method != http.MethodPost {
+		writeErr(w, http.StatusMethodNotAllowed, errMethodNotAllowed())
+		return
+	}
+
+	if err := s.assets.Cancel(id); err != nil {
+		writeErr(w, assetErrStatus(err), err)
+		return
+	}
+
+	writeJSON(w, map[string]bool{"cancelled": true})
 }
 
 // handleAssetsHistoryClear empties the session store (finished and
@@ -385,10 +408,12 @@ func (s *Server) handleAssetsEngine(w http.ResponseWriter, r *http.Request) {
 // assetErrStatus maps typed assetforge failures to transport statuses.
 func assetErrStatus(err error) int {
 	switch {
-	case errors.Is(err, assetforge.ErrNoEngine):
+	case errors.Is(err, assetforge.ErrNoEngine), errors.Is(err, assetforge.ErrEngineNotReady):
 		return http.StatusServiceUnavailable
 	case errors.Is(err, assetforge.ErrJobNotFound):
 		return http.StatusNotFound
+	case errors.Is(err, assetforge.ErrCancelled):
+		return http.StatusConflict
 	case errors.Is(err, assetforge.ErrImageTooLarge),
 		errors.Is(err, assetforge.ErrImageUndecodable),
 		errors.Is(err, assetforge.ErrEmptyPrompt),

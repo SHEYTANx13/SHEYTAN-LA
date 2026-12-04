@@ -10,7 +10,69 @@ session; rewrite this note so it stays true.
 
 ---
 
-## CURRENT HANDOFF — run 46785222957 repaired (windows TempDir-vs-open-log-sink) + the debugger toolchains shipped (2026-12-02) — supersedes all handoffs below
+## CURRENT HANDOFF — run 46937940834 work order: CI verdict policy fixed, dependencies bumped, GUI Asset Creator root-caused, engines/chat/UI surfaces upgraded (2026-12-03) — supersedes all handoffs below
+
+The decisive facts:
+
+1. **The collector's exit code answers ONE question: did collection and
+   report generation succeed for THIS run** (2026-12-03 policy, run
+   46937940834). A missing individual job log (HTTP 503 on GitHub's
+   signed-URL service — every lane in run 46937940834) is a bounded
+   transient-retry case (3 attempts, 2s/4s backoff, fresh signed URL per
+   attempt) and then a MISSING LOG SOURCES row + `coverage: INCOMPLETE`
+   in the report — NEVER a collection failure and never a verdict input.
+   Fail-closed classes are unchanged: unavailable jobs metadata,
+   non-terminal non-self job, empty/unwritable report, run-identity
+   mismatch (`verify_run_identity` in `scripts/ci/consolidate-run-log.sh`
+   checks run.json id/run_attempt against the invocation arguments).
+   Gate truth stays with `final-verdict` (`platform-build` +
+   `collect-errors` results); the verdict step is now named
+   "Collector verdict (fail the job on collection defects)" — the
+   release-contract anchors and the clause-O fixture pin the new name.
+2. **A queued assetforge generation's lifetime belongs to the SERVICE,
+   never to a caller's request context.** `Generate(brief, imageData)`
+   takes NO context (compile-level guarantee); the old
+   `Generate(ctx, ...)` threaded the HTTP handler's request context into
+   the queued job, and Go cancels that context when the handler returns —
+   every queued generation died with `Post "http://127.0.0.1:8080/...":
+   context canceled` (THE GUI Asset Creator always-error defect, run
+   46937940834 app.log evidence). The worker now also runs a readiness
+   preflight (`backend.ModelInfo(...).Loaded`) and refuses with the
+   actionable `ErrEngineNotReady` when the engine is wired but not
+   running (no model selected). Operator cancellation is the explicit
+   `Cancel(id)` path (`POST /api/assets/job/{id}/cancel`) and lands as
+   typed `ErrCancelled`, never an opaque engine error.
+3. **The chat live status renders ONLY core-published truth**: the
+   composer attaches the ONE `/ws/activity` socket per conversation
+   (run_snapshot replay + Activity frames), renders
+   phase/elapsed/cumulative response+reasoning bubbles, attributes every
+   frame by runId (a stale run can never overwrite a newer conversation),
+   closes socket+timers on terminal/session switch, and never labels an
+   idle connection "Thinking" (`CHAT_PHASE_LABEL` maps the core's
+   preparing|thinking|generating|pausing|paused|resuming phases). The 2s
+   session poll stays the fallback renderer.
+4. **Structured backend data is never dumped as inline raw JSON**
+   (§7): `renderKV` collapses object values into developer-only
+   `<details class="raw-json">` disclosures; the Engines tab renders the
+   context-cache counters as a "Cache statistics" card (binary byte
+   units via `humanBytesBin`, utilization/hit-rate percentages) plus a
+   collapsed raw-snapshot diagnostic.
+5. **Dependencies**: `github/codeql-action/init|analyze` pinned at
+   `915412ff23e8b7659517e607487dbeae018f2934` (v4.39.5 — the annotated
+   tag dereferenced via the authenticated API and cross-validated against
+   the prior v4.39.4 pin `1bd86f2fdb4b86187fa4059f16f31a3202acc9ea`);
+   `github.com/chromedp/cdproto` v0.160.13 (go.mod/go.sum, tidy clean).
+   Smart Context's ceiling formula `min(model, engine, user/session)`
+   was verified end-to-end and pinned by
+   `TestResolveSessionContextCompositeCeiling`.
+6. **Run 46785222957's TempDir lesson stands** (below): a
+   `logging.Manager` over `t.TempDir()` must be closed via `t.Cleanup`
+   registered AFTER TempDir is created (LIFO). Full contract, evidence
+   and next-run items: the delivery `notela.md`.
+
+---
+
+## Prior handoff (superseded 2026-12-03) — run 46785222957 repaired (windows TempDir-vs-open-log-sink) + the debugger toolchains shipped (2026-12-02)
 
 The decisive facts:
 

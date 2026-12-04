@@ -527,7 +527,7 @@ func TestPlatformBuildArtifactAllowlistMutations(t *testing.T) {
 	// The injection point: a step list item INSIDE the collect-errors
 	// job (after the collector step, before its verdict step) — the
 	// exact place a future "helpful" evidence upload would appear.
-	anchor := "      - name: Collector verdict (fail the job on coverage gaps)"
+	anchor := "      - name: Collector verdict (fail the job on collection defects)"
 	if !strings.Contains(workflow, anchor) {
 		t.Fatalf("injection anchor missing from the real workflow — update the mutation test")
 	}
@@ -621,7 +621,7 @@ func TestCodeQLWorkflowRejectsEvidenceUploadMutations(t *testing.T) {
 		t.Fatal("the collect-codeql-logs job must keep uploading the curated errors/warnings report (2026-11-23 policy)")
 	}
 
-	anchor := "      - name: Collector verdict (fail the job on coverage gaps)"
+	anchor := "      - name: Collector verdict (fail the job on collection defects)"
 	if !strings.Contains(codeql, anchor) {
 		t.Fatalf("injection anchor missing from the CodeQL workflow — update the mutation test")
 	}

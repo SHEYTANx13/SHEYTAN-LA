@@ -20,8 +20,8 @@ import (
 
 func validMotionSpecJSON() string {
 	return `{"width":256,"height":256,"fps":15,"frames":16,"background":"#0a0a0a","shapes":[
-		{"shape":"pentagram","color":"#c0182c","motion":"rotate","size":0.6,"speed":1.0,"phase":0.0,"envelope":"filled"},
-		{"shape":"ring","color":"#ff5533","motion":"orbit","size":0.2,"speed":2.0,"phase":1.0,"envelope":"outline"}]}`
+                {"shape":"pentagram","color":"#c0182c","motion":"rotate","size":0.6,"speed":1.0,"phase":0.0,"envelope":"filled"},
+                {"shape":"ring","color":"#ff5533","motion":"orbit","size":0.2,"speed":2.0,"phase":1.0,"envelope":"outline"}]}`
 }
 
 func TestParseMotionSpecAcceptsValidAndFillsDefaults(t *testing.T) {
@@ -156,19 +156,18 @@ func TestGenerateEnqueuesWithObservablePosition(t *testing.T) {
 	blk.answer = svgEnvelope(validSVG)
 	svc := New(func() llm.Backend { return blk })
 
-	ctx := context.Background()
-	id, err := svc.Generate(ctx, Brief{Kind: KindSVGIcon, Prompt: "first"}, nil)
+	id, err := svc.Generate(Brief{Kind: KindSVGIcon, Prompt: "first"}, nil)
 	if err != nil {
 		t.Fatalf("generate refused: %v", err)
 	}
 
 	// Three jobs on a two-worker pool: two run, ONE stays queued at
 	// position 1 (the queue is FIFO, so the queued one is the third).
-	if _, err := svc.Generate(ctx, Brief{Kind: KindSVGIcon, Prompt: "second"}, nil); err != nil {
+	if _, err := svc.Generate(Brief{Kind: KindSVGIcon, Prompt: "second"}, nil); err != nil {
 		t.Fatalf("second generate refused: %v", err)
 	}
 
-	third, err := svc.Generate(ctx, Brief{Kind: KindSVGIcon, Prompt: "third"}, nil)
+	third, err := svc.Generate(Brief{Kind: KindSVGIcon, Prompt: "third"}, nil)
 	if err != nil {
 		t.Fatalf("third generate refused: %v", err)
 	}
@@ -204,8 +203,7 @@ func TestDeleteAndClearKeepInflight(t *testing.T) {
 	blk.answer = svgEnvelope(validSVG)
 	svc := New(func() llm.Backend { return blk })
 
-	ctx := context.Background()
-	id, err := svc.Generate(ctx, Brief{Kind: KindSVGIcon, Prompt: "kept"}, nil)
+	id, err := svc.Generate(Brief{Kind: KindSVGIcon, Prompt: "kept"}, nil)
 	if err != nil {
 		t.Fatalf("generate refused: %v", err)
 	}
@@ -239,17 +237,22 @@ func TestDeleteAndClearKeepInflight(t *testing.T) {
 	}
 }
 
-// blockingBackend is a fakeBackend whose Generate blocks until released —
-// it lets the tests pin the queue's observable behavior deterministically.
+// blockingBackend is a fakeBackend whose Generate blocks until released
+// or the job's context is cancelled — it lets the tests pin the queue's
+// observable behavior deterministically AND the operator cancellation
+// path (the ctx-aware select, run 46937940834 fix).
 type blockingBackend struct {
 	fakeBackend
 	release chan struct{}
 }
 
 func (b *blockingBackend) Generate(ctx context.Context, req *llm.ChatRequest) (*llm.ChatResponse, error) {
-	<-b.release
-
-	return b.fakeBackend.Generate(ctx, req)
+	select {
+	case <-b.release:
+		return b.fakeBackend.Generate(ctx, req)
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
 }
 
 // TestQueuePositionObservable pins the full queue drain: two blocked
@@ -260,10 +263,9 @@ func TestQueuePositionObservable(t *testing.T) {
 	blk.answer = svgEnvelope(validSVG)
 	svc := New(func() llm.Backend { return blk })
 
-	ctx := context.Background()
 	ids := make([]string, 0, 4)
 	for i := 0; i < 4; i++ {
-		id, err := svc.Generate(ctx, Brief{Kind: KindSVGIcon, Prompt: "job"}, nil)
+		id, err := svc.Generate(Brief{Kind: KindSVGIcon, Prompt: "job"}, nil)
 		if err != nil {
 			t.Fatalf("generate refused: %v", err)
 		}

@@ -272,7 +272,10 @@ else
   bad "jobs API failure (rc=$rc)"
 fi
 
-# 6. terminal job endpoint 404 — MISSING LOG SOURCES + coverage INCOMPLETE -
+# 6. terminal job endpoint 404 — MISSING LOG SOURCES + coverage INCOMPLETE,
+#    collection still SUCCEEDS (2026-12-03 policy, run 46937940834): one
+#    unretrievable log is a coverage fact, never a collection failure —
+#    job conclusions come from the authoritative jobs API metadata -------
 f="$work/case6"; mkdir -p "$f"
 ids=($(mk_jobs "$f" \
   "Preflight compile gate|completed|success" \
@@ -284,12 +287,12 @@ EOF
 mk_jobcode "$f" "${ids[1]}" 404
 run_collector "$f"; rc=$?
 out="$f/SHEYTAN-LA-errors-warnings.txt"
-if [ $rc -eq 1 ] && assert_contract_shape "$out" "missing log" \
+if [ $rc -eq 0 ] && assert_contract_shape "$out" "missing log" \
   && grep -q "^MISSING LOG SOURCES" "$out" \
   && grep -q "conclusion=failure, retrieval status=" "$out" \
   && grep -q "coverage: INCOMPLETE" "$out" \
   && ! grep -q "fabricated diagnostic" "$out"; then
-  ok "clause H: missing terminal log is one MISSING LOG SOURCES row with the terminal conclusion; report written BEFORE the nonzero exit; nothing fabricated"
+  ok "clause H: missing terminal log is one MISSING LOG SOURCES row with the terminal conclusion; the report is complete and the collection SUCCEEDS (rc=0) — a coverage gap is visible evidence, never a fabricated or failing collection"
 else
   bad "missing terminal log (rc=$rc)"
 fi
@@ -393,6 +396,9 @@ else
 fi
 
 # 12. non-HTTPS redirect rejected without leaking the token -----------------
+#     (2026-12-03 policy: the refusal is a MISSING LOG SOURCES coverage
+#     fact and the collection still succeeds — the security property is
+#     that the insecure URL is never followed and never reaches the report)
 f="$work/case12"; mkdir -p "$f"
 ids=($(mk_jobs "$f" "Windows x64 (single authoritative lane)|completed|failure"))
 mk_joblog "$f" "${ids[0]}" <<'EOF'
@@ -401,12 +407,58 @@ EOF
 printf 'http://insecure.example.com/signed\n' > "$f/job-logs/${ids[0]}/location"
 run_collector "$f"; rc=$?
 out="$f/SHEYTAN-LA-errors-warnings.txt"
-if [ $rc -eq 1 ] && grep -q "redirect Location is not an https URL" "$out" \
+if [ $rc -eq 0 ] && grep -q "redirect Location is not an https URL" "$out" \
   && ! grep -q "insecure.example.com/signed" "$out" \
   && grep -q "^MISSING LOG SOURCES" "$out"; then
-  ok "non-HTTPS redirect rejected: job marked MISSING LOG SOURCES, the insecure URL never reaches the report, token never leaves the API host"
+  ok "non-HTTPS redirect rejected: job marked MISSING LOG SOURCES, the insecure URL never reaches the report, token never leaves the API host; collection still succeeds"
 else
   bad "non-HTTPS redirect (rc=$rc)"
+fi
+
+# 12b. run 46937940834 REGRESSION: every build lane green, every lane's
+#      job-log endpoint transiently 503s — the collection SUCCEEDS (rc=0),
+#      the report carries MISSING LOG SOURCES + coverage=INCOMPLETE, no
+#      error is invented, and the run's green gates are never turned red
+#      by a diagnostic-availability gap -------------------------------
+f="$work/case12b"; mkdir -p "$f"
+ids=($(mk_jobs "$f" \
+  "Platform build (windows-x64)|completed|success" \
+  "Platform build (linux-x64)|completed|success" \
+  "Platform build (android-arm64)|completed|success"
+))
+mk_jobcode "$f" "${ids[0]}" 503
+mk_jobcode "$f" "${ids[1]}" 503
+mk_jobcode "$f" "${ids[2]}" 503
+run_collector "$f"; rc=$?
+out="$f/SHEYTAN-LA-errors-warnings.txt"
+if [ $rc -eq 0 ] && assert_contract_shape "$out" "all-green 503" \
+  && grep -q "jobs failed (metadata): 0" "$out" \
+  && grep -q "^MISSING LOG SOURCES" "$out" \
+  && grep -q "signed-URL job-log download returned HTTP 503\|job-log endpoint returned HTTP 503" "$out" \
+  && grep -q "coverage: INCOMPLETE" "$out" \
+  && ! grep -q "^ERRORS" "$out"; then
+  ok "run 46937940834 regression: all lanes green + every log 503 = collection SUCCEEDS (rc=0), MISSING LOG SOURCES visible, coverage INCOMPLETE, no error fabricated, gates stay green"
+else
+  bad "all-green 503 regression (rc=$rc)"
+fi
+
+# 12c. stale/foreign run metadata — fail closed (2026-12-03 policy): the
+#      report must belong to the CURRENT run; a metadata identity mismatch
+#      is a collector hard error after the evidence is recorded ----------
+f="$work/case12c"; mkdir -p "$f"
+ids=($(mk_jobs "$f" "Preflight compile gate|completed|success"))
+mk_joblog "$f" "${ids[0]}" <<'EOF'
+2026-11-18T10:00:01.0000000Z gofmt OK
+EOF
+printf '{"id": 99999999999, "name": "SOME OTHER RUN", "run_attempt": 1}\n' > "$f/run.json"
+run_collector "$f"; rc=$?
+out="$f/SHEYTAN-LA-errors-warnings.txt"
+if [ $rc -eq 1 ] && [ -s "$out" ] \
+  && grep -q "run metadata identity mismatch" "$out" \
+  && grep -q "99999999999" "$out"; then
+  ok "stale/foreign run metadata fails closed: identity mismatch recorded in the report and the collection exits 1 (never a misleading success)"
+else
+  bad "stale run metadata (rc=$rc)"
 fi
 
 # 13. secret redaction (clause J) --------------------------------------------
@@ -566,9 +618,11 @@ grep -q 'if-no-files-found: error' "$workflow" || yml_ok=0
 grep -q 'name: SHEYTAN-LA-errors-warnings$' "$workflow" || yml_ok=0
 grep -q 'path: SHEYTAN-LA-errors-warnings.txt' "$workflow" || yml_ok=0
 grep -q 'name: Upload the errors/warnings report' "$workflow" || yml_ok=0
-# The collector's own verdict stays fail-closed and its concise status
-# goes to the Actions step summary (local, not an artifact).
-grep -q 'Collector verdict (fail the job on coverage gaps)' "$workflow" || yml_ok=0
+# The collector's own verdict stays fail-closed on collection defects and
+# its concise status goes to the Actions step summary (local, not an
+# artifact). 2026-12-03 policy (run 46937940834): the verdict step no
+# longer treats coverage facts as failures — the step name says so.
+grep -q 'Collector verdict (fail the job on collection defects)' "$workflow" || yml_ok=0
 grep -q 'GITHUB_STEP_SUMMARY' "$workflow" || yml_ok=0
 # Consolidation topology: each of the FIVE matrix targets defined EXACTLY
 # ONCE in the single matrix.include list (the successor of the five

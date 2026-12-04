@@ -79,6 +79,12 @@
         <div class="card chat-main">
           <div class="card-head"><h2 id="chat-title">Conversation</h2><span class="badge" id="chat-session-badge"></span></div>
           <div class="chat-log" id="chat-log" aria-live="polite"></div>
+          <div class="chat-status" id="chat-status" hidden role="status" aria-live="polite">
+            <span class="chat-status-dot" aria-hidden="true"></span>
+            <span class="chat-status-text" id="chat-status-text"></span>
+            <span class="chat-status-elapsed mono" id="chat-status-elapsed"></span>
+            <button class="btn chat-status-stop" id="chat-status-stop" type="button" hidden>Stop</button>
+          </div>
           <form class="composer" id="composer" autocomplete="off">
             <div class="attach-strip" id="attach-strip" hidden aria-live="polite"></div>
             <label class="visually-hidden" for="composer-input">Message</label>
@@ -286,6 +292,7 @@
           <div class="asset-image-preview" id="asset-image-preview" hidden><img alt="Reference picture preview" id="asset-image-thumb"></div>
           <div class="btnrow">
             <button class="btn primary asset-generate" id="asset-generate" type="button">Create asset</button>
+            <button class="btn danger asset-cancel" id="asset-cancel" type="button" hidden>Cancel</button>
             <span class="muted" id="asset-note" role="status" aria-live="polite"></span>
           </div>
         </div>

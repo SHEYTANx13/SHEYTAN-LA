@@ -112,6 +112,21 @@ function humanBytes(n) {
   return v.toFixed(digits) + " " + units[u];
 }
 
+/* Binary byte units (B/KiB/MiB/GiB) for capacity and occupancy facts —
+   the cache statistics presentation (run 46937940834 work order §7). */
+function humanBytesBin(n) {
+  if (!Number.isFinite(n) || n < 0) return "0 B";
+  const units = ["B", "KiB", "MiB", "GiB", "TiB"];
+  let v = n;
+  let u = 0;
+  while (v >= 1024 && u < units.length - 1) {
+    v /= 1024;
+    u += 1;
+  }
+  const digits = v >= 100 || u === 0 ? 0 : v >= 10 ? 1 : 2;
+  return v.toFixed(digits) + " " + units[u];
+}
+
 function when(t) {
   if (!t) return "";
   const d = new Date(t);
@@ -255,7 +270,11 @@ async function api(path, options) {
   return data;
 }
 
-/* Defensive key/value rendering for endpoints whose shape may grow. */
+/* Defensive key/value rendering for endpoints whose shape may grow.
+   Structured values are NEVER dumped as inline raw JSON into the ordinary
+   view (run 46937940834 work order §7): each one collapses into a
+   developer-only <details> disclosure carrying the pretty-printed JSON —
+   every fact stays reachable, nothing technical clutters the surface. */
 function renderKV(host, data, skipKeys) {
   host.textContent = "";
   const skip = new Set(skipKeys || []);
@@ -269,12 +288,59 @@ function renderKV(host, data, skipKeys) {
   }
   for (const [k, v] of Object.entries(data)) {
     if (skip.has(k)) continue;
+    if (v !== null && typeof v === "object") {
+      const details = document.createElement("details");
+      details.className = "raw-json";
+      details.appendChild(el("summary", "k", k));
+      const pre = document.createElement("pre");
+      pre.className = "mono";
+      pre.textContent = JSON.stringify(v, null, 2);
+      details.appendChild(pre);
+      host.appendChild(details);
+      continue;
+    }
     const row = el("div", "kv");
     row.appendChild(el("span", "k", k));
-    const val = el("span", "v mono", typeof v === "object" ? JSON.stringify(v) : String(v));
-    row.appendChild(val);
+    row.appendChild(el("span", "v mono", String(v)));
     host.appendChild(row);
   }
+}
+
+/* Cache Statistics: the context-cache counters rendered as readable
+   data rows with binary byte units and correct percentages (run
+   46937940834 work order §7 — the raw {"entries":0,...} object is no
+   longer acceptable UI). Missing or invalid fields degrade to an em
+   dash; the card only renders when the core actually published the
+   block. */
+function renderCacheStats(host, stats) {
+  if (!host || !stats || typeof stats !== "object" || Array.isArray(stats)) return false;
+  const num = (v) => (Number.isFinite(Number(v)) ? Number(v).toLocaleString() : "—");
+  const bytes = (v) => (Number.isFinite(Number(v)) && Number(v) >= 0 ? humanBytesBin(Number(v)) : "—");
+  const pct = (ratio) => (Number.isFinite(ratio) ? Math.round(ratio * 100) + "%" : "—");
+  const used = Number(stats.bytes);
+  const cap = Number(stats.maxBytes);
+
+  const card = el("div", "gpu-card cache-stats-card");
+  card.appendChild(el("div", "gpu-name", "Cache statistics"));
+  const put = (k, v) => {
+    const row = el("div", "kv");
+    row.appendChild(el("span", "k", k));
+    row.appendChild(el("span", "v mono", v));
+    card.appendChild(row);
+  };
+  put("Cache entries", num(stats.entries));
+  put("Memory used", bytes(stats.bytes));
+  put("Maximum capacity", bytes(stats.maxBytes));
+  put("Cache utilization", cap > 0 && used >= 0 ? pct(used / cap) : "—");
+  put("Cache hits", num(stats.hits));
+  put("Cache misses", num(stats.misses));
+  put("Evictions", num(stats.evictions));
+  put("Insertions", num(stats.inserts));
+  put("Coalesced requests", num(stats.coalesced));
+  put("Oversized requests rejected", num(stats.oversizedRejected));
+  put("Hit rate", pct(Number(stats.hitRatio)));
+  host.appendChild(card);
+  return true;
 }
 
 function badge(text, kind) {
@@ -623,6 +689,8 @@ async function loadSessions() {
 
 async function openSession(id) {
   currentSession = id;
+  closeChatSocket(); // a session switch must never leave a live run's frames writing into the old view
+  hideChatStatus();
   const log = $("#chat-log");
   const titleEl = $("#chat-title");
   const badgeEl = $("#chat-session-badge");
@@ -686,6 +754,13 @@ async function setupComposer() {
       pendingAttachments = [];
       renderAttachStrip();
       if (res && res.sessionId) currentSession = res.sessionId;
+      // Live status (§4): attach the ONE authoritative activity socket for
+      // this conversation the moment the run is accepted. The 2s settle
+      // poll below stays as the FALLBACK renderer for persisted messages
+      // when WebSocket delivery is unavailable.
+      const runId = res && (res.runId || res.runID) ? (res.runId || res.runID) : "";
+      showChatStatus("Preparing request…", { stoppable: true });
+      openChatSocket(currentSession, runId);
       notify("ok", "run " + (res && res.runId ? res.runId : "") + " " + (res && res.state ? res.state : "accepted"));
       let polls = 0;
       const watch = window.setInterval(async () => {
@@ -706,11 +781,26 @@ async function setupComposer() {
       form.requestSubmit();
     }
   });
+  const stopBtn = $("#chat-status-stop");
+  if (stopBtn) {
+    stopBtn.addEventListener("click", async () => {
+      if (!currentSession) return;
+      try {
+        await api("/api/abort", { method: "POST", body: { sessionId: currentSession } });
+        showChatStatus("Cancelling…", { error: false });
+      } catch (err) {
+        notify("danger", "cancel failed: " + err.message);
+      }
+    });
+  }
   if (newBtn) {
     newBtn.addEventListener("click", async () => {
       try {
         const created = await api("/api/sessions", { method: "POST", body: {} });
         currentSession = created && created.id ? created.id : "";
+        closeChatSocket(); // a new conversation owns a fresh socket lifecycle
+        hideChatStatus();
+        clearChatLiveBubbles();
         const log = $("#chat-log");
         if (log) log.textContent = "";
         const titleEl = $("#chat-title");
@@ -729,6 +819,9 @@ async function openSessionQuiet(id) {
   const s = await api("/api/sessions/" + encodeURIComponent(id));
   const log = $("#chat-log");
   if (!log) return;
+  // Preserve the in-flight live bubbles (§4): the settle re-render must
+  // not flicker away the streamed answer while the run is still active.
+  const liveNodes = Array.from(log.querySelectorAll("[data-live]"));
   const msgs = Array.isArray(s.messages) ? s.messages : [];
   log.textContent = "";
   for (const m of msgs) {
@@ -738,7 +831,222 @@ async function openSessionQuiet(id) {
     div.appendChild(el("span", null, m.content || ""));
     log.appendChild(div);
   }
+  for (const n of liveNodes) log.appendChild(n);
   log.scrollTop = log.scrollHeight;
+}
+
+/* --- live run status (run 46937940834 work order §4) ------------------- */
+/* The authoritative lifecycle lives in the core (runstate.go): every run
+   publishes phase + cumulative response/reasoning snapshots over the
+   /ws/activity hub with a run_snapshot replay on attach. This surface
+   RENDERS that truth — it never invents a state: an idle connection is
+   reported as preparing/waiting, never "Thinking", until real
+   generation activity arrives. Frames are attributed by runId so an
+   older run's late events can never overwrite a newer conversation's
+   status, and every socket/timer is closed on terminal + session switch
+   (no leaked listeners, no indefinite spinner). */
+
+let chatWS = null;
+let chatRunId = "";
+let chatElapsedTimer = null;
+let chatStartedAtMs = 0;
+
+const CHAT_PHASE_LABEL = {
+  preparing: "Preparing context…",
+  thinking: "Thinking…",
+  generating: "Generating…",
+  pausing: "Pausing…",
+  paused: "Paused — the run is editable in the Agent tab",
+  resuming: "Resuming…",
+};
+
+function chatStatusHosts() {
+  return {
+    strip: $("#chat-status"),
+    text: $("#chat-status-text"),
+    elapsed: $("#chat-status-elapsed"),
+    stop: $("#chat-status-stop"),
+    log: $("#chat-log"),
+  };
+}
+
+function showChatStatus(label, opts) {
+  const o = opts || {};
+  const h = chatStatusHosts();
+  if (!h.strip || !h.text) return;
+  h.strip.hidden = false;
+  h.strip.classList.toggle("chat-status-error", !!o.error);
+  h.text.textContent = label;
+  if (h.stop) h.stop.hidden = !o.stoppable;
+  if (o.startedAtMs && Number.isFinite(o.startedAtMs)) {
+    chatStartedAtMs = o.startedAtMs;
+    if (!chatElapsedTimer) {
+      const tick = () => {
+        if (!chatStartedAtMs) return;
+        const secs = Math.max(0, Math.floor((Date.now() - chatStartedAtMs) / 1000));
+        if (h.elapsed) h.elapsed.textContent = secs >= 60 ? Math.floor(secs / 60) + "m " + (secs % 60) + "s" : secs + "s";
+      };
+      tick();
+      chatElapsedTimer = window.setInterval(tick, 500);
+    }
+  }
+}
+
+function hideChatStatus() {
+  const h = chatStatusHosts();
+  if (h.strip) h.strip.hidden = true;
+  if (h.elapsed) h.elapsed.textContent = "";
+  if (chatElapsedTimer) {
+    window.clearInterval(chatElapsedTimer);
+    chatElapsedTimer = null;
+  }
+  chatStartedAtMs = 0;
+}
+
+/* The live answer bubble: one cumulative-snapshot message rendered in
+   place (idempotent — snapshots are cumulative by contract). The muted
+   reasoning line only appears when the backend actually streams
+   reasoning captions. */
+function upsertChatLiveBubble(kind, text) {
+  const h = chatStatusHosts();
+  if (!h.log || !text) return;
+  let bubble = h.log.querySelector('[data-live="' + kind + '"]');
+  if (!bubble) {
+    bubble = el("div", "msg core" + (kind === "reasoning" ? " live-reasoning" : ""));
+    bubble.setAttribute("data-live", kind);
+    bubble.appendChild(el("span", "who", kind === "reasoning" ? "reasoning" : "core"));
+    const body = el("span", null, text);
+    bubble.appendChild(body);
+    h.log.appendChild(bubble);
+  } else {
+    const body = bubble.querySelector("span:last-child");
+    if (body) body.textContent = text;
+  }
+  h.log.scrollTop = h.log.scrollHeight;
+}
+
+function clearChatLiveBubbles() {
+  const h = chatStatusHosts();
+  if (!h.log) return;
+  h.log.querySelectorAll('[data-live]').forEach((n) => n.remove());
+}
+
+function settleChatRun(outcome) {
+  const h = chatStatusHosts();
+  if (h.text) {
+    if (outcome === "done") h.text.textContent = "Completed";
+    else if (outcome === "aborted") h.text.textContent = "Cancelled";
+    else if (outcome === "error") h.text.textContent = "Failed — see the message below";
+  }
+  if (h.stop) h.stop.hidden = true;
+  if (chatElapsedTimer) {
+    window.clearInterval(chatElapsedTimer);
+    chatElapsedTimer = null;
+  }
+  // The persisted messages land via the settle refresh; keep the strip
+  // visible for a moment so the outcome is readable, then hide it.
+  window.setTimeout(() => {
+    if (chatWS === null) hideChatStatus();
+  }, 2500);
+}
+
+function closeChatSocket() {
+  if (chatWS) {
+    const sock = chatWS;
+    chatWS = null;
+    try { sock.close(); } catch (err) { /* already closing */ }
+  }
+  chatRunId = "";
+  if (chatElapsedTimer) {
+    window.clearInterval(chatElapsedTimer);
+    chatElapsedTimer = null;
+  }
+  chatStartedAtMs = 0;
+}
+
+/* ONE socket per conversation, attached when a run is accepted. Frame
+   attribution: only frames stamped with THIS run's id (or unattributed
+   frames before the first snapshot) may touch the status surface. */
+function openChatSocket(sessionId, runId) {
+  closeChatSocket();
+  chatRunId = runId || "";
+  if (!window.WebSocket) return;
+  const proto = window.location.protocol === "https:" ? "wss://" : "ws://";
+  let sock;
+  try {
+    sock = new WebSocket(proto + window.location.host + "/ws/activity?sessionId=" + encodeURIComponent(sessionId));
+  } catch (err) {
+    return; // the 2s session poll stays the fallback
+  }
+  chatWS = sock;
+
+  const mine = (frameRunId) => !frameRunId || !chatRunId || frameRunId === chatRunId;
+
+  sock.onmessage = (m) => {
+    let frame = null;
+    try { frame = JSON.parse(m.data); } catch (err) { return; }
+    if (!frame || chatWS !== sock) return;
+
+    switch (frame.type) {
+      case "run_snapshot": {
+        if (!mine(frame.runId)) return;
+        if (frame.startedAt) {
+          const t = new Date(frame.startedAt).getTime();
+          showChatStatus(CHAT_PHASE_LABEL[frame.phase] || "Working…", { startedAtMs: Number.isFinite(t) ? t : 0, stoppable: !!frame.running });
+        } else {
+          showChatStatus(CHAT_PHASE_LABEL[frame.phase] || "Working…", { stoppable: !!frame.running });
+        }
+        if (frame.latestReasoning) upsertChatLiveBubble("reasoning", frame.latestReasoning);
+        if (frame.latestResponse) upsertChatLiveBubble("response", frame.latestResponse);
+        if (!frame.running) settleChatRun(frame.terminalOutcome || "done");
+        break;
+      }
+      case "idle": {
+        settleChatRun(frame.lastRun && frame.lastRun.outcome ? frame.lastRun.outcome : "done");
+        clearChatLiveBubbles();
+        closeChatSocket();
+        if (currentSession) openSessionQuiet(currentSession).catch(() => {});
+        break;
+      }
+      default: {
+        // Live activity events (raw Activity frames: type/caption/runId).
+        if (!mine(frame.runId)) return;
+        switch (frame.type) {
+          case "thinking":
+          case "reasoning":
+            showChatStatus("Thinking…", { stoppable: true });
+            if (frame.caption) upsertChatLiveBubble("reasoning", frame.caption);
+            break;
+          case "tool_start":
+            showChatStatus("Executing tool" + (frame.caption ? ": " + frame.caption : "…"), { stoppable: true });
+            break;
+          case "tool_end":
+            showChatStatus("Generating…", { stoppable: true });
+            break;
+          case "response":
+            showChatStatus("Generating…", { stoppable: true });
+            if (frame.caption) upsertChatLiveBubble("response", frame.caption);
+            break;
+          case "error":
+            showChatStatus("Failed: " + (frame.caption || "the run reported an error"), { error: true });
+            break;
+          case "done":
+            settleChatRun("done");
+            break;
+          default:
+            break; // plan/other captions never fabricate a state
+        }
+      }
+    }
+  };
+
+  sock.onerror = () => { /* the session poll remains the fallback */ };
+  sock.onclose = () => {
+    if (chatWS === sock) {
+      chatWS = null;
+      chatRunId = "";
+    }
+  };
 }
 
 /* --- agent ----------------------------------------------------------- */
@@ -1146,7 +1454,23 @@ async function loadEngines() {
     const engine = await api("/api/engine", { quiet: true });
     const llama = await api("/api/llama", { quiet: true }).catch(() => null);
     host.textContent = "";
-    renderKV(host, Object.assign({}, engine, llama || {}));
+    const merged = Object.assign({}, engine, llama || {});
+    // The context-cache counters are a first-class card with readable
+    // data rows (§7) — never a raw JSON object inside the key/value list.
+    const cacheStats = merged.cacheStats;
+    delete merged.cacheStats;
+    renderCacheStats(host, cacheStats);
+    renderKV(host, merged);
+    // Developer-only expandable diagnostic: the complete raw snapshot,
+    // collapsed by default (the ordinary surface stays human-readable).
+    const details = document.createElement("details");
+    details.className = "raw-json";
+    details.appendChild(el("summary", "k", "raw engine snapshot (developer diagnostics)"));
+    const pre = document.createElement("pre");
+    pre.className = "mono";
+    pre.textContent = JSON.stringify(engine, null, 2);
+    details.appendChild(pre);
+    host.appendChild(details);
   } catch (err) {
     host.textContent = "";
     host.appendChild(el("span", "muted", "engine status unavailable"));

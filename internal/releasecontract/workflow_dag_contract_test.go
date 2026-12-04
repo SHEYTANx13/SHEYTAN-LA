@@ -110,8 +110,8 @@ func TestRedPlatformBuildKeepsCollectorRunning(t *testing.T) {
 }
 
 // TestRedCollectorCannotHideGreenMatrix is the second mandatory fixture:
-// platform-build green, the collector RED (a coverage gap) — the final
-// verdict is FAILURE. The collector is a REQUIRED gate in the verdict
+// platform-build green, the collector RED (a collection defect) — the
+// final verdict is FAILURE. The collector is a REQUIRED gate in the verdict
 // loop: report-generation success can never override a failed gate, and
 // a collector failure can never be waved through either.
 func TestRedCollectorCannotHideGreenMatrix(t *testing.T) {
@@ -129,7 +129,7 @@ func TestRedCollectorCannotHideGreenMatrix(t *testing.T) {
 		t.Fatalf("platform-build must stay green in this fixture, got %q", outcomes[PlatformBuildJobKey])
 	}
 	if !verdictFails(outcomes) {
-		t.Fatalf("final verdict must be FAILURE when the collector reported a coverage gap: %+v", outcomes)
+		t.Fatalf("final verdict must be FAILURE when the collector reported a collection defect: %+v", outcomes)
 	}
 }
 

@@ -62,9 +62,16 @@
 #     Cancelled terminal jobs are represented distinctly (conclusion
 #     recorded, never folded into failure). Missing terminal job log ->
 #     one MISSING LOG SOURCES row and state coverage=INCOMPLETE.
-#   - A red or cancelled upstream run is NOT a collector failure; a
-#     terminal job whose log endpoint fails IS (fail closed: the report
-#     is always written first, the verdict exits nonzero after).
+#   - A red or cancelled upstream run is NOT a collector failure; nor is
+#     an individual terminal job whose log endpoint fails (2026-12-03
+#     policy, run 46937940834): after a BOUNDED transient-retry window
+#     (HTTP 429/5xx/transport, 3 attempts) the job lands as a MISSING
+#     LOG SOURCES row and the collection still succeeds — job conclusions
+#     come from the authoritative jobs API metadata, so gate truth never
+#     depended on log text. The collection FAILS CLOSED only on collector
+#     defects: unavailable jobs metadata, a non-self job that never went
+#     terminal, an empty/unwritable report, or a run-identity mismatch.
+#     The report is always written first, the verdict exits after.
 #   - Signed-URL token isolation: the bearer token is sent ONLY to the
 #     API host on the job-log header-capture request. The redirect's
 #     Location must be an https URL; the signed URL is fetched by a
@@ -388,10 +395,30 @@ if [ -z "$FIXTURE_DIR" ] && [ -z "$TOKEN" ]; then
 fi
 
 # --- 1. run metadata (best effort provenance) ---------------------------
+# Run-identity verification (2026-12-03 policy): whenever run metadata IS
+# available, its id/run_attempt MUST match the collector's invocation
+# arguments — a mismatch proves the data belongs to a different run or
+# attempt (stale/foreign data) and the collection fails closed instead of
+# writing a report that could be mistaken for this run's diagnosis.
+verify_run_identity() {  # $1 = run.json path
+  local meta_id="" meta_attempt=""
+  meta_id="$(timeout 10 jq -r '.id // ""' "$1" 2>/dev/null || true)"
+  meta_attempt="$(timeout 10 jq -r '.run_attempt // ""' "$1" 2>/dev/null || true)"
+  if [ -n "$meta_id" ] && [ "$meta_id" != "null" ] && [ "$meta_id" != "$RUN_ID" ]; then
+    hard_fail "run metadata identity mismatch: metadata reports run id $meta_id but the collector was invoked for run $RUN_ID — refusing to write a report bound to foreign or stale run data"
+    return 1
+  fi
+  if [ -n "$meta_attempt" ] && [ "$meta_attempt" != "null" ] && [ "$meta_attempt" != "$ATTEMPT" ]; then
+    hard_fail "run metadata attempt mismatch: metadata reports attempt $meta_attempt but the collector was invoked for attempt $ATTEMPT — refusing to mix previous-run data into this report"
+    return 1
+  fi
+  return 0
+}
 RUN_NAME=""; META_OK=0
 if [ -n "$FIXTURE_DIR" ] && [ -f "$FIXTURE_DIR/run.json" ]; then
   RUN_NAME="$(timeout 10 jq -r '.name // ""' "$FIXTURE_DIR/run.json" 2>/dev/null || true)"
   META_OK=1
+  verify_run_identity "$FIXTURE_DIR/run.json" || true
   diag "run metadata loaded from fixture"
 elif [ -n "$FIXTURE_DIR" ]; then
   diag "run metadata unavailable (no run.json in fixture) — provenance falls back to collector arguments"
@@ -400,7 +427,8 @@ else
   if [ "$code" = "200" ] && timeout 10 jq -e '.id' "$WORK/run.json" >/dev/null 2>&1; then
     RUN_NAME="$(timeout 10 jq -r '.name // ""' "$WORK/run.json")"
     META_OK=1
-    diag "run metadata fetched (HTTP 200)"
+    verify_run_identity "$WORK/run.json" || true
+    diag "run metadata fetched (HTTP 200, run-identity verified against the collector's invocation arguments)"
   else
     diag "run metadata unavailable (HTTP $code) — provenance falls back to collector arguments"
   fi
@@ -442,10 +470,18 @@ diag "jobs metadata: $pages page(s) fetched, $TOTAL_JOBS job(s)"
 #                  credentials on the signed fetch).
 # skipped       -> SKIPPED: no fetch, no log, never "missing".
 # not terminal  -> IN_PROGRESS (SELF for the collector's own job).
-# endpoint fail -> MISSING LOG SOURCE for that job; everything else is
-#                  still captured and the report is still written.
+# endpoint fail -> one bounded transient-retry window (HTTP 429/5xx and
+#                  transport errors; run 46937940834: GitHub's signed-URL
+#                  download service intermittently returned HTTP 503 for
+#                  every lane, sinking an ALL-GREEN run), then a MISSING
+#                  LOG SOURCE row for that job. A missing individual log
+#                  is a COVERAGE FACT recorded in the report — it is never
+#                  fabricated, and it no longer fails the collection:
+#                  job conclusions come from the authoritative jobs API
+#                  metadata, so gate truth never depended on the logs.
 capture_job_log() {  # $1 = job id; on success writes $2 = log file; echoes "" on success, "MISSING:<reason>" otherwise
   local jid="$1" outfile="$2" d="" code="" location="" bcode="" body=""
+  local try=1 max_tries=3 backoff=2
   if [ -n "$FIXTURE_DIR" ]; then
     d="$FIXTURE_DIR/job-logs/$jid"
     if [ -f "$d/code" ]; then
@@ -481,16 +517,33 @@ capture_job_log() {  # $1 = job id; on success writes $2 = log file; echoes "" o
     fi
   else
     headers="$WORK/headers-$jid.txt"
-    code="$(curl -sS -m 60 -D "$headers" -o /dev/null -w '%{http_code}' \
-      -H "Authorization: Bearer $TOKEN" \
-      -H "Accept: application/vnd.github+json" \
-      -H "X-GitHub-Api-Version: 2022-11-28" \
-      "$API/repos/$REPO/actions/jobs/$jid/logs")" \
-      || { echo "MISSING:job-log request failed (curl transport error)"; return 0; }
-    if [ "$code" != "302" ] && [ "$code" != "200" ]; then
-      echo "MISSING:job-log endpoint returned HTTP $code"
-      return 0
-    fi
+    # Bounded transient-failure retry (run 46937940834): GitHub's job-log
+    # endpoint and its signed-URL download service intermittently return
+    # HTTP 503 (and, more rarely, 429/5xx). Each attempt RE-REQUESTS the
+    # endpoint so a fresh signed URL is validated every time. The window
+    # is bounded (3 attempts, 2s/4s backoff) — a permanent failure still
+    # lands as a MISSING LOG SOURCES row after ~6s of backoff, never a
+    # retry storm, and the report is written either way.
+    while :; do
+      code="$(curl -sS -m 60 -D "$headers" -o /dev/null -w '%{http_code}' \
+        -H "Authorization: Bearer $TOKEN" \
+        -H "Accept: application/vnd.github+json" \
+        -H "X-GitHub-Api-Version: 2022-11-28" \
+        "$API/repos/$REPO/actions/jobs/$jid/logs")" || code="000"
+      case "$code" in
+        302|200) break ;;
+        000|429|500|502|503|504)
+          if [ "$try" -lt "$max_tries" ]; then
+            diag "job $jid: transient job-log endpoint failure (HTTP $code, attempt $try/$max_tries) — retrying in ${backoff}s"
+            sleep "$backoff"; backoff=$((backoff * 2)); try=$((try + 1)); continue
+          fi
+          echo "MISSING:job-log endpoint returned HTTP $code (transient retry exhausted after $max_tries attempts)"
+          return 0 ;;
+        *)
+          echo "MISSING:job-log endpoint returned HTTP $code"
+          return 0 ;;
+      esac
+    done
     location="$(awk 'tolower($1)=="location:" {sub(/^[^:]*:[ \t]*/,""); gsub(/\r$/,""); print; exit}' "$headers")"
     if [ -z "$location" ]; then
       echo "MISSING:job-log redirect did not carry a Location header"
@@ -501,10 +554,24 @@ capture_job_log() {  # $1 = job id; on success writes $2 = log file; echoes "" o
       return 0
     fi
     diag "signed redirect validated (https); fetching job log WITHOUT credentials"
-    bcode="$(curl -sS -m 600 --max-filesize "$JOBLOG_MAX_BYTES" -o "$outfile" \
-      -w '%{http_code}' "$location")" \
-      || { echo "MISSING:signed-URL job-log download failed (curl transport error or size cap exceeded)"; return 0; }
-    [ "$bcode" = "200" ] || { echo "MISSING:signed-URL job-log download returned HTTP $bcode"; return 0; }
+    try=1; backoff=2
+    while :; do
+      bcode="$(curl -sS -m 600 --max-filesize "$JOBLOG_MAX_BYTES" -o "$outfile" \
+        -w '%{http_code}' "$location")" || bcode="000"
+      case "$bcode" in
+        200) break ;;
+        000|429|500|502|503|504)
+          if [ "$try" -lt "$max_tries" ]; then
+            diag "job $jid: transient signed-URL download failure (HTTP $bcode, attempt $try/$max_tries) — retrying in ${backoff}s"
+            sleep "$backoff"; backoff=$((backoff * 2)); try=$((try + 1)); continue
+          fi
+          echo "MISSING:signed-URL job-log download returned HTTP $bcode (transient retry exhausted after $max_tries attempts)"
+          return 0 ;;
+        *)
+          echo "MISSING:signed-URL job-log download returned HTTP $bcode"
+          return 0 ;;
+      esac
+    done
     [ -s "$outfile" ] || { echo "MISSING:downloaded job log is empty"; return 0; }
   fi
   return 0
@@ -1244,12 +1311,32 @@ if [ -n "$JSON_OUT" ]; then
 fi
 
 # --- verdict --------------------------------------------------------------
+# The exit code answers ONE question: did collection and report generation
+# succeed for THIS run (2026-12-03 policy, run 46937940834 root cause)?
+#   FAIL (exit 1): a collector hard error (metadata unavailable, empty/
+#     unwritable report, identity mismatch, invariant violation) or a
+#     non-self job that never reached a terminal state (gate truth
+#     unverifiable) — fail closed, the run must stay red.
+#   OK (exit 0): the report exists, belongs to the verified current run,
+#     and every job is accounted — INCLUDING runs where individual job
+#     logs could not be retrieved (MISSING > 0). A missing individual log
+#     is a coverage FACT recorded in MISSING LOG SOURCES + coverage:
+#     INCOMPLETE, never a fabrication and never a collection failure: job
+#     conclusions come from the authoritative jobs API, so the report's
+#     diagnosis and the final verdict never depended on log text. The
+#     existence of findings (errors/warnings) in the report likewise never
+#     fails the collection — diagnostics are evidence, not verdicts.
 # SELF never fails: the collector's own job cannot be terminal while the
-# collector runs. Everything else keeps the strict fail-closed semantics.
-if [ "$HARD_ERROR" -ne 0 ] || [ "$MISSING" -gt 0 ] || [ "$IN_PROGRESS" -gt 0 ]; then
+# collector runs.
+if [ "$HARD_ERROR" -ne 0 ] || [ "$IN_PROGRESS" -gt 0 ]; then
   diag "verdict: FAIL (hard_error=$HARD_ERROR, missing=$MISSING, in_progress=$IN_PROGRESS, self=$SELF_IN_PROGRESS, captured=$CAPTURED, never_started=$NEVER_STARTED)"
-  echo "consolidate-run-log: INCOMPLETE report written to $OUT (hard_error=$HARD_ERROR missing=$MISSING in_progress=$IN_PROGRESS self=$SELF_IN_PROGRESS captured=$CAPTURED)" >&2
+  echo "consolidate-run-log: collection FAILED (hard_error=$HARD_ERROR missing=$MISSING in_progress=$IN_PROGRESS self=$SELF_IN_PROGRESS captured=$CAPTURED) — report written to $OUT" >&2
   exit 1
+fi
+if [ "$MISSING" -gt 0 ]; then
+  diag "verdict: OK with incomplete log coverage (captured=$CAPTURED, missing=$MISSING, never_started=$NEVER_STARTED, self=$SELF_IN_PROGRESS)"
+  echo "consolidate-run-log: collection succeeded with INCOMPLETE log coverage (captured=$CAPTURED missing=$MISSING — see MISSING LOG SOURCES in $OUT; job conclusions remain metadata-authoritative)" >&2
+  exit 0
 fi
 diag "verdict: OK (captured=$CAPTURED, never_started=$NEVER_STARTED, self=$SELF_IN_PROGRESS)"
 echo "consolidate-run-log: complete report ($CAPTURED jobs captured, $SELF_IN_PROGRESS self) -> $OUT"

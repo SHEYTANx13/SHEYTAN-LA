@@ -12,8 +12,13 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+  /* Density fix (run 46937940834 work order §6): the conversation is the
+     default surface — a fixed 480px log left tall windows half-empty
+     while forcing early scrolling. The log grows with the viewport
+     (bounded so it never swallows the composer on short windows);
+     scrolling and overflow behavior are unchanged. */
   min-height: 240px;
-  max-height: 480px;
+  max-height: clamp(320px, 52vh, 760px);
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;

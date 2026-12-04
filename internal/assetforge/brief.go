@@ -127,7 +127,9 @@ var (
 	ErrUnsafeSVG        = errors.New("assetforge: the SVG was refused by the safety review")
 	ErrBadSceneSpec     = errors.New("assetforge: the 3D scene spec failed validation")
 	ErrNoEngine         = errors.New("assetforge: no generation engine is wired in this process")
+	ErrEngineNotReady   = errors.New("assetforge: the generation engine is not running (no model selected or the engine is stopped) — select a model and start the engine, then retry")
 	ErrEngineFailed     = errors.New("assetforge: the generation engine failed")
+	ErrCancelled        = errors.New("assetforge: the generation was cancelled")
 	ErrQueueFull        = errors.New("assetforge: the generation queue is full — wait for a running job to finish")
 )
 

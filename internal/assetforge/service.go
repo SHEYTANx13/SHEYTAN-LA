@@ -74,10 +74,23 @@ type Service struct {
 	queue   chan queuedJob
 	imageMu sync.Mutex
 	image   *ImageInfo
+
+	// cancels holds the per-job cancel func from ENQUEUE until the job
+	// reaches a terminal state (run 46937940834 fix): a generation's
+	// lifetime belongs to the SERVICE, never to the caller's request
+	// context — the HTTP handler that enqueued the job returns
+	// immediately, and Go cancels a request context the moment its
+	// handler returns. Binding the queued work to that context killed
+	// every queued generation with "context canceled" (the GUI Asset
+	// Creator always-error defect). Cancelling is now an explicit
+	// operator action via Cancel(id).
+	cancels map[string]context.CancelFunc
 }
 
 // queuedJob is one pending generation traveling through the queue (the
 // full closure the worker needs — nothing is re-read from the request).
+// ctx is the SERVICE-OWNED cancellable context created at enqueue time —
+// deliberately NOT a caller/request context.
 type queuedJob struct {
 	ctx       context.Context
 	id        string
@@ -91,9 +104,10 @@ type queuedJob struct {
 // generation work; exactly WorkerPoolSize of them, forever).
 func New(engine EngineProvider) *Service {
 	s := &Service{
-		jobs:   make(map[string]*Job, maxHistory),
-		engine: engine,
-		queue:  make(chan queuedJob, QueueDepth),
+		jobs:    make(map[string]*Job, maxHistory),
+		engine:  engine,
+		queue:   make(chan queuedJob, QueueDepth),
+		cancels: make(map[string]context.CancelFunc),
 	}
 
 	for i := 0; i < WorkerPoolSize; i++ {
@@ -140,7 +154,13 @@ func (s *Service) ImageReference() *ImageInfo {
 // Generate enqueues ONE bounded generation and returns its job id. The
 // job moves queued → running → done | failed and is observable via Job;
 // its queue position is part of the observable state.
-func (s *Service) Generate(ctx context.Context, brief Brief, imageData []byte) (string, error) {
+//
+// Deliberately NO context parameter (run 46937940834 root cause): the
+// generation is QUEUED work whose lifetime the service owns — a caller's
+// request context dies when the HTTP handler returns (long before a
+// worker picks the job), so threading one in would cancel every queued
+// generation. Cancellation is the explicit Cancel(id) path.
+func (s *Service) Generate(brief Brief, imageData []byte) (string, error) {
 	if err := brief.validate(); err != nil {
 		return "", err
 	}
@@ -156,6 +176,11 @@ func (s *Service) Generate(ctx context.Context, brief Brief, imageData []byte) (
 		brief.Palette = ref.Palette
 	}
 
+	// The job's context is created HERE, owned by the service, and its
+	// cancel func stays reachable for Cancel(id) until the job is
+	// terminal — the enqueue caller's context (if any) is irrelevant.
+	jobCtx, cancel := context.WithCancel(context.Background())
+
 	s.mu.Lock()
 	s.seq++
 	id := fmt.Sprintf("asset-%d-%d", s.seq, time.Now().UnixNano())
@@ -169,6 +194,7 @@ func (s *Service) Generate(ctx context.Context, brief Brief, imageData []byte) (
 	}
 	s.jobs[id] = job
 	s.order = append(s.order, id)
+	s.cancels[id] = cancel
 	for len(s.order) > maxHistory {
 		delete(s.jobs, s.order[0])
 		s.order = s.order[1:]
@@ -177,7 +203,7 @@ func (s *Service) Generate(ctx context.Context, brief Brief, imageData []byte) (
 
 	s.event(id, "queued", fmt.Sprintf("brief accepted (%s) — waiting for a free worker", brief.Kind))
 
-	qj := queuedJob{ctx: ctx, id: id, brief: brief, grounding: grounding, imageData: imageData}
+	qj := queuedJob{ctx: jobCtx, id: id, brief: brief, grounding: grounding, imageData: imageData}
 	select {
 	case s.queue <- qj:
 	default:
@@ -185,6 +211,7 @@ func (s *Service) Generate(ctx context.Context, brief Brief, imageData []byte) (
 		// is removed again — never silent unbounded growth.
 		s.mu.Lock()
 		delete(s.jobs, id)
+		delete(s.cancels, id) // the refused job is gone: no cancel handle may leak
 		for i, o := range s.order {
 			if o == id {
 				s.order = append(s.order[:i], s.order[i+1:]...)
@@ -229,9 +256,37 @@ func (s *Service) run(qj queuedJob) {
 
 	s.event(id, "running", "worker picked the job — the engine is proposing")
 
+	// A job cancelled while it was queued (or raced with its cancel)
+	// must fail with the honest operator-facing answer, never an
+	// opaque engine transport error.
+	if err := jobCtx.Err(); err != nil {
+		if errors.Is(err, context.Canceled) {
+			s.fail(id, ErrCancelled)
+
+			return
+		}
+
+		s.fail(id, fmt.Errorf("%w: the generation could not start (%v)", ErrEngineFailed, err))
+
+		return
+	}
+
 	backend := s.engine()
 	if backend == nil {
 		s.fail(id, ErrNoEngine)
+
+		return
+	}
+
+	// Readiness preflight (run 46937940834 evidence): a WIRED backend
+	// whose engine is not running (no model selected, engine stopped,
+	// maintenance window) used to surface as an opaque transport
+	// failure mid-generation. Ask the backend for its model state
+	// FIRST; when it definitively reports nothing loaded, refuse with
+	// the actionable typed error. A ModelInfo error is NOT a refusal —
+	// the real generation call stays the authority on engine failures.
+	if info, ierr := backend.ModelInfo(jobCtx); ierr == nil && !info.Loaded {
+		s.fail(id, ErrEngineNotReady)
 
 		return
 	}
@@ -283,6 +338,21 @@ func (s *Service) run(qj queuedJob) {
 
 	res, err := backend.Generate(jobCtx, req)
 	if err != nil {
+		// Distinguish the operator's cancellation and the generation
+		// ceiling from genuine engine failures — the job record must
+		// say what actually happened.
+		if errors.Is(err, context.Canceled) {
+			s.fail(id, ErrCancelled)
+
+			return
+		}
+
+		if errors.Is(err, context.DeadlineExceeded) {
+			s.fail(id, fmt.Errorf("%w: the generation exceeded its %s ceiling", ErrEngineFailed, GenerationTimeout))
+
+			return
+		}
+
 		s.fail(id, fmt.Errorf("%w: %v", ErrEngineFailed, err))
 
 		return
@@ -324,6 +394,7 @@ func (s *Service) run(qj queuedJob) {
 		j.Result = parsed
 		j.UpdatedAt = time.Now().UTC()
 	}
+	delete(s.cancels, id) // terminal: the cancel handle must not leak
 	s.mu.Unlock()
 
 	s.event(id, "done", fmt.Sprintf("asset verified: name=%q files=%d", parsed.Name, len(parsed.Files)))
@@ -396,6 +467,40 @@ func (s *Service) Posture() QueuePosture {
 	}
 
 	return p
+}
+
+// Cancel aborts one queued-or-running generation (the operator-facing
+// cancellation path of the service-owned job contexts, run 46937940834
+// fix). The job lands in the failed state carrying the typed
+// ErrCancelled answer — the UI and the log say the operator cancelled,
+// never an opaque engine error. Finished/failed/unknown jobs are typed
+// refusals.
+func (s *Service) Cancel(id string) error {
+	s.mu.Lock()
+	j := s.jobs[id]
+	if j == nil {
+		s.mu.Unlock()
+
+		return ErrJobNotFound
+	}
+
+	if j.State != "queued" && j.State != "running" {
+		state := j.State
+		s.mu.Unlock()
+
+		return fmt.Errorf("assetforge: the job is already %s — nothing to cancel", state)
+	}
+
+	cancel := s.cancels[id]
+	s.mu.Unlock()
+
+	if cancel != nil {
+		cancel()
+	}
+
+	s.event(id, "cancel-requested", "cancel requested by the operator")
+
+	return nil
 }
 
 // Job returns a COPY of one tracked job (callers cannot mutate the
@@ -695,6 +800,7 @@ func (s *Service) fail(id string, err error) {
 		j.Error = err.Error()
 		j.UpdatedAt = time.Now().UTC()
 	}
+	delete(s.cancels, id) // terminal: the cancel handle must not leak
 	s.mu.Unlock()
 
 	s.event(id, "failed", err.Error())

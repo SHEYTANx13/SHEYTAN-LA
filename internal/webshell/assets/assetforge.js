@@ -233,6 +233,9 @@ function afBindOnce() {
   const gen = af$("#asset-generate");
   if (gen) gen.addEventListener("click", () => afGenerate().catch((err) => afNotify("danger", "create failed: " + err.message)));
 
+  const cancelBtn = af$("#asset-cancel");
+  if (cancelBtn) cancelBtn.addEventListener("click", () => afCancelJob());
+
   const file = af$("#asset-image");
   if (file) file.addEventListener("change", () => afUploadImage(file.files && file.files[0]).catch((err) => afNotify("danger", "picture refused: " + err.message)));
 
@@ -408,6 +411,7 @@ async function afGenerate() {
   afBusy(af$("#asset-generate"), true);
   afSigil(true, "the laboratory is forging your asset…");
   if (note) note.textContent = "brief accepted — the engine is proposing";
+  afCancelVisible(false);
 
   try {
     const started = await afAPI("/api/assets/generate", {
@@ -417,12 +421,34 @@ async function afGenerate() {
 
     afJobId = started.jobId || "";
     afPolls = 0;
+    afCancelVisible(true);
     afStartPolling();
   } catch (err) {
     afSigil(false);
     afBusy(af$("#asset-generate"), false);
+    afCancelVisible(false);
     if (note) note.textContent = "";
     throw err;
+  }
+}
+
+// afCancelVisible toggles the operator-facing Cancel control (shown only
+// while a generation is queued/running; the job's lifetime belongs to the
+// core service — run 46937940834 fix).
+function afCancelVisible(on) {
+  const btn = af$("#asset-cancel");
+  if (!btn) return;
+  btn.hidden = !on;
+}
+
+async function afCancelJob() {
+  if (!afJobId) return;
+  try {
+    await afAPI("/api/assets/job/" + encodeURIComponent(afJobId) + "/cancel", { method: "POST" });
+    const note = af$("#asset-note");
+    if (note) note.textContent = "cancellation requested — waiting for the core to settle the job";
+  } catch (err) {
+    afNotify("danger", "cancel refused: " + err.message);
   }
 }
 
@@ -434,6 +460,7 @@ function afStartPolling() {
       afStopPolling();
       afSigil(false);
       afBusy(af$("#asset-generate"), false);
+      afCancelVisible(false);
       afNotify("danger", "the generation took too long — the core's own timeout governs the job; check the history below");
       return;
     }
@@ -444,6 +471,7 @@ function afStartPolling() {
         afStopPolling();
         afSigil(false);
         afBusy(af$("#asset-generate"), false);
+        afCancelVisible(false);
         if (note) note.textContent = "verified by the core review";
         afResult = job;
         afRenderResult(job);
@@ -452,8 +480,12 @@ function afStartPolling() {
         afStopPolling();
         afSigil(false);
         afBusy(af$("#asset-generate"), false);
+        afCancelVisible(false);
         if (note) note.textContent = "";
         afNotify("danger", "the laboratory refused this output: " + (job.error || "unknown"));
+        afLoadHistory();
+      } else if (job.state === "queued" && note) {
+        note.textContent = job.queuePosition ? "queued — position " + job.queuePosition : "queued — waiting for a free worker";
       }
     } catch (err) { /* transient poll errors are surfaced by the next tick */ }
   }, AF_POLL_MS);

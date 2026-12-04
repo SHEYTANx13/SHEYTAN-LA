@@ -24,6 +24,12 @@
   align-items: start;
 }
 
+/* Density fix (run 46937940834 work order §6): the grid gap already
+   separates cards inside a grid — the card flow margin doubled every
+   inter-card space to 32px. Inside grids the gap alone owns the
+   rhythm; the flow margin stays for stacked cards outside grids. */
+.grid.two .card { margin-bottom: 0; }
+
 .card {
   background: var(--bg-raised);
   border: 1px solid var(--border);
@@ -93,6 +99,68 @@
 }
 .kv .k { color: var(--fg-muted); }
 .kv .v { text-align: right; word-break: break-word; }
+
+/* Developer-only raw-JSON disclosures (run 46937940834 work order §7):
+   structured backend data collapses out of the ordinary view; the pretty
+   payload stays one click away for diagnostics. */
+details.raw-json {
+  margin: var(--space-2) 0;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius, 8px);
+  padding: var(--space-2);
+}
+details.raw-json > summary {
+  cursor: pointer;
+  color: var(--fg-muted);
+  user-select: none;
+}
+details.raw-json > summary::marker { color: var(--fg-muted); }
+details.raw-json > pre {
+  margin: var(--space-2) 0 0;
+  max-height: 16rem;
+  overflow: auto;
+  font-size: var(--fs-small, 0.85rem);
+  white-space: pre;
+  tab-size: 2;
+}
+
+/* Live run status strip (run 46937940834 work order §4): the ONE
+   authoritative lifecycle indicator between the log and the composer.
+   The pulsing dot dies under prefers-reduced-motion (motion.css wins
+   the cascade); the strip stays fully legible without motion. */
+.chat-status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  margin: 0 0 var(--space-2);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius, 8px);
+  font-size: var(--fs-small);
+  min-height: 44px;
+}
+.chat-status[hidden] { display: none; }
+.chat-status-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent, currentColor);
+  animation: chat-status-pulse 1.4s ease-in-out infinite;
+  flex: none;
+}
+.chat-status.chat-status-error .chat-status-dot {
+  background: var(--danger, #c82034);
+  animation: none;
+}
+.chat-status-text { flex: 1 1 auto; }
+.chat-status-elapsed { color: var(--fg-muted); flex: none; }
+.chat-status-stop { flex: none; }
+@keyframes chat-status-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+.msg.live-reasoning { opacity: 0.85; }
+.msg.live-reasoning .who { font-style: italic; }
 
 .small { font-size: var(--fs-small); line-height: 1.45; }
 .muted.small { margin: var(--space-2) 0 0; }

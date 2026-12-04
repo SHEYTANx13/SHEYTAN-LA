@@ -11,12 +11,15 @@ import (
 )
 
 // fakeBackend is a scripted llm.Backend: it answers Generate with a
-// canned completion and records the requests it received.
+// canned completion and records the requests it received. notReady
+// scripts the readiness preflight (ModelInfo.Loaded=false — the
+// engine-down/no-model state of run 46937940834).
 type fakeBackend struct {
-	llm.Backend // nil panics if an unimplemented method is called — the tests only use Generate
+	llm.Backend // nil panics if an unimplemented method is called — the tests only use Generate/ModelInfo
 
 	answer   string
 	err      error
+	notReady bool
 	requests []*llm.ChatRequest
 }
 
@@ -36,6 +39,14 @@ func (f *fakeBackend) Generate(_ context.Context, req *llm.ChatRequest) (*llm.Ch
 	return &resp, nil
 }
 
+func (f *fakeBackend) ModelInfo(_ context.Context) (llm.ModelInfo, error) {
+	return llm.ModelInfo{Backend: "fake", Loaded: !f.notReady}, nil
+}
+
+// blockingBackend keeps its generation in flight until released or its
+// context is cancelled (the cancellation-test double; the queue/sharing
+// variant lives in motion_test.go — same type, ctx-aware).
+
 // engineRecorder adapts the provider func to the test double.
 func (f *fakeBackend) provider() EngineProvider {
 	return func() llm.Backend { return f }
@@ -45,10 +56,7 @@ func TestGenerateHappyPath(t *testing.T) {
 	backend := &fakeBackend{answer: svgEnvelope(validSVG)}
 	svc := New(backend.provider())
 
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-
-	id, err := svc.Generate(ctx, Brief{Kind: KindSVGIcon, Prompt: "a pentagram badge"}, nil)
+	id, err := svc.Generate(Brief{Kind: KindSVGIcon, Prompt: "a pentagram badge"}, nil)
 	if err != nil {
 		t.Fatalf("generate refused: %v", err)
 	}
@@ -77,10 +85,7 @@ func TestGenerateVisionPathAttachesImage(t *testing.T) {
 	backend := &fakeBackend{answer: svgEnvelope(validSVG)}
 	svc := New(backend.provider())
 
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-
-	id, err := svc.Generate(ctx, Brief{Kind: KindSVGIcon, Prompt: "from the picture", UseVision: true}, []byte("png-bytes"))
+	id, err := svc.Generate(Brief{Kind: KindSVGIcon, Prompt: "from the picture", UseVision: true}, []byte("png-bytes"))
 	if err != nil {
 		t.Fatalf("generate refused: %v", err)
 	}
@@ -98,10 +103,7 @@ func TestGeneratePaletteGrounding(t *testing.T) {
 
 	svc.SetImageReference(&ImageInfo{Width: 10, Height: 10, Palette: []string{"#C82034"}, Dominant: "#C82034"})
 
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-
-	id, err := svc.Generate(ctx, Brief{Kind: KindSVGIcon, Prompt: "match the picture"}, nil)
+	id, err := svc.Generate(Brief{Kind: KindSVGIcon, Prompt: "match the picture"}, nil)
 	if err != nil {
 		t.Fatalf("generate refused: %v", err)
 	}
@@ -123,10 +125,7 @@ func TestGenerateEngineFailureSurfacesTyped(t *testing.T) {
 	backend := &fakeBackend{err: errors.New("engine dead")}
 	svc := New(backend.provider())
 
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-
-	id, err := svc.Generate(ctx, Brief{Kind: KindSVGIcon, Prompt: "x"}, nil)
+	id, err := svc.Generate(Brief{Kind: KindSVGIcon, Prompt: "x"}, nil)
 	if err != nil {
 		t.Fatalf("generate refused: %v", err)
 	}
@@ -147,10 +146,7 @@ func TestGenerateModelGarbageFailsClosed(t *testing.T) {
 	backend := &fakeBackend{answer: "I will happily write you an SVG!"}
 	svc := New(backend.provider())
 
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-
-	id, err := svc.Generate(ctx, Brief{Kind: KindSVGIcon, Prompt: "x"}, nil)
+	id, err := svc.Generate(Brief{Kind: KindSVGIcon, Prompt: "x"}, nil)
 	if err != nil {
 		t.Fatalf("generate refused: %v", err)
 	}
@@ -166,9 +162,113 @@ func TestGenerateModelGarbageFailsClosed(t *testing.T) {
 func TestGenerateWithoutEngineIsTyped(t *testing.T) {
 	svc := New(func() llm.Backend { return nil })
 
-	_, err := svc.Generate(context.Background(), Brief{Kind: KindSVGIcon, Prompt: "x"}, nil)
+	_, err := svc.Generate(Brief{Kind: KindSVGIcon, Prompt: "x"}, nil)
 	if err != ErrNoEngine {
 		t.Fatalf("no engine must be ErrNoEngine, got %v", err)
+	}
+}
+
+// TestGenerateEngineNotReadyIsActionable pins the run 46937940834
+// evidence: a WIRED backend whose engine is not running (no model
+// selected) must fail the job with the actionable typed answer — never
+// an opaque transport error, never a fake success.
+func TestGenerateEngineNotReadyIsActionable(t *testing.T) {
+	backend := &fakeBackend{answer: svgEnvelope(validSVG), notReady: true}
+	svc := New(backend.provider())
+
+	id, err := svc.Generate(Brief{Kind: KindSVGIcon, Prompt: "x"}, nil)
+	if err != nil {
+		t.Fatalf("generate refused: %v", err)
+	}
+
+	waitState(t, svc, id, "failed", 5*time.Second)
+
+	job, _ := svc.Job(id)
+	if !strings.Contains(job.Error, ErrEngineNotReady.Error()) {
+		t.Fatalf("engine-down must be the actionable typed error, got %q", job.Error)
+	}
+
+	if len(backend.requests) != 0 {
+		t.Fatalf("the not-ready preflight must run BEFORE any generation request, got %d", len(backend.requests))
+	}
+}
+
+// TestQueuedJobSurvivesQueueWait is the run 46937940834 regression: the
+// generation's lifetime belongs to the SERVICE. Both workers are held
+// busy, the job waits in the queue, and it must COMPLETE once a worker
+// frees up — the old code threaded the enqueuing HTTP handler's request
+// context into the queued job, and Go cancels that context the moment
+// the handler returns, so every queued generation died with "context
+// canceled". The Generate signature no longer accepts a context at all
+// (compile-level guarantee that no caller can reintroduce the defect).
+func TestQueuedJobSurvivesQueueWait(t *testing.T) {
+	blk := &blockingBackend{release: make(chan struct{})}
+	blk.answer = svgEnvelope(validSVG)
+	svc := New(func() llm.Backend { return blk })
+
+	if _, err := svc.Generate(Brief{Kind: KindSVGIcon, Prompt: "holder 1"}, nil); err != nil {
+		t.Fatalf("generate refused: %v", err)
+	}
+
+	if _, err := svc.Generate(Brief{Kind: KindSVGIcon, Prompt: "holder 2"}, nil); err != nil {
+		t.Fatalf("generate refused: %v", err)
+	}
+
+	// Both workers are now draining the two held jobs; the third
+	// generation must wait in the queue.
+	third, err := svc.Generate(Brief{Kind: KindSVGIcon, Prompt: "the queued survivor"}, nil)
+	if err != nil {
+		t.Fatalf("generate refused: %v", err)
+	}
+
+	deadline := time.Now().Add(5 * time.Second)
+
+	for time.Now().Before(deadline) {
+		if job, ok := svc.Job(third); ok && job.State == "queued" && job.QueuePosition == 1 {
+			break
+		}
+
+		time.Sleep(5 * time.Millisecond)
+	}
+
+	if job, ok := svc.Job(third); !ok || job.State != "queued" {
+		t.Fatalf("the third job must sit in the queue, got state=%q", job.State)
+	}
+
+	// No caller context exists to die — the service owns the job. Release
+	// the backend: the holders complete and the queued survivor must then
+	// run to completion on a freed worker.
+	close(blk.release)
+
+	waitState(t, svc, third, "done", 5*time.Second)
+}
+
+// TestCancelRunningJob pins the operator-facing cancellation path: the
+// job record must carry the typed ErrCancelled answer (the UI and the
+// log say the operator cancelled — never an opaque engine error).
+func TestCancelRunningJob(t *testing.T) {
+	svc := New(func() llm.Backend { return &blockingBackend{} })
+
+	id, err := svc.Generate(Brief{Kind: KindSVGIcon, Prompt: "long work"}, nil)
+	if err != nil {
+		t.Fatalf("generate refused: %v", err)
+	}
+
+	waitState(t, svc, id, "running", 5*time.Second)
+
+	if err := svc.Cancel(id); err != nil {
+		t.Fatalf("cancel refused: %v", err)
+	}
+
+	waitState(t, svc, id, "failed", 5*time.Second)
+
+	job, _ := svc.Job(id)
+	if !strings.Contains(job.Error, ErrCancelled.Error()) {
+		t.Fatalf("a cancelled job must carry the typed cancellation, got %q", job.Error)
+	}
+
+	if err := svc.Cancel(id); err == nil {
+		t.Fatal("cancelling a finished job must be refused")
 	}
 }
 
@@ -176,11 +276,8 @@ func TestHistoryBound(t *testing.T) {
 	backend := &fakeBackend{answer: svgEnvelope(validSVG)}
 	svc := New(backend.provider())
 
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-
 	for i := 0; i < maxHistory+6; i++ {
-		id, err := svc.Generate(ctx, Brief{Kind: KindSVGIcon, Prompt: "x"}, nil)
+		id, err := svc.Generate(Brief{Kind: KindSVGIcon, Prompt: "x"}, nil)
 		if err != nil {
 			t.Fatalf("generate refused: %v", err)
 		}
