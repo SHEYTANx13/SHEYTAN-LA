@@ -1479,6 +1479,16 @@
     "status": "test"
   },
   {
+    "path": "internal/api/attachment_e2e_v113_test.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Tests for internal/api (deterministic, table-driven where applicable)",
+    "layer": "domain",
+    "subsystem": "internal/api",
+    "testOnly": true,
+    "status": "test"
+  },
+  {
     "path": "internal/api/attachments.go",
     "type": "go",
     "language": "Go",
@@ -2123,6 +2133,16 @@
   },
   {
     "path": "internal/api/run_gate_readiness_v112_test.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Tests for internal/api (deterministic, table-driven where applicable)",
+    "layer": "domain",
+    "subsystem": "internal/api",
+    "testOnly": true,
+    "status": "test"
+  },
+  {
+    "path": "internal/api/run_settle_reason_log_v113_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/api (deterministic, table-driven where applicable)",

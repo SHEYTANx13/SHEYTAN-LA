@@ -7,6 +7,16 @@ Every release ships with the same invariants: one authority per concern, evidenc
 
 ---
 
+## ALPHA — run 47442486123 work order: settle-reason logging shipped (error settles are diagnosable from app.log alone), file-attachment e2e pinned, the 2026-12-05 operator log rooted (stale deployment)
+
+Base commit: main HEAD `0646f33` (the operator-pushed run-47247596066 tree; hosted run #34 green on that exact commit). No remote operations were performed; hosted verification of THIS tree is pending (RED naming per the status policy).
+
+- **Settle-reason logging (work order §7)** — the 2026-12-05 operator session settled a chat run `outcome=error` with zero engine lines, zero LLM lines and no reason anywhere in app.log. Every error settle now records its system-generated reason as ONE bounded, single-line WARN (`run settled error: …`) — fresh-run settle and resume settle (covering the pause/recover wrapper), with the multi-line engine-output tails collapsed to a ≤240-rune line and an honest `(no reason recorded)` for absent captions. The counts-only `run settled: outcome=…` contract (v1.9.5) is unchanged; user reply/reasoning text never reaches the log; identity-token redaction applies at the single write point as before. Pinned end to end: the deterministic no-model refusal leaves its reason in app.log.
+- **File-attachment e2e (work order §5)** — pinned at the api level: a text file uploaded through `/api/attachments` and sent with a chat run REALLY reaches the engine request (the extracted content marker plus the `[staged attachments relevant to this turn]` block), and the persisted association keeps it available to the session's later turns without re-attaching. The desktop picker/UX layer remains for a Windows WebView session.
+- **Root-cause dispositions (2026-12-05 app.log)** — the failing chat signature is the PRE-`0646f33` binary class: on the current tree a sub-3-minute gate error requires a concluded boot, and every concluded boot logs (ERROR/WARN/INFO) — today's log has zero engine lines in the window, and zero `[llm] retry` WARNs from the client ladder. The operator's installed desktop binary predates the fix; rebuild and redeploy from main. The `malformed runtime root migration: detected=1 merged=0` line is the idempotent no-op pass of the app-root data fold (benign by design), and the assetforge refusals are the honest typed engine-not-ready gate.
+
+---
+
 ## ALPHA — run 47247596066 work order: chat reliability repaired at the run gate, the macOS x64 lane failures rooted, updater release-list classification typed, automation/engine-update API defects fixed, workspace-focused rail
 
 Base commit: main HEAD `bb816d0` (the run 47247596066 tree — Windows x64, Linux x64, macOS arm64, Android arm64 green; macOS x64 headless suite red; CodeQL green). No remote operations were performed; hosted verification of THIS tree is pending (RED naming per the status policy).

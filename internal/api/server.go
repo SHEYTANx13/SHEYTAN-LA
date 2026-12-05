@@ -2895,6 +2895,23 @@ func (s *Server) handleRun(w http.ResponseWriter, r *http.Request) {
 				tl.deltas,
 				ms(tl.acceptedAt, tl.firstDeltaAt),
 			)
+
+			// v1.11.3 (2026-12-05 work order §7 Priority E): an error
+			// settle that leaves no reason anywhere in app.log is
+			// undiscoverable later — the 2026-12-05 operator session
+			// settled a chat run error with zero engine lines, zero
+			// LLM lines and no attached llm.jsonl, so nothing in
+			// app.log could explain the failure. The counts-only
+			// summary above stays identifier-free by contract; the
+			// failure reason now records as ONE bounded, single-line
+			// WARN. Captions at every error settle are
+			// system-generated (gate refusals, persistence and
+			// orchestrator errors) — user reply/reasoning text are
+			// separate arguments and never reach the log.
+			if result == "error" {
+				logging.Default().Warn("run", "run settled error: %s",
+					settleErrorLogLine(caption))
+			}
 		})
 	}
 

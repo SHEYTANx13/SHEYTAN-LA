@@ -1132,6 +1132,15 @@ func (s *Server) runResumed(rs *runState, rec *pausedRunRecord, ctx context.Cont
 			rs.live.settleTerminal(result, caption, persisted, replyText, reasonText)
 
 			logging.Default().Info("run", "resumed run settled: outcome=%s", result)
+
+			// v1.11.3 (2026-12-05 work order §7 Priority E): same
+			// contract as the fresh-run settle — every error settle
+			// leaves its system-generated reason as one bounded
+			// WARN in app.log (identifier-free, never user content).
+			if result == "error" {
+				logging.Default().Warn("run", "run settled error: %s",
+					settleErrorLogLine(caption))
+			}
 		})
 	}
 

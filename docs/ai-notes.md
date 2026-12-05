@@ -10,7 +10,29 @@ session; rewrite this note so it stays true.
 
 ---
 
-## CURRENT HANDOFF — run 47247596066 work order: chat reliability repaired at the run gate, macOS x64 lane failures rooted, updater release-list classification typed, automation/engine-update API defects fixed, workspace-focused rail shipped (2026-12-04) — supersedes all handoffs below
+## CURRENT HANDOFF — run 47442486123 work order: the 2026-12-05 operator log rooted (stale-binary diagnosis + settle-reason logging shipped), file-attachment e2e pinned, chat-reliability work reconciled as PUSHED (2026-12-05) — supersedes all handoffs below
+
+Branch: none (work done directly in the clone of main, base commit `0646f33` — see "Delivery" in notela.md; nothing committed or pushed, no tags). Read this before touching the run lifecycle or attachments.
+
+**Reconciliation first (important):** the prior handoff's branch `task/chat-reliability-alpha` was PUSHED BY THE OPERATOR as main commit `0646f33` (2026-12-05 02:25 +0330); hosted run #34 (`runs/47442486123`'s matrix base, build.yml) is GREEN on that exact commit. The prior handoff's "NEXT-A" (push for hosted evidence) is CLOSED. What it did NOT close: the operator's installed desktop binary still predates the fix (below).
+
+**The 2026-12-05 operator app.log (this work order's evidence) — root-caused, no product chat defect remained open:**
+- The session's failing run (`run settled: outcome=error … totalMs=10840 … events=0`, engine admitted 26 ms after run accept) matches the PRE-`0646f33` signature exactly: on the fixed tree the gate (`waitBootingLLama`) polls the authoritative state for up to 3 minutes, and EVERY concluded boot logs an ERROR/WARN line (`startup attempt failed (compat …)` / `engine exited unexpectedly` / deliberate-stop INFO). Today's app.log has ZERO engine lines in the failure window and settles at ~10.8 s — the fixed tree cannot produce that combination (a sub-3-minute error settle requires a concluded boot, which always logs; `Debug/Info/Warn/Error log to app.log with a category` regardless of tag). Also absent: every `[llm] retry N after …` WARN the client's 4-attempt ladder emits — the failing binary failed before/without the current ladder. Disposition: STALE DEPLOYMENT — the operator must rebuild/redeploy from main `0646f33`; if the failure persists on the rebuilt binary, attach `llm.jsonl` + the build's commit id (the missing evidence for pinning the old binary's internal ~10.8 s mechanism).
+- `[paths] malformed runtime root migration: detected=1 merged=0 …` — BENIGN by design: `MigrateAppRootDirectData` unconditionally "detects" (scans) the app root on every default-layout boot; `merged=0` means every foldable entry already lives in the canonical `<AppRoot>\data` root. No defect; no change.
+- `[assetforge] … the generation engine is not running` — the honest typed `ErrEngineNotReady` refusal (shipped by run 46937940834), working as designed.
+
+**Shipped in THIS run (v1.11.3):**
+1. **Settle-reason logging (work order §7)** — every error settle now leaves ONE bounded, single-line WARN in app.log (`run settled error: <reason>`): the fresh-run settle (server.go), the resume settle (runcontrol.go, covers `p.settle` via `pauseResumedRun`), helper `settleErrorLogLine` (runregistry.go — collapse multi-line engine tails to one ≤240-rune line, honest `(no reason recorded)` when empty). Captions at all nine error-settle sites are system-generated (gate refusals / persistence / orchestrator errors); user reply text never reaches the log; the v1.9.5 counts-only settle line is unchanged; identifier redaction applies at the single write point as before. Pinned by `run_settle_reason_log_v113_test.go` (e2e: the no-model refusal leaves its reason in app.log; unit: flatten/bound/empty).
+2. **File-attachment e2e (work order §5)** — `attachment_e2e_v113_test.go`: upload → run with `attachmentIds` → the extracted content (marker) and the `[staged attachments relevant to this turn]` block REALLY reach the engine request; turn two WITHOUT attachmentIds still retrieves (the persisted association). Note: this pins the API-level contract only — the desktop file-picker/UX layer needs a Windows WebView session.
+- Test-harness pitfall re-pinned while writing it: `waitForRunSettled` crosses on the PREVIOUS run's stale outcome; sequential-run tests must use `waitForRunSettledFor` with the POST-returned runId (the helper's own doc says so — follow it).
+
+**Verification status (linux/amd64, go1.27.4):** see notela.md of this run for the full matrix (fmt/vet/builds/full internal suite/race on the touched paths/catalog gate all green locally; hosted CI on THIS tree impossible without push authorization — RED naming; Windows desktop runtime NOT RUN).
+
+**NEXT RUN:** (1) operator: rebuild + redeploy main `0646f33`+ (the stale binary is the last open P0-class risk), verify Scenario 1–8 on the desktop, attach `llm.jsonl` if anything fails; (2) the work order's Priority B (user-configurable multi-agent workspace: per-agent model/settings/instructions/tools in ONE unified timeline) is a REAL, unstarted product feature — the existing `internal/multiagent` package is the internal orchestration loop (planner/critic/specialists), NOT the user-facing workspace; needs its own design+slices run; (3) Priority D (ChatGPT-style chat polish) needs the desktop WebView session; (4) Priority C UX surfaces (picker/paste/retry) need the same session.
+
+---
+
+## Prior handoff (superseded 2026-12-05) — run 47247596066 work order: chat reliability repaired at the run gate, macOS x64 lane failures rooted and fixed, updater release-list classification typed, operator-log API defects fixed, workspace-focused rail shipped (2026-12-04)
 
 Branch `task/chat-reliability-alpha` (base commit == main HEAD `bb816d0`, clean tree; NOTHING committed or pushed). Read this before touching the run lifecycle.
 

@@ -21,6 +21,7 @@ package api
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"strings"
 	"sync"
 	"time"
 )
@@ -68,6 +69,33 @@ type runTimeline struct {
 	events       int       // published activity count (aggregate)
 	deltas       int       // response/reasoning snapshot count (aggregate)
 	firstDeltaAt time.Time // first content-bearing snapshot published
+}
+
+// settleErrorLogMaxRunes bounds one error-settle reason line (v1.11.3).
+const settleErrorLogMaxRunes = 240
+
+// settleErrorLogLine renders an error-settle caption as ONE bounded log
+// fragment (v1.11.3, 2026-12-05 work order §7 Priority E). Captions at the
+// error settles are system-generated messages — engine gate refusals,
+// persistence failures, orchestrator errors — but several carry
+// multi-line engine output tails (exitFailure embeds the last stderr
+// lines), and a WARN record must stay one greppable line in every sink.
+// The caption is collapsed to single spaces and bounded to
+// settleErrorLogMaxRunes runes; an absent caption stays honest instead
+// of logging blank.
+func settleErrorLogLine(caption string) string {
+	line := strings.Join(strings.Fields(caption), " ")
+
+	if line == "" {
+		return "(no reason recorded)"
+	}
+
+	r := []rune(line)
+	if len(r) > settleErrorLogMaxRunes {
+		return string(r[:settleErrorLogMaxRunes]) + "…"
+	}
+
+	return line
 }
 
 // runRegistry is the bounded session → outcome-ring store. Safe for
