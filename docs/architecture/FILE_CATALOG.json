@@ -1816,6 +1816,16 @@
     "status": "active"
   },
   {
+    "path": "internal/api/gpu_autoprobe_retry_v114_test.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Tests for internal/api (deterministic, table-driven where applicable)",
+    "layer": "domain",
+    "subsystem": "internal/api",
+    "testOnly": true,
+    "status": "test"
+  },
+  {
     "path": "internal/api/history.go",
     "type": "go",
     "language": "Go",
@@ -2142,6 +2152,16 @@
     "status": "test"
   },
   {
+    "path": "internal/api/run_metrics_v114_test.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Tests for internal/api (deterministic, table-driven where applicable)",
+    "layer": "domain",
+    "subsystem": "internal/api",
+    "testOnly": true,
+    "status": "test"
+  },
+  {
     "path": "internal/api/run_settle_reason_log_v113_test.go",
     "type": "go",
     "language": "Go",
@@ -2246,6 +2266,16 @@
     "layer": "domain",
     "subsystem": "internal/api",
     "status": "active"
+  },
+  {
+    "path": "internal/api/selection_gate_wait_v114_test.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Tests for internal/api (deterministic, table-driven where applicable)",
+    "layer": "domain",
+    "subsystem": "internal/api",
+    "testOnly": true,
+    "status": "test"
   },
   {
     "path": "internal/api/selection_test.go",
@@ -7851,6 +7881,16 @@
   },
   {
     "path": "internal/updater/releaseobj_v112_test.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Tests for internal/updater (deterministic, table-driven where applicable)",
+    "layer": "domain",
+    "subsystem": "internal/updater",
+    "testOnly": true,
+    "status": "test"
+  },
+  {
+    "path": "internal/updater/resolver_floor_v114_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/updater (deterministic, table-driven where applicable)",

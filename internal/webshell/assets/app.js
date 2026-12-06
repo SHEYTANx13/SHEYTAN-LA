@@ -655,6 +655,158 @@ async function selectModel(name) {
   notify("ok", "model selected: " + name + " — the core validates, configures, loads and verifies it");
 }
 
+/* copyMessageText copies the FULL intended message content (never the
+   truncated display text) with a brief, accessible result notice. */
+async function copyMessageText(text) {
+  const value = typeof text === "string" ? text : String(text || "");
+  if (!value) {
+    notify("danger", "nothing to copy");
+    return;
+  }
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(value);
+    } else {
+      const ta = document.createElement("textarea");
+      ta.value = value;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand("copy");
+      ta.remove();
+      if (!ok) throw new Error("clipboard unavailable");
+    }
+    notify("ok", "message copied");
+  } catch (err) {
+    notify("danger", "copy failed: " + err.message);
+  }
+}
+
+/* appendChatMessage renders ONE message bubble with its copy action —
+   the single renderer for transcript messages (persisted and optimistic).
+   The copy action carries the COMPLETE content, so re-renders never
+   hand it a truncated snapshot. */
+function appendChatMessage(log, role, content) {
+  const who = role === "user" ? "user" : "core";
+  const div = el("div", "msg " + who);
+  div.appendChild(el("span", "who", who));
+  div.appendChild(el("span", null, content || ""));
+  const copy = el("button", "msg-copy");
+  copy.type = "button";
+  copy.textContent = "Copy";
+  copy.setAttribute("aria-label", "Copy this " + who + " message");
+  copy.addEventListener("click", () => copyMessageText(content || ""));
+  div.appendChild(copy);
+  log.appendChild(div);
+  return div;
+}
+
+/* --- AI instructions (work order §7, v1.11.4) ----------------------------- */
+/* Per-conversation AI instructions: a plain, Google-AI-Studio-style
+   editor for the system prompt that travels WITH the conversation
+   (sessions.Context.systemPrompt — one GET, modify ONLY the systemPrompt
+   field, one PUT; the core applies it with the next request). Instructions
+   never render as chat messages, never leak between conversations, and a
+   conversation without any stays untouched. For a brand-new conversation
+   the panel holds the text locally and applies it the moment the first
+   message creates the session. */
+let instructionsActiveFor = ""; // session id the rendered state belongs to
+let pendingInstructions = ""; // instructions waiting for the first message's session
+
+function instructionsHosts() {
+  return {
+    toggle: $("#chat-instructions"),
+    panel: $("#instructions-panel"),
+    input: $("#instructions-input"),
+    count: $("#instructions-count"),
+    save: $("#instructions-save"),
+    reset: $("#instructions-reset"),
+  };
+}
+
+function renderInstructionsState(session) {
+  const h = instructionsHosts();
+  if (!h.toggle) return;
+  const sid = session && session.id ? session.id : "";
+  instructionsActiveFor = sid;
+  pendingInstructions = "";
+  const active = !!(session && session.context && session.context.systemPrompt);
+  h.toggle.classList.toggle("accent-outline", active);
+  h.toggle.textContent = active ? "Instructions ✓" : "Instructions";
+  if (h.input && sid && h.input.getAttribute("data-for") !== sid) {
+    h.input.value = session.context.systemPrompt || "";
+    h.input.setAttribute("data-for", sid);
+    updateInstructionsCount();
+  }
+}
+
+function updateInstructionsCount() {
+  const h = instructionsHosts();
+  if (!h.input || !h.count) return;
+  const len = h.input.value.length;
+  const est = Math.ceil(len / 4); // rough token estimate, labelled as such
+  h.count.textContent = len ? len + " chars · ~" + est + " tokens" : "";
+}
+
+async function saveInstructions() {
+  const h = instructionsHosts();
+  if (!h.input) return;
+  const text = h.input.value.trim();
+  let sid = currentSession;
+  if (!sid) {
+    pendingInstructions = text;
+    updateInstructionsCount();
+    notify("ok", text ? "instructions saved — they apply to the conversation your next message starts" : "no instructions — the next conversation starts plain");
+    return;
+  }
+  try {
+    // GET-modify-PUT of ONLY the systemPrompt field: the context PUT
+    // replaces the whole context object, so the other fields are read
+    // from the live session and carried through untouched.
+    const s = await api("/api/sessions/" + encodeURIComponent(sid));
+    const ctx = Object.assign({}, s && s.context ? s.context : {}, { systemPrompt: text });
+    await api("/api/sessions/" + encodeURIComponent(sid), { method: "PUT", body: { context: ctx } });
+    h.input.setAttribute("data-for", sid);
+    renderInstructionsState({ id: sid, context: ctx });
+    notify("ok", text ? "AI instructions saved — applied from the next message" : "AI instructions cleared");
+  } catch (err) {
+    notify("danger", "instructions save failed: " + err.message);
+  }
+}
+
+function setupInstructionsPanel() {
+  const h = instructionsHosts();
+  if (!h.toggle || !h.panel) return;
+  h.toggle.addEventListener("click", () => {
+    const openNow = h.panel.hidden;
+    h.panel.hidden = !openNow;
+    h.toggle.setAttribute("aria-expanded", openNow ? "true" : "false");
+    if (openNow) {
+      if (!currentSession) {
+        if (h.input && h.input.getAttribute("data-for") !== "__new__") {
+          h.input.value = pendingInstructions;
+          h.input.setAttribute("data-for", "__new__");
+        }
+      }
+      if (h.input) h.input.focus();
+      updateInstructionsCount();
+    }
+  });
+  if (h.input) {
+    h.input.addEventListener("input", updateInstructionsCount);
+  }
+  if (h.save) h.save.addEventListener("click", saveInstructions);
+  if (h.reset) {
+    h.reset.addEventListener("click", () => {
+      if (!h.input) return;
+      h.input.value = "";
+      updateInstructionsCount();
+    });
+  }
+}
+
 async function loadSessions() {
   const list = $("#chat-session-list");
   if (!list) return;
@@ -672,7 +824,7 @@ async function loadSessions() {
     li.setAttribute("tabindex", "0");
     const main = el("div", "grow");
     main.appendChild(el("div", null, s.title || s.id));
-    main.appendChild(el("div", "sub", (s.model || "") + (s.msgCount !== undefined ? " · " + s.msgCount + " messages" : "") + (s.updatedAt ? " · " + when(s.updatedAt) : "")));
+    main.appendChild(el("div", "sub", (s.model || "") + (s.updatedAt ? " · " + when(s.updatedAt) : "")));
     li.appendChild(main);
     if (s.id === currentSession) li.appendChild(badge("open", "accent"));
     const open = () => openSession(s.id);
@@ -705,13 +857,8 @@ async function openSession(id) {
     log.textContent = "";
     const msgs = Array.isArray(s.messages) ? s.messages : [];
     if (!msgs.length) log.appendChild(el("span", "muted", "this session has no messages yet"));
-    for (const m of msgs) {
-      const who = m.role === "user" ? "user" : "core";
-      const div = el("div", "msg " + who);
-      div.appendChild(el("span", "who", m.role || who));
-      div.appendChild(el("span", null, m.content || ""));
-      log.appendChild(div);
-    }
+    for (const m of msgs) appendChatMessage(log, m.role, m.content);
+    renderInstructionsState(s);
     log.scrollTop = log.scrollHeight;
     loadSessions();
   } catch (err) {
@@ -728,19 +875,32 @@ async function setupComposer() {
     e.preventDefault();
     const text = input.value.trim();
     if (!text) return;
+    if (chatRunActive) {
+      // One authoritative run per session (§6.A): a second submit while a
+      // run is live would duplicate the message the backend then rejects.
+      notify("ok", "a response is still running — stop or wait for it first");
+      return;
+    }
     input.value = "";
     try {
       if (!currentSession) {
         const created = await api("/api/sessions", { method: "POST", body: {} });
         currentSession = created && (created.id || created.ID) ? created.id : "";
         if (!currentSession) throw new Error("the core refused to create a session");
+        // Instructions written before the first message ride the session
+        // the moment it exists (§7: the new-conversation flow owns them).
+        const pending = pendingInstructions;
+        if (pending) {
+          try {
+            const ctx = { systemPrompt: pending };
+            await api("/api/sessions/" + encodeURIComponent(currentSession), { method: "PUT", body: { context: ctx } });
+            renderInstructionsState({ id: currentSession, context: ctx });
+          } catch (insErr) { /* the message itself must not fail on this */ }
+        }
       }
       const log = $("#chat-log");
       if (log) {
-        const div = el("div", "msg user");
-        div.appendChild(el("span", "who", "user"));
-        div.appendChild(el("span", null, text));
-        log.appendChild(div);
+        appendChatMessage(log, "user", text);
         log.scrollTop = log.scrollHeight;
       }
       const res = await api("/api/run", {
@@ -759,6 +919,7 @@ async function setupComposer() {
       // poll below stays as the FALLBACK renderer for persisted messages
       // when WebSocket delivery is unavailable.
       const runId = res && (res.runId || res.runID) ? (res.runId || res.runID) : "";
+      chatRunActive = true;
       showChatStatus("Preparing request…", { stoppable: true });
       openChatSocket(currentSession, runId);
       notify("ok", "run " + (res && res.runId ? res.runId : "") + " " + (res && res.state ? res.state : "accepted"));
@@ -793,6 +954,40 @@ async function setupComposer() {
       }
     });
   }
+  // v1.11.4 (work order §6.C): Pause/Resume — the REAL generation control
+  // lives in the core (the orchestrator stops at safe boundaries; the
+  // resumed run continues the SAME response through its durable
+  // checkpoint). This surface only sends the request and renders the
+  // authoritative phase the frames carry back.
+  const pauseBtn = $("#chat-status-pause");
+  if (pauseBtn) {
+    pauseBtn.addEventListener("click", async () => {
+      if (!currentSession || !chatRunId) return;
+      if (pauseBtn.textContent === "Resume") {
+        try {
+          await api("/api/run/resume", {
+            method: "POST",
+            body: { sessionId: currentSession, runId: chatRunId, revision: chatPausedRevision },
+          });
+          showChatStatus("Resuming…", { stoppable: true });
+        } catch (err) {
+          notify("danger", "resume failed: " + err.message);
+        }
+        return;
+      }
+      try {
+        const res = await api("/api/run/pause", {
+          method: "POST",
+          body: { sessionId: currentSession, runId: chatRunId },
+        });
+        if (res && typeof res.revision === "number") chatPausedRevision = res.revision;
+        showChatStatus(CHAT_PHASE_LABEL.paused, { stoppable: true, resumable: true });
+      } catch (err) {
+        notify("danger", "pause failed: " + err.message);
+      }
+    });
+  }
+  setupInstructionsPanel();
   if (newBtn) {
     newBtn.addEventListener("click", async () => {
       try {
@@ -805,6 +1000,18 @@ async function setupComposer() {
         if (log) log.textContent = "";
         const titleEl = $("#chat-title");
         if (titleEl) titleEl.textContent = "Conversation";
+        const badgeEl = $("#chat-session-badge");
+        if (badgeEl) badgeEl.textContent = "";
+        const pendingNew = pendingInstructions;
+        if (currentSession && pendingNew) {
+          try {
+            const ctxNew = { systemPrompt: pendingNew };
+            await api("/api/sessions/" + encodeURIComponent(currentSession), { method: "PUT", body: { context: ctxNew } });
+            renderInstructionsState({ id: currentSession, context: ctxNew });
+          } catch (insErr) { renderInstructionsState({ id: currentSession, context: {} }); }
+        } else {
+          renderInstructionsState({ id: currentSession, context: {} });
+        }
         notify("ok", "new session created");
         loadSessions();
       } catch (err) {
@@ -824,13 +1031,7 @@ async function openSessionQuiet(id) {
   const liveNodes = Array.from(log.querySelectorAll("[data-live]"));
   const msgs = Array.isArray(s.messages) ? s.messages : [];
   log.textContent = "";
-  for (const m of msgs) {
-    const who = m.role === "user" ? "user" : "core";
-    const div = el("div", "msg " + who);
-    div.appendChild(el("span", "who", m.role || who));
-    div.appendChild(el("span", null, m.content || ""));
-    log.appendChild(div);
-  }
+  for (const m of msgs) appendChatMessage(log, m.role, m.content);
   for (const n of liveNodes) log.appendChild(n);
   log.scrollTop = log.scrollHeight;
 }
@@ -850,13 +1051,24 @@ let chatWS = null;
 let chatRunId = "";
 let chatElapsedTimer = null;
 let chatStartedAtMs = 0;
+/* v1.11.4 (work order §6.C): the chat-side pause/resume controls. The
+   backend owns the real generation-control boundary (POST /api/run/pause,
+   POST /api/run/resume with the CAS revision the frames carry) — this
+   surface only RENDERS that truth: pausable is set while a live run is
+   generating, and the paused revision rides every pause transition. */
+let chatPausedRevision = 0;
+/* v1.11.4 (work order §6.A): one authoritative run per session — while a
+   run is live, a second submit is refused locally instead of duplicating
+   the message the backend would reject anyway. */
+let chatRunActive = false;
 
 const CHAT_PHASE_LABEL = {
   preparing: "Preparing context…",
+  waiting: "Waiting for the model…",
   thinking: "Thinking…",
   generating: "Generating…",
   pausing: "Pausing…",
-  paused: "Paused — the run is editable in the Agent tab",
+  paused: "Paused — Resume to continue the same response",
   resuming: "Resuming…",
 };
 
@@ -866,6 +1078,7 @@ function chatStatusHosts() {
     text: $("#chat-status-text"),
     elapsed: $("#chat-status-elapsed"),
     stop: $("#chat-status-stop"),
+    pause: $("#chat-status-pause"),
     log: $("#chat-log"),
   };
 }
@@ -878,6 +1091,11 @@ function showChatStatus(label, opts) {
   h.strip.classList.toggle("chat-status-error", !!o.error);
   h.text.textContent = label;
   if (h.stop) h.stop.hidden = !o.stoppable;
+  if (h.pause) {
+    h.pause.hidden = !o.pausable && !o.resumable;
+    h.pause.textContent = o.resumable ? "Resume" : "Pause";
+    h.pause.setAttribute("aria-label", o.resumable ? "Resume the paused response" : "Pause the active response");
+  }
   if (o.startedAtMs && Number.isFinite(o.startedAtMs)) {
     chatStartedAtMs = o.startedAtMs;
     if (!chatElapsedTimer) {
@@ -896,11 +1114,13 @@ function hideChatStatus() {
   const h = chatStatusHosts();
   if (h.strip) h.strip.hidden = true;
   if (h.elapsed) h.elapsed.textContent = "";
+  if (h.pause) h.pause.hidden = true;
   if (chatElapsedTimer) {
     window.clearInterval(chatElapsedTimer);
     chatElapsedTimer = null;
   }
   chatStartedAtMs = 0;
+  chatPausedRevision = 0;
 }
 
 /* The live answer bubble: one cumulative-snapshot message rendered in
@@ -960,12 +1180,14 @@ function finishChatTerminalStrip() {
 
 function settleChatRun(outcome) {
   const h = chatStatusHosts();
+  chatRunActive = false;
   if (h.text) {
     if (outcome === "done") h.text.textContent = "Completed";
     else if (outcome === "aborted") h.text.textContent = "Cancelled";
     else if (outcome === "error") h.text.textContent = "Failed — see the message below";
   }
   if (h.stop) h.stop.hidden = true;
+  if (h.pause) h.pause.hidden = true;
   if (chatElapsedTimer) {
     window.clearInterval(chatElapsedTimer);
     chatElapsedTimer = null;
@@ -1017,11 +1239,12 @@ function openChatSocket(sessionId, runId) {
     switch (frame.type) {
       case "run_snapshot": {
         if (!mine(frame.runId)) return;
+        if (typeof frame.revision === "number" && frame.revision > 0) chatPausedRevision = frame.revision;
         if (frame.startedAt) {
           const t = new Date(frame.startedAt).getTime();
-          showChatStatus(CHAT_PHASE_LABEL[frame.phase] || "Working…", { startedAtMs: Number.isFinite(t) ? t : 0, stoppable: !!frame.running });
+          showChatStatus(CHAT_PHASE_LABEL[frame.phase] || "Working…", { startedAtMs: Number.isFinite(t) ? t : 0, stoppable: !!frame.running, pausable: !!frame.running && frame.phase !== "paused", resumable: frame.phase === "paused" });
         } else {
-          showChatStatus(CHAT_PHASE_LABEL[frame.phase] || "Working…", { stoppable: !!frame.running });
+          showChatStatus(CHAT_PHASE_LABEL[frame.phase] || "Working…", { stoppable: !!frame.running, pausable: !!frame.running && frame.phase !== "paused", resumable: frame.phase === "paused" });
         }
         if (frame.latestReasoning) upsertChatLiveBubble("reasoning", frame.latestReasoning);
         if (frame.latestResponse) upsertChatLiveBubble("response", frame.latestResponse);
@@ -1041,17 +1264,17 @@ function openChatSocket(sessionId, runId) {
         switch (frame.type) {
           case "thinking":
           case "reasoning":
-            showChatStatus("Thinking…", { stoppable: true });
+            showChatStatus("Thinking…", { stoppable: true, pausable: true });
             if (frame.caption) upsertChatLiveBubble("reasoning", frame.caption);
             break;
           case "tool_start":
             showChatStatus("Executing tool" + (frame.caption ? ": " + frame.caption : "…"), { stoppable: true });
             break;
           case "tool_end":
-            showChatStatus("Generating…", { stoppable: true });
+            showChatStatus("Generating…", { stoppable: true, pausable: true });
             break;
           case "response":
-            showChatStatus("Generating…", { stoppable: true });
+            showChatStatus("Generating…", { stoppable: true, pausable: true });
             if (frame.caption) upsertChatLiveBubble("response", frame.caption);
             break;
           case "error":

@@ -34,3 +34,56 @@
 .composer { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-3); }
 .composer textarea { resize: vertical; }
 .composer-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+
+/* v1.11.4 (2026-12-05 work order §5/§6/§7) — chat-experience additions:
+   the message copy action, the pause/resume control spacing, and the
+   per-conversation AI-instructions panel. Same design tokens, no new
+   dependencies. */
+
+/* The per-message copy action: quiet until the bubble is hovered or
+   focused (keyboard users reach it through Tab), then a small,
+   readable control. */
+.msg { position: relative; }
+.msg-copy {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-2);
+  border: 1px solid var(--border);
+  background: var(--bg-raised);
+  color: var(--fg-muted);
+  font-size: var(--fs-label);
+  line-height: 1;
+  padding: 4px 8px;
+  border-radius: var(--radius-small);
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+.msg:hover .msg-copy,
+.msg:focus-within .msg-copy,
+.msg-copy:focus { opacity: 1; }
+.msg-copy:focus { opacity: 1; outline: 2px solid var(--accent); outline-offset: 1px; }
+@media (prefers-reduced-motion: reduce) { .msg-copy { transition: none; } }
+
+/* The AI-instructions panel (Google-AI-Studio-style per-conversation
+   system instructions): one card section between the header and the
+   transcript, collapsed by default. */
+.instructions-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+  padding: var(--space-3);
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+}
+.instructions-label { font-size: var(--fs-label); color: var(--fg-muted); }
+.instructions-panel textarea {
+  resize: vertical;
+  min-height: 84px;
+}
+.instructions-row { display: flex; align-items: center; gap: var(--space-2); }
+.grow { flex: 1 1 auto; }
+
+/* The active-instructions hint on the header toggle. */
+.accent-outline { border-color: var(--accent); color: var(--accent); }

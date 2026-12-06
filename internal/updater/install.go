@@ -170,7 +170,27 @@ func refuseIfForeignEngineOwner(cfg *config.Config) error {
 // honest error. Moved here from llm.llamaDownloadURL (v1.3.6) so the
 // provisioning authority owns source resolution too.
 func ResolveDownloadURL(ctx context.Context) (string, string, error) {
-	if url := AssetURL(DefaultEngineTag); url != "" {
+	return ResolveDownloadURLAtLeast(ctx, "")
+}
+
+// ResolveDownloadURLAtLeast is ResolveDownloadURL with an anti-downgrade
+// floor (v1.11.4).
+//
+// The 2026-12-05 operator session proved the defect this guards against:
+// the startup gate committed b13007, a model-selection boot then raced
+// the gate's package swap, saw no binary mid-rename, re-provisioned
+// through this resolver and got the PINNED b10642 back — silently
+// downgrading the engine one minute after the upgrade (a manual update
+// was needed to restore b13007). The pinned DefaultEngineTag is a
+// COLD-START bootstrap; once a build is recorded as effectively
+// installed, resolution must never hand back an older one. The floor is
+// the effectively installed engine tag (EffectiveInstalledEngineTag); it
+// is advisory for incomparable tags (EngineTagOlderThan returns false),
+// so version-shaped or foreign tags keep the documented cold-start
+// behavior. The pinned tag is returned only when its asset exists AND it
+// does not downgrade the floor; the newest-asset scan is unchanged.
+func ResolveDownloadURLAtLeast(ctx context.Context, floor string) (string, string, error) {
+	if url := AssetURL(DefaultEngineTag); url != "" && !EngineTagOlderThan(DefaultEngineTag, floor) {
 		probeCtx, probeCancel := context.WithTimeout(ctx, 30*time.Second)
 
 		if AssetExists(probeCtx, DefaultEngineTag) {

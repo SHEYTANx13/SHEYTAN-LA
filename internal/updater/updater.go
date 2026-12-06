@@ -34,6 +34,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"time"
 
@@ -137,6 +138,40 @@ func InstalledEngineTag(cfg *config.Config) string {
 		}
 	}
 	return c.Version
+}
+
+// EngineTagBuildNumber extracts the upstream build number from a llama.cpp
+// release tag ("b13007" → 13007).
+//
+// v1.11.4 (2026-12-05 operator session, the silent engine downgrade): the
+// anti-downgrade floor for engine resolution needs ONE place that knows how
+// upstream build tags sort. Returns (n, true) only for the pure
+// "b<number>" shape; every other form — version tags ("v1.6.1"), variant
+// suffixes, foreign formats — is (0, false): an incomparable tag never
+// orders anything (the floor is then advisory only and the caller keeps
+// its documented cold-start behavior).
+func EngineTagBuildNumber(tag string) (int64, bool) {
+	if len(tag) < 2 || tag[0] != 'b' {
+		return 0, false
+	}
+	n, err := strconv.ParseInt(tag[1:], 10, 64)
+	if err != nil || n <= 0 {
+		return 0, false
+	}
+	return n, true
+}
+
+// EngineTagOlderThan reports whether build tag a is OLDER than build tag b.
+// Incomparable tags (no "b<number>" shape on either side) never order:
+// the comparison returns false, so a floor that cannot be parsed can never
+// block a legitimate resolution.
+func EngineTagOlderThan(a, b string) bool {
+	na, okA := EngineTagBuildNumber(a)
+	nb, okB := EngineTagBuildNumber(b)
+	if !okA || !okB {
+		return false
+	}
+	return na < nb
 }
 
 // EffectiveInstalledEngineTag returns the llama.cpp build tag the "update
@@ -567,7 +602,21 @@ func assetExists(ctx context.Context, tag string) bool {
 // probe the pinned tag before falling back to a release scan, because
 // llama.cpp removed its Linux prebuilt assets upstream (the pinned tag
 // now 404s on Linux while the Windows asset still exists).
+// assetExistsProbe is the swappable reachability probe behind AssetExists
+// (tests inject a deterministic answer; production always HEAD-checks the
+// release URL — the same seam pattern as latestTagProbe / variantExistsProbe).
+var assetExistsProbe func(ctx context.Context, tag string) bool
+
+// SetAssetExistsForTest overrides the pinned-asset reachability probe
+// (tests only).
+func SetAssetExistsForTest(fn func(ctx context.Context, tag string) bool) {
+	assetExistsProbe = fn
+}
+
 func AssetExists(ctx context.Context, tag string) bool {
+	if assetExistsProbe != nil {
+		return assetExistsProbe(ctx, tag)
+	}
 	url := AssetURL(tag)
 	if url == "" {
 		return false

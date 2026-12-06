@@ -1222,6 +1222,18 @@ func (s *Server) runResumed(rs *runState, rec *pausedRunRecord, ctx context.Cont
 		agent.WithResumeContinuation(resumeDraft, rec.ReasoningDraft),
 	)
 
+	// v1.11.4: the resumed generation ends the moment the orchestrator
+	// returns — the durable settlement below is the isolated persistence
+	// window the settle summary reports as persistMs (same boundary as
+	// the fresh-run timeline's genDoneAt).
+	resumedTL := &runTimeline{
+		runID:        rs.live.runID,
+		sessionID:    sess.ID,
+		acceptedAt:   rs.live.startedAt,
+		registeredAt: rs.live.startedAt,
+		genDoneAt:    time.Now(),
+	}
+
 	if err != nil {
 		settle("error", err.Error(), false, res.Text, res.Reasoning)
 		publish(stampRun(agent.Activity{
@@ -1282,7 +1294,7 @@ func (s *Server) runResumed(rs *runState, rec *pausedRunRecord, ctx context.Cont
 		res:             res,
 		resultOutcome:   resultOutcome,
 		terminalCaption: terminalCaption,
-		tl:              &runTimeline{runID: rs.live.runID, sessionID: sess.ID, acceptedAt: rs.live.startedAt, registeredAt: rs.live.startedAt},
+		tl:              resumedTL,
 		settle:          settle,
 		publish:         publish,
 		stampRun:        stampRun,

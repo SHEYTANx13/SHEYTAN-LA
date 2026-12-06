@@ -2863,7 +2863,19 @@ func (s *Server) handleRun(w http.ResponseWriter, r *http.Request) {
 			//                   request_sent → first_token
 			//                   (agent.Timing stage clock; 0
 			//                   when no token was reached)
-			//   persistMs       gate ready → reply persisted
+			//   genMs           gate ready → generation done
+			//                   (v1.11.4: the whole classify →
+			//                   context → prompt-eval → token
+			//                   stream → tool-loop window)
+			//   persistMs       generation done → reply persisted
+			//                   (v1.11.4 RE-BOUND: the isolated
+			//                   final-transcript durability
+			//                   window, NOT gateReady→persisted
+			//                   — that window swallowed the
+			//                   entire generation and was read
+			//                   as "persistence consumed the
+			//                   whole run" in the 2026-12-05
+			//                   operator session)
 			//   acceptToDoneMs  acceptedAt → done published
 			//                   (the mislabelled publishMs —
 			//                   dominated by generation time)
@@ -2883,11 +2895,12 @@ func (s *Server) handleRun(w http.ResponseWriter, r *http.Request) {
 				// v1.9.5 LOG CONTRACT: no runId/session in
 				// ordinary logs — outcome + identifier-free
 				// durations/counters only.
-				"run settled: outcome=%s gateMs=%d ttftMs=%d persistMs=%d acceptToDoneMs=%d totalMs=%d replyChars=%d events=%d deltas=%d firstDeltaMs=%d",
+				"run settled: outcome=%s gateMs=%d ttftMs=%d genMs=%d persistMs=%d acceptToDoneMs=%d totalMs=%d replyChars=%d events=%d deltas=%d firstDeltaMs=%d",
 				result,
 				ms(tl.acceptedAt, tl.gateReady),
 				runTiming.TTFTMs,
-				ms(tl.gateReady, tl.persistedAt),
+				ms(tl.gateReady, tl.genDoneAt),
+				ms(tl.genDoneAt, tl.persistedAt),
 				ms(tl.acceptedAt, tl.donePublished),
 				ms(tl.acceptedAt, outcome.EndedAt),
 				len(replyText),
@@ -3252,6 +3265,17 @@ func (s *Server) handleRun(w http.ResponseWriter, r *http.Request) {
 		// v1.9.4: publish the measured timeline for the settle
 		// summary (same goroutine — see the runTiming note above).
 		runTiming = res.Timing
+
+		// v1.11.4 (2026-12-05 work order §9): the generation window
+		// ENDS the moment the orchestrator returns (complete,
+		// paused or error) — everything after this stamp is the
+		// durable settlement, so the settle summary can finally
+		// report persistence as its own isolated stage instead of
+		// the gateReady→persisted window that swallowed the entire
+		// generation (the operator session read persistMs=355285
+		// as "persistence consumed the whole run" when the real
+		// transcript write was milliseconds).
+		tl.genDoneAt = time.Now()
 
 		// v1.7.4 PAUSE: the run stopped at a SAFE BOUNDARY — not an
 		// error, not a completion. The durable checkpoint is

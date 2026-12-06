@@ -78,12 +78,23 @@
           <ul class="list" id="chat-session-list" aria-live="polite"></ul>
         </div>
         <div class="card chat-main">
-          <div class="card-head"><h2 id="chat-title">Conversation</h2><span class="badge" id="chat-session-badge"></span></div>
+          <div class="card-head"><h2 id="chat-title">Conversation</h2><span class="badge" id="chat-session-badge"></span><button class="btn" id="chat-instructions" type="button" aria-expanded="false" aria-controls="instructions-panel" title="AI instructions for this conversation — sent as the system prompt with every request">Instructions</button></div>
+          <div class="instructions-panel" id="instructions-panel" hidden>
+            <label class="instructions-label" for="instructions-input">AI instructions — describe the role, behavior, tone and constraints the assistant should follow in this conversation. Applied from the next message on; saved with the conversation.</label>
+            <textarea id="instructions-input" rows="4" placeholder="e.g. You are a precise embedded-systems engineer. Answer with short, tested code first, then a brief explanation. Never invent library APIs."></textarea>
+            <div class="instructions-row">
+              <span class="muted" id="instructions-count"></span>
+              <span class="grow"></span>
+              <button class="btn" type="button" id="instructions-reset">Reset</button>
+              <button class="btn primary" type="button" id="instructions-save">Save</button>
+            </div>
+          </div>
           <div class="chat-log" id="chat-log" aria-live="polite"></div>
           <div class="chat-status" id="chat-status" hidden role="status" aria-live="polite">
             <span class="chat-status-dot" aria-hidden="true"></span>
             <span class="chat-status-text" id="chat-status-text"></span>
             <span class="chat-status-elapsed mono" id="chat-status-elapsed"></span>
+            <button class="btn chat-status-stop" id="chat-status-pause" type="button" hidden>Pause</button>
             <button class="btn chat-status-stop" id="chat-status-stop" type="button" hidden>Stop</button>
           </div>
           <form class="composer" id="composer" autocomplete="off">

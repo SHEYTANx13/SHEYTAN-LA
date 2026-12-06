@@ -48,9 +48,31 @@ import (
 // swap, start, verification, rollback included).
 const autoProbeTimeout = 20 * time.Minute
 
-// maybeAutoProvisionVulkan is the one-shot AUTO GPU candidate bootstrap.
-// It waits for the startup maintenance gate, evaluates eligibility, and
-// runs at most ONE bounded candidate transaction per server lifetime.
+// autoProbeMaxAttempts bounds how many candidate transactions one boot
+// may run (v1.11.4). The 2026-12-05 session proved the starvation: the
+// one-shot probe was deferred on EVERY boot because the engine
+// auto-starts (prewarm) and a run becomes active before the candidate
+// is ever tested, so the AUTO Vulkan candidate could never be proven.
+const autoProbeMaxAttempts = 3
+
+// autoProbeIdlePoll is how often the bounded retry waits re-check the
+// transient blockers (a live run, a calibration in flight).
+const autoProbeIdlePoll = 15 * time.Second
+
+// autoProbeRetryWindow bounds the total WAITING for an idle maintenance
+// window within one boot (the candidate transactions themselves are
+// separately bounded by autoProbeTimeout).
+const autoProbeRetryWindow = 30 * time.Minute
+
+// maybeAutoProvisionVulkan is the AUTO GPU candidate bootstrap with a
+// bounded in-boot retry (v1.11.4). It waits for the startup maintenance
+// gate, evaluates eligibility, and runs at most autoProbeMaxAttempts
+// bounded candidate transactions per server lifetime — a TRANSIENT
+// blocker (a live generation, an in-flight calibration) re-arms the
+// probe after an idle maintenance window instead of starving it until
+// the next boot. A live generation is still NEVER interrupted: the
+// variant transaction's own run-admission claim refuses at its
+// destructive boundary and records the bounded deferral.
 func (s *Server) maybeAutoProvisionVulkan(gateDone <-chan struct{}) {
 	// Bound the wait for the maintenance gate: if maintenance hangs, the
 	// probe is simply not run this boot (it is an optimization, never a
@@ -70,65 +92,133 @@ func (s *Server) maybeAutoProvisionVulkan(gateDone <-chan struct{}) {
 	default:
 	}
 
-	identity, eligible, reason := s.autoVulkanEligibility()
-	if !eligible {
-		logging.Default().Info("gpu", "AUTO Vulkan candidate not considered this boot: %s", reason)
-		return
-	}
+	deadline := time.Now().Add(autoProbeRetryWindow)
 
-	ctx, cancel := context.WithTimeout(context.Background(), autoProbeTimeout)
-	defer cancel()
+	for attempt := 1; attempt <= autoProbeMaxAttempts; attempt++ {
+		identity, eligible, reason, transient := s.autoVulkanEligibility()
+		if !eligible {
+			if !transient || attempt == autoProbeMaxAttempts {
+				logging.Default().Info("gpu", "AUTO Vulkan candidate not considered this boot: %s", reason)
+				return
+			}
+			if !s.waitForAutoProbeIdle(deadline) {
+				logging.Default().Info("gpu",
+					"AUTO Vulkan candidate: no idle maintenance window opened within %s (a run or a calibration stayed active) — re-armed for the next boot",
+					autoProbeRetryWindow)
+				return
+			}
+			continue
+		}
 
-	select {
-	case <-s.engineStop:
-		return
-	case <-ctx.Done():
-		return
-	default:
-	}
+		ctx, cancel := context.WithTimeout(context.Background(), autoProbeTimeout)
 
-	outcome := s.llama.AutoProvisionVulkanIfWorthy(ctx, identity)
-	if outcome.Err != nil {
-		// The transaction already rolled back, persisted the bounded
-		// failure, and told the exact truth in the logs — this line is
-		// the aggregated app-level record.
-		logging.Default().Warn("gpu", "AUTO Vulkan candidate transaction failed — CPU posture remains the honest fallback (%v)", outcome.Err)
+		select {
+		case <-s.engineStop:
+			cancel()
+			return
+		case <-ctx.Done():
+			cancel()
+			return
+		default:
+		}
+
+		outcome := s.llama.AutoProvisionVulkanIfWorthy(ctx, identity)
+		cancel()
+
+		if outcome.Err != nil {
+			// The transaction already rolled back, persisted the bounded
+			// failure, and told the exact truth in the logs — this line is
+			// the aggregated app-level record.
+			logging.Default().Warn("gpu", "AUTO Vulkan candidate transaction failed — CPU posture remains the honest fallback (%v)", outcome.Err)
+			return
+		}
+		if outcome.Skipped {
+			if outcome.Deferred {
+				if attempt == autoProbeMaxAttempts {
+					logging.Default().Info("gpu",
+						"AUTO Vulkan candidate skipped: %s (bounded: %d attempts this boot — re-armed for the next boot)",
+						outcome.Note, autoProbeMaxAttempts)
+					return
+				}
+				logging.Default().Info("gpu",
+					"AUTO Vulkan candidate deferred by a live run — waiting for an idle maintenance window and retrying this boot (attempt %d of %d)",
+					attempt, autoProbeMaxAttempts)
+				if !s.waitForAutoProbeIdle(deadline) {
+					logging.Default().Info("gpu",
+						"AUTO Vulkan candidate: no idle maintenance window opened within %s (a run or a calibration stayed active) — re-armed for the next boot",
+						autoProbeRetryWindow)
+					return
+				}
+				continue
+			}
+			logging.Default().Info("gpu", "AUTO Vulkan candidate skipped: %s", outcome.Note)
+			return
+		}
+		logging.Default().Info("gpu", "AUTO Vulkan candidate committed: %s", outcome.Note)
 		return
 	}
-	if outcome.Skipped {
-		logging.Default().Info("gpu", "AUTO Vulkan candidate skipped: %s", outcome.Note)
-		return
+}
+
+// waitForAutoProbeIdle waits, bounded by `deadline`, for the TRANSIENT
+// eligibility blockers to clear (no active run, no calibration in
+// flight). Returns false when the window expired or the engine stopped —
+// the caller gives up honestly and re-arms for the next boot.
+func (s *Server) waitForAutoProbeIdle(deadline time.Time) bool {
+	for {
+		if !s.anyRunActive() && !s.calibrating.Load() {
+			return true
+		}
+
+		remaining := time.Until(deadline)
+		if remaining <= 0 {
+			return false
+		}
+
+		wait := autoProbeIdlePoll
+		if remaining < wait {
+			wait = remaining
+		}
+
+		select {
+		case <-time.After(wait):
+		case <-s.engineStop:
+			return false
+		}
 	}
-	logging.Default().Info("gpu", "AUTO Vulkan candidate committed: %s", outcome.Note)
 }
 
 // autoVulkanEligibility evaluates every gate and returns the probe
-// identity with a distinct skip reason per failed gate.
-func (s *Server) autoVulkanEligibility() (identity string, eligible bool, reason string) {
+// identity with a distinct skip reason per failed gate. The fourth value
+// reports whether the blocker is TRANSIENT (a live run, an in-flight
+// calibration) — the only reasons the bounded in-boot retry re-arms on
+// (v1.11.4); every other reason is a decision about this hardware,
+// configuration or identity and retrying it inside one boot would only
+// spin.
+func (s *Server) autoVulkanEligibility() (identity string, eligible bool, reason string, transient bool) {
 	cfg := s.src.Load()
 
 	// Requested profile must be AUTO (the explicit GPU profile goes
 	// through the user-facing provisioning surface; CPU/NPU never
 	// bootstraps a Vulkan candidate).
 	if accelerator.NormalizeRequested(cfg.Accelerator) != accelerator.RequestAuto {
-		return "", false, "requested accelerator profile is not AUTO"
+		return "", false, "requested accelerator profile is not AUTO", false
 	}
 
 	if cfg.IsRemote() {
-		return "", false, "a remote inference provider is active"
+		return "", false, "a remote inference provider is active", false
 	}
 
 	// Platform support matrix (Windows x64 serves the Vulkan prebuilt).
 	if !updater.VariantSupported(updater.VariantVulkan) {
-		return "", false, "no prebuilt Vulkan engine package for " + runtime.GOOS + "/" + runtime.GOARCH
+		return "", false, "no prebuilt Vulkan engine package for " + runtime.GOOS + "/" + runtime.GOARCH, false
 	}
 
 	// A REAL model must be loadable by the candidate.
 	if strings.TrimSpace(cfg.Model) == "" {
-		return "", false, "no model selected — the candidate verification needs a real GGUF to load"
+		return "", false, "no model selected — the candidate verification needs a real GGUF to load", false
 	}
 	if _, err := llm.ResolveModelPath(cfg.ModelsDir, cfg.Model); err != nil {
-		return "", false, "the selected model cannot be resolved: " + err.Error()
+		return "", false, "the selected model cannot be resolved: " + err.Error(), false
 	}
 
 	// GPU offload must not be disabled by configuration — a candidate
@@ -144,19 +234,19 @@ func (s *Server) autoVulkanEligibility() (identity string, eligible bool, reason
 	// false posture under AUTO is a genuine user OFF and is respected
 	// exactly as the explicit-OFF contract requires.
 	if !cfg.GPUAutoOffload && cfg.LLM.NumGPU <= 0 {
-		return "", false, "GPU offload is explicitly disabled in settings (numGPU=0, auto-offload off) — AUTO respects the user's explicit OFF and does not provision a GPU candidate"
+		return "", false, "GPU offload is explicitly disabled in settings (numGPU=0, auto-offload off) — AUTO respects the user's explicit OFF and does not provision a GPU candidate", false
 	}
 
 	// No run may be interrupted by the package swap.
 	if s.anyRunActive() {
-		return "", false, "a run is active"
+		return "", false, "a run is active", true
 	}
 	if s.calibrating.Load() {
-		return "", false, "an automatic calibration is in flight"
+		return "", false, "an automatic calibration is in flight", true
 	}
 
 	if netcheck.IsOffline() {
-		return "", false, "offline"
+		return "", false, "offline", false
 	}
 
 	// Host GPU detection — the hardware probe (deep facts when needed).
@@ -167,7 +257,7 @@ func (s *Server) autoVulkanEligibility() (identity string, eligible bool, reason
 		hw = hardware.Collect(cfg)
 	}
 	if !hw.HasGPU() {
-		return "", false, "no host GPU detected by the hardware probe"
+		return "", false, "no host GPU detected by the hardware probe", false
 	}
 
 	// Identity fingerprint for the bounded state (OS/arch + GPU identity
@@ -187,23 +277,23 @@ func (s *Server) autoVulkanEligibility() (identity string, eligible bool, reason
 		devices, supported, err := llm.EnumerateEngineDevices(bin)
 		if err == nil && supported && hasVulkanDevice(devices) {
 			return identity, false,
-				"the installed Vulkan engine still enumerates a usable Vulkan device — verified state reused, no candidate needed"
+				"the installed Vulkan engine still enumerates a usable Vulkan device — verified state reused, no candidate needed", false
 		}
 		// Vulcan variant installed but no usable device: the CPU posture
 		// continues to serve (the Vulkan package is additive); a probe
 		// cannot improve on it and is not repeated for this identity.
 		if st := s.llama.AutoGPUProbeSnapshot(); st != nil && st.Identity == identity {
-			return identity, false, "bounded: " + st.Status + " probe already recorded for this identity (" + st.Reason + ")"
+			return identity, false, "bounded: " + st.Status + " probe already recorded for this identity (" + st.Reason + ")", false
 		}
 		return identity, false,
-			"the installed Vulkan engine currently enumerates no usable Vulkan device (driver/device state) — CPU fallback continues"
+			"the installed Vulkan engine currently enumerates no usable Vulkan device (driver/device state) — CPU fallback continues", false
 	}
 
 	// Persisted failed probe for the CURRENT identity → bounded skip
 	// (the llm side re-checks too; this avoids even logging a request).
 	if st := s.llama.AutoGPUProbeSnapshot(); st != nil &&
 		st.Status == llm.GPUProbeStatusFailed && st.Identity == identity {
-		return identity, false, "previous AUTO Vulkan candidate failed for the current hardware+engine identity — bounded, not retried: " + st.Reason
+		return identity, false, "previous AUTO Vulkan candidate failed for the current hardware+engine identity — bounded, not retried: " + st.Reason, false
 	}
 
 	// FINAL PREFLIGHT — the existing authority evaluates the CURRENT
@@ -213,13 +303,13 @@ func (s *Server) autoVulkanEligibility() (identity string, eligible bool, reason
 		report := s.stack.PreflightReport(0)
 		switch report.Severity {
 		case preflight.SeverityIncompatible:
-			return identity, false, "final preflight: hard incompatibility (" + strings.Join(report.Reasons, "; ") + ")"
+			return identity, false, "final preflight: hard incompatibility (" + strings.Join(report.Reasons, "; ") + ")", false
 		case preflight.SeverityCriticalPressure:
-			return identity, false, "final preflight: severe resource pressure (" + strings.Join(report.Reasons, "; ") + ") — candidate deferred"
+			return identity, false, "final preflight: severe resource pressure (" + strings.Join(report.Reasons, "; ") + ") — candidate deferred", false
 		}
 	}
 
-	return identity, true, ""
+	return identity, true, "", false
 }
 
 // hasVulkanDevice reports whether the engine's enumeration carries a

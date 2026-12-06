@@ -56,6 +56,7 @@ type runTimeline struct {
 	registeredAt  time.Time // run registered in the active-runs map
 	gateStart     time.Time // engine gate entered
 	gateReady     time.Time // engine gate released (engine ready / failed)
+	genDoneAt     time.Time // generation finished (orchestrator returned / resumed stream ended) — the durable settlement starts
 	persistedAt   time.Time // assistant reply appended to the session
 	donePublished time.Time // done/complete activity published to the hub
 

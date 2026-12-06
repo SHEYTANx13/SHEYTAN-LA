@@ -86,16 +86,29 @@ func runFakeLlamaEngineV181() bool {
 // until the parent kills the subprocess.
 func runFakeLlamaServerV181() {
 	port := 0
+	modelPath := ""
 
 	for i, a := range os.Args {
 		if a == "--port" && i+1 < len(os.Args) {
 			port, _ = strconv.Atoi(os.Args[i+1])
-			break
+		}
+		if a == "--model" && i+1 < len(os.Args) {
+			modelPath = os.Args[i+1]
 		}
 	}
 
 	if port == 0 {
 		os.Exit(2)
+	}
+
+	// The served-model id: the REAL llama-server reports the --model
+	// argument verbatim on /v1/models (v1.11.4: the selection gate test
+	// drives the full select→start→verify chain, whose VerifiedModel
+	// comparison needs the faithful form). Argv probes without a --model
+	// fall back to the historical fixture name.
+	servedModelID := "gemma-4-E2B-it-Q4_K_M.gguf"
+	if modelPath != "" {
+		servedModelID = modelPath
 	}
 
 	// v1.11.2 (run 47247596066 work order §4): deterministic boot-failure
@@ -160,7 +173,7 @@ func runFakeLlamaServerV181() {
 
 	mux.HandleFunc("/v1/models", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"object":"list","data":[{"id":"gemma-4-E2B-it-Q4_K_M.gguf"}]}`))
+		_, _ = w.Write([]byte(`{"object":"list","data":[{"id":"` + servedModelID + `"}]}`))
 	})
 
 	mux.HandleFunc("/props", func(w http.ResponseWriter, _ *http.Request) {

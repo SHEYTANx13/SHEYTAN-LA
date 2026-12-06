@@ -335,7 +335,8 @@ func LatestTagForVariant(ctx context.Context, v AssetVariant) (string, error) {
 //  1. the variant value is validated STRICTLY — an unknown value is an
 //     error, never a CPU resolution;
 //  2. the pinned DefaultEngineTag is returned when its exact variant
-//     asset is verified to exist (HEAD);
+//     asset is verified to exist (HEAD) AND it does not downgrade the
+//     anti-downgrade floor (v1.11.4);
 //  3. otherwise the release LIST is walked newest-first and the NEWEST
 //     tag whose release payload actually CONTAINS the exact variant
 //     asset name is selected — a release that only ships the CPU
@@ -350,6 +351,20 @@ func LatestTagForVariant(ctx context.Context, v AssetVariant) (string, error) {
 // CPU behavior is unchanged (the newest release carrying the platform
 // CPU asset wins, exactly like LatestTag).
 func ResolveDownloadURLForVariant(ctx context.Context, v AssetVariant) (string, string, error) {
+	return ResolveDownloadURLForVariantAtLeast(ctx, v, "")
+}
+
+// ResolveDownloadURLForVariantAtLeast is ResolveDownloadURLForVariant with
+// an anti-downgrade floor (v1.11.4): the pinned DefaultEngineTag is
+// returned only when its exact variant asset exists AND the pinned tag is
+// not OLDER than `floor` (the effectively installed engine build). The
+// pinned tag is a COLD-START bootstrap; once a newer build is recorded
+// installed, the pinned preference must never silently downgrade the
+// release (the same defect the CPU resolver guarded in v1.11.4 — the
+// 2026-12-05 session downgraded a freshly committed b13007 back to the
+// pinned b10642). The floor is advisory for incomparable tags; the
+// newest-with-variant scan is unchanged.
+func ResolveDownloadURLForVariantAtLeast(ctx context.Context, v AssetVariant, floor string) (string, string, error) {
 	if err := ValidateAssetVariant(v); err != nil {
 		return "", "", err
 	}
@@ -361,8 +376,9 @@ func ResolveDownloadURLForVariant(ctx context.Context, v AssetVariant) (string, 
 		)
 	}
 
-	// 1) The pinned tag, when its exact variant asset is really there.
-	if url := AssetURLForVariant(DefaultEngineTag, v); url != "" {
+	// 1) The pinned tag, when its exact variant asset is really there
+	// AND it does not downgrade the installed build (v1.11.4 floor).
+	if url := AssetURLForVariant(DefaultEngineTag, v); url != "" && !EngineTagOlderThan(DefaultEngineTag, floor) {
 		probeCtx, probeCancel := context.WithTimeout(ctx, 30*time.Second)
 
 		if VariantExists(probeCtx, DefaultEngineTag, v) {
@@ -539,10 +555,12 @@ func EnsureEngineVariant(
 	// the variant (same release, different backend build) — the
 	// variant swap must never silently downgrade the release. Only
 	// when the current tag does not carry the variant asset is a
-	// fresh, variant-aware tag resolved.
+	// fresh, variant-aware tag resolved — with the effectively
+	// installed build as the anti-downgrade floor (v1.11.4: the pinned
+	// default must never win over a newer recorded build).
 	tag := InstalledEngineTag(cfg)
 	if tag == "" || !VariantExists(ctx, tag, v) {
-		_, resolved, err := ResolveDownloadURLForVariant(ctx, v)
+		_, resolved, err := ResolveDownloadURLForVariantAtLeast(ctx, v, EffectiveInstalledEngineTag(cfg))
 		if err != nil {
 			return err
 		}

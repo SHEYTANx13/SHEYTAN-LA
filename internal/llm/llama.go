@@ -577,33 +577,66 @@ func (s *LlamaServer) ensureBinary(cfg *config.Config) (string, error) {
 		}
 	}
 
-	if _, err := os.Stat(binPath); err == nil {
-		// v1.7.4 (P0 #3, H2): the blind re-stamp recorded the BUNDLED
-		// default tag whenever the state file carried none — even when
-		// the binary beside this very manifest was a NEWER committed
-		// build — poisoning the identity every "update required"
-		// decision reads. The install manifest next to the binary is
-		// the honest identity; the bundled default is the last resort
-		// for a binary with no manifest at all.
-		if updater.InstalledEngineTag(cfg) == "" {
-			tag := updater.ManifestEngineTag(cfg)
+	// recordMissingEngineTag performs the v1.7.4 (P0 #3, H2) identity
+	// bookkeeping when a binary is present: the blind re-stamp recorded
+	// the BUNDLED default tag whenever the state file carried none — even
+	// when the binary beside this very manifest was a NEWER committed
+	// build — poisoning the identity every "update required" decision
+	// reads. The install manifest next to the binary is the honest
+	// identity; the bundled default is the last resort for a binary with
+	// no manifest at all.
+	recordMissingEngineTag := func() {
+		if updater.InstalledEngineTag(cfg) != "" {
+			return
+		}
+		tag := updater.ManifestEngineTag(cfg)
 
-			if tag == "" {
-				tag = updater.DefaultEngineTag
+		if tag == "" {
+			tag = updater.DefaultEngineTag
 
-				logging.Default().Warn("engine",
-					"no engine tag recorded and no install manifest beside %s — recording the bundled default tag %s",
-					binPath, tag)
-			} else {
-				logging.Default().Info("engine",
-					"no engine tag recorded — recording tag %s from the install manifest beside the engine",
-					tag)
-			}
-
-			updater.RecordEngineTag(cfg, tag)
+			logging.Default().Warn("engine",
+				"no engine tag recorded and no install manifest beside %s — recording the bundled default tag %s",
+				binPath, tag)
+		} else {
+			logging.Default().Info("engine",
+				"no engine tag recorded — recording tag %s from the install manifest beside the engine",
+				tag)
 		}
 
+		updater.RecordEngineTag(cfg, tag)
+	}
+
+	if _, err := os.Stat(binPath); err == nil {
+		recordMissingEngineTag()
 		return binPath, nil
+	}
+
+	// v1.11.4 (2026-12-05 operator session, the silent engine
+	// downgrade): the unlocked stat above can land inside a concurrent
+	// transactional package swap (the startup gate's files-only install,
+	// a user-triggered engine update, a variant candidate) — the swap
+	// renames the bin directory aside and moves the staged tree in UNDER
+	// THE PROCESS-WIDE INSTALL LOCK, so the binary legitimately
+	// disappears for that window. A missing-binary conclusion taken
+	// outside the lock re-provisions through the PINNED DefaultEngineTag
+	// and silently downgraded the freshly committed b13007 back to
+	// b10642 (then a manual update was needed to restore it). Re-check
+	// under the install lock: a swap still in flight holds the lock, and
+	// the binary it commits is the one this boot must use — the download
+	// below stays the genuine-cold-start path only.
+	{
+		present := false
+		updater.WithInstallLock(func() {
+			_, statErr := os.Stat(binPath)
+			present = statErr == nil
+		})
+		if present {
+			logging.Default().Info("engine",
+				"engine binary re-verified under the install lock after a transient missing stat (a concurrent package swap committed it) — no re-download: %s",
+				binPath)
+			recordMissingEngineTag()
+			return binPath, nil
+		}
 	}
 
 	// 2) System Engine Discovery (Tier 0/1 quick pass) — BEFORE the
@@ -656,7 +689,11 @@ func (s *LlamaServer) ensureBinary(cfg *config.Config) (string, error) {
 		s.mu.Unlock()
 	}()
 
-	url, tag, err := updater.ResolveDownloadURL(ctx)
+	// v1.11.4 anti-downgrade floor: the effectively installed build tags
+	// the resolution. The pinned default is a cold-start bootstrap only —
+	// a boot that re-provisions after a transient missing stat must get
+	// the recorded build back (or newer), never the pinned older one.
+	url, tag, err := updater.ResolveDownloadURLAtLeast(ctx, updater.EffectiveInstalledEngineTag(cfg))
 	if err != nil {
 		return "", err
 	}
@@ -3314,10 +3351,12 @@ func (s *LlamaServer) updateEngineVariantTx(
 		// Prefer the CURRENT engine tag (same release, different backend
 		// build) — the variant swap must not silently downgrade the
 		// release. Resolve a fresh tag only when the current one does not
-		// carry the variant asset.
+		// carry the variant asset — with the effectively installed build
+		// as the anti-downgrade floor (v1.11.4: the pinned default must
+		// never win over a newer recorded build).
 		tag := updater.InstalledEngineTag(cfg)
 		if tag == "" || !updater.VariantExists(ctx, tag, variant) {
-			_, resolved, rerr := updater.ResolveDownloadURLForVariant(ctx, variant)
+			_, resolved, rerr := updater.ResolveDownloadURLForVariantAtLeast(ctx, variant, updater.EffectiveInstalledEngineTag(cfg))
 			if rerr != nil {
 				return "", nil, fmt.Errorf("resolve %s engine release: %w", variant, rerr)
 			}

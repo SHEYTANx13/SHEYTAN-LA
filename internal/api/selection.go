@@ -586,6 +586,31 @@ func (s *Server) startEngineForSelection(ctx context.Context, resolved string) (
 		return true, nil
 	}
 
+	// v1.11.4 (2026-12-05 operator session, the silent engine downgrade):
+	// the FIRST model-selection start raced the startup maintenance gate's
+	// package swap — the gate installs files without holding switchMu (a
+	// nil-engine, files-only transaction by design when no model was
+	// selected at gate decision time), while this start path never waited
+	// for the gate, so the boot's binary check landed mid-rename,
+	// concluded "no engine installed" and re-provisioned the pinned
+	// DefaultEngineTag, silently downgrading the freshly committed build.
+	// The run path already enforces the v1.6.0 P0 ordering invariant
+	// (maintenance completion < engine start) — the selection start path
+	// honors the SAME invariant, bounded identically (3 minutes).
+	if g := s.gateValue(); g != nil {
+		gateCtx, gateCancel := context.WithTimeout(ctx, 3*time.Minute)
+		defer gateCancel()
+
+		select {
+		case <-g.Done():
+		case <-gateCtx.Done():
+			return false, fmt.Errorf(
+				"engine start for the selected model: startup maintenance still in progress: %w",
+				gateCtx.Err(),
+			)
+		}
+	}
+
 	switch {
 	case s.llama.IsRunning():
 		// A different model is loaded — the restart swaps it (the

@@ -138,6 +138,14 @@ type GPUProbeOutcome struct {
 	// Skipped is true when NO transaction ran (bounded reuse, stale
 	// failure record, or already-verified state).
 	Skipped bool
+	// Deferred is true when the transaction was refused ONLY by a live
+	// generation (ErrEngineBusyWithRun): a TEMPORARY condition, never an
+	// execution failure — v1.11.4 exposes it so the eligibility side can
+	// re-arm a bounded in-boot retry instead of starving the candidate
+	// until the next boot (the 2026-12-05 session deferred the probe on
+	// every boot because the engine auto-starts and a run becomes
+	// active before the candidate is ever tested).
+	Deferred bool
 	// State is the resulting persisted state (nil when skipped without
 	// a state change).
 	State *GPUProbeState
