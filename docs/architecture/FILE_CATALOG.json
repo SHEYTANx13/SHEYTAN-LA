@@ -958,7 +958,17 @@
     "status": "test"
   },
   {
-    "path": "internal/accelerator/execution_truth_v186_test.go",
+    "path": "internal/accelerator/execution_truth_test.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Tests for internal/accelerator (deterministic, table-driven where applicable)",
+    "layer": "domain",
+    "subsystem": "internal/accelerator",
+    "testOnly": true,
+    "status": "test"
+  },
+  {
+    "path": "internal/accelerator/explicit_request_contract_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/accelerator (deterministic, table-driven where applicable)",
@@ -996,17 +1006,7 @@
     "status": "active"
   },
   {
-    "path": "internal/accelerator/reasoncode_v1110_test.go",
-    "type": "go",
-    "language": "Go",
-    "purpose": "Tests for internal/accelerator (deterministic, table-driven where applicable)",
-    "layer": "domain",
-    "subsystem": "internal/accelerator",
-    "testOnly": true,
-    "status": "test"
-  },
-  {
-    "path": "internal/accelerator/v161_contract_test.go",
+    "path": "internal/accelerator/reasoncode_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/accelerator (deterministic, table-driven where applicable)",
@@ -1026,7 +1026,7 @@
     "status": "test"
   },
   {
-    "path": "internal/agent/customtools_e2e_test.go",
+    "path": "internal/agent/customtools_endtoend_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/agent (deterministic, table-driven where applicable)",
@@ -1065,7 +1065,7 @@
     "status": "test"
   },
   {
-    "path": "internal/agent/localchat_v181_test.go",
+    "path": "internal/agent/localchat_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/agent (deterministic, table-driven where applicable)",
@@ -1085,7 +1085,7 @@
     "status": "test"
   },
   {
-    "path": "internal/agent/memoryevidence_v182_test.go",
+    "path": "internal/agent/memoryevidence_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/agent (deterministic, table-driven where applicable)",
@@ -1095,7 +1095,7 @@
     "status": "test"
   },
   {
-    "path": "internal/agent/netsearch_v137_test.go",
+    "path": "internal/agent/netsearch_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/agent (deterministic, table-driven where applicable)",
@@ -1181,7 +1181,7 @@
     "status": "test"
   },
   {
-    "path": "internal/agent/reasoning_budget_v185_test.go",
+    "path": "internal/agent/reasoning_budget_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/agent (deterministic, table-driven where applicable)",
@@ -1248,7 +1248,7 @@
     "status": "active"
   },
   {
-    "path": "internal/agent/runcontrol_regress_v174_test.go",
+    "path": "internal/agent/runcontrol_regress_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/agent (deterministic, table-driven where applicable)",
@@ -1277,7 +1277,7 @@
     "status": "test"
   },
   {
-    "path": "internal/agent/spec_cache_v176_test.go",
+    "path": "internal/agent/spec_cache_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/agent (deterministic, table-driven where applicable)",
@@ -1306,7 +1306,7 @@
     "status": "test"
   },
   {
-    "path": "internal/agent/tasktool_e2e_test.go",
+    "path": "internal/agent/tasktool_endtoend_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/agent (deterministic, table-driven where applicable)",
@@ -1431,7 +1431,7 @@
     "status": "test"
   },
   {
-    "path": "internal/aisystem/modelstudio_v1111_test.go",
+    "path": "internal/aisystem/modelstudio_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/aisystem (deterministic, table-driven where applicable)",
@@ -1441,7 +1441,7 @@
     "status": "test"
   },
   {
-    "path": "internal/api/admission_v195_test.go",
+    "path": "internal/api/admission_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/api (deterministic, table-driven where applicable)",
@@ -1479,7 +1479,7 @@
     "status": "test"
   },
   {
-    "path": "internal/api/attachment_e2e_v113_test.go",
+    "path": "internal/api/attachment_endtoend_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/api (deterministic, table-driven where applicable)",
@@ -1604,7 +1604,7 @@
     "status": "active"
   },
   {
-    "path": "internal/api/edittx_v176_test.go",
+    "path": "internal/api/edittx_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/api (deterministic, table-driven where applicable)",
@@ -1633,7 +1633,7 @@
     "status": "test"
   },
   {
-    "path": "internal/api/engine_perf_consistency_v186_test.go",
+    "path": "internal/api/engine_perf_consistency_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/api (deterministic, table-driven where applicable)",
@@ -1710,7 +1710,17 @@
     "status": "test"
   },
   {
-    "path": "internal/api/fakellama_v181_test.go",
+    "path": "internal/api/fakellama_models_payload_test.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Tests for internal/api (deterministic, table-driven where applicable)",
+    "layer": "domain",
+    "subsystem": "internal/api",
+    "testOnly": true,
+    "status": "test"
+  },
+  {
+    "path": "internal/api/fakellama_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/api (deterministic, table-driven where applicable)",
@@ -1758,7 +1768,7 @@
     "status": "active"
   },
   {
-    "path": "internal/api/goals_log_injection_callsites_v1111_test.go",
+    "path": "internal/api/goals_log_injection_callsites_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/api (deterministic, table-driven where applicable)",
@@ -1768,7 +1778,7 @@
     "status": "test"
   },
   {
-    "path": "internal/api/goals_log_injection_v1111_test.go",
+    "path": "internal/api/goals_log_injection_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/api (deterministic, table-driven where applicable)",
@@ -1816,7 +1826,7 @@
     "status": "active"
   },
   {
-    "path": "internal/api/gpu_autoprobe_retry_v114_test.go",
+    "path": "internal/api/gpu_autoprobe_retry_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/api (deterministic, table-driven where applicable)",
@@ -1845,7 +1855,7 @@
     "status": "test"
   },
   {
-    "path": "internal/api/hub_conflation_v185_test.go",
+    "path": "internal/api/hub_conflation_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/api (deterministic, table-driven where applicable)",
@@ -1873,7 +1883,7 @@
     "status": "active"
   },
   {
-    "path": "internal/api/localchat_e2e_v181_test.go",
+    "path": "internal/api/localchat_endtoend_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/api (deterministic, table-driven where applicable)",
@@ -1901,7 +1911,7 @@
     "status": "active"
   },
   {
-    "path": "internal/api/maintenance_etxtbsy_v1111_test.go",
+    "path": "internal/api/maintenance_etxtbsy_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/api (deterministic, table-driven where applicable)",
@@ -1911,7 +1921,17 @@
     "status": "test"
   },
   {
-    "path": "internal/api/maintenance_identity_v176_test.go",
+    "path": "internal/api/maintenance_identity_test.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Tests for internal/api (deterministic, table-driven where applicable)",
+    "layer": "domain",
+    "subsystem": "internal/api",
+    "testOnly": true,
+    "status": "test"
+  },
+  {
+    "path": "internal/api/maintenance_manifest_tag_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/api (deterministic, table-driven where applicable)",
@@ -1931,17 +1951,7 @@
     "status": "test"
   },
   {
-    "path": "internal/api/maintenance_twoboot_v175_test.go",
-    "type": "go",
-    "language": "Go",
-    "purpose": "Tests for internal/api (deterministic, table-driven where applicable)",
-    "layer": "domain",
-    "subsystem": "internal/api",
-    "testOnly": true,
-    "status": "test"
-  },
-  {
-    "path": "internal/api/maintenance_v174_test.go",
+    "path": "internal/api/maintenance_twoboot_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/api (deterministic, table-driven where applicable)",
@@ -1989,7 +1999,7 @@
     "status": "test"
   },
   {
-    "path": "internal/api/modelstudio_systems_v1111_test.go",
+    "path": "internal/api/modelstudio_systems_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/api (deterministic, table-driven where applicable)",
@@ -2102,7 +2112,7 @@
     "status": "active"
   },
   {
-    "path": "internal/api/run_control_v174_test.go",
+    "path": "internal/api/run_control_pause_edit_recovery_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/api (deterministic, table-driven where applicable)",
@@ -2112,7 +2122,7 @@
     "status": "test"
   },
   {
-    "path": "internal/api/run_control_v175_test.go",
+    "path": "internal/api/run_control_pause_edit_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/api (deterministic, table-driven where applicable)",
@@ -2122,7 +2132,7 @@
     "status": "test"
   },
   {
-    "path": "internal/api/run_control_v180_test.go",
+    "path": "internal/api/run_control_resumed_evidence_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/api (deterministic, table-driven where applicable)",
@@ -2142,7 +2152,7 @@
     "status": "test"
   },
   {
-    "path": "internal/api/run_gate_readiness_v112_test.go",
+    "path": "internal/api/run_gate_readiness_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/api (deterministic, table-driven where applicable)",
@@ -2152,7 +2162,7 @@
     "status": "test"
   },
   {
-    "path": "internal/api/run_metrics_v114_test.go",
+    "path": "internal/api/run_metrics_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/api (deterministic, table-driven where applicable)",
@@ -2162,7 +2172,17 @@
     "status": "test"
   },
   {
-    "path": "internal/api/run_settle_reason_log_v113_test.go",
+    "path": "internal/api/run_settle_reason_log_test.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Tests for internal/api (deterministic, table-driven where applicable)",
+    "layer": "domain",
+    "subsystem": "internal/api",
+    "testOnly": true,
+    "status": "test"
+  },
+  {
+    "path": "internal/api/run_settlement_barrier_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/api (deterministic, table-driven where applicable)",
@@ -2182,17 +2202,7 @@
     "status": "test"
   },
   {
-    "path": "internal/api/run_settlement_v133_test.go",
-    "type": "go",
-    "language": "Go",
-    "purpose": "Tests for internal/api (deterministic, table-driven where applicable)",
-    "layer": "domain",
-    "subsystem": "internal/api",
-    "testOnly": true,
-    "status": "test"
-  },
-  {
-    "path": "internal/api/run_survival_v172_test.go",
+    "path": "internal/api/run_survival_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/api (deterministic, table-driven where applicable)",
@@ -2268,7 +2278,7 @@
     "status": "active"
   },
   {
-    "path": "internal/api/selection_gate_wait_v114_test.go",
+    "path": "internal/api/selection_gate_wait_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/api (deterministic, table-driven where applicable)",
@@ -2818,7 +2828,7 @@
     "status": "active"
   },
   {
-    "path": "internal/config/dataroot_v136_test.go",
+    "path": "internal/config/dataroot_installed_json_migration_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/config (deterministic, table-driven where applicable)",
@@ -2828,7 +2838,7 @@
     "status": "test"
   },
   {
-    "path": "internal/config/dataroot_v137_test.go",
+    "path": "internal/config/dataroot_layout_migration_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/config (deterministic, table-driven where applicable)",
@@ -2838,7 +2848,7 @@
     "status": "test"
   },
   {
-    "path": "internal/config/dataroot_v174_test.go",
+    "path": "internal/config/dataroot_logs_folding_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/config (deterministic, table-driven where applicable)",
@@ -2848,7 +2858,7 @@
     "status": "test"
   },
   {
-    "path": "internal/config/gpu_posture_v184_test.go",
+    "path": "internal/config/gpu_posture_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/config (deterministic, table-driven where applicable)",
@@ -2954,7 +2964,7 @@
     "status": "test"
   },
   {
-    "path": "internal/config/preferfastest_v1111_test.go",
+    "path": "internal/config/preferfastest_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/config (deterministic, table-driven where applicable)",
@@ -3867,7 +3877,7 @@
     "status": "test"
   },
   {
-    "path": "internal/governor/inference_footprint_v186_test.go",
+    "path": "internal/governor/inference_footprint_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/governor (deterministic, table-driven where applicable)",
@@ -3999,7 +4009,7 @@
     "status": "test"
   },
   {
-    "path": "internal/lab/pathjail_v1111_test.go",
+    "path": "internal/lab/pathjail_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/lab (deterministic, table-driven where applicable)",
@@ -4130,7 +4140,7 @@
     "status": "active"
   },
   {
-    "path": "internal/llm/admission_boundary_v196_test.go",
+    "path": "internal/llm/admission_boundary_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/llm (deterministic, table-driven where applicable)",
@@ -4140,7 +4150,7 @@
     "status": "test"
   },
   {
-    "path": "internal/llm/admission_updatenow_v1100_test.go",
+    "path": "internal/llm/admission_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/llm (deterministic, table-driven where applicable)",
@@ -4150,7 +4160,7 @@
     "status": "test"
   },
   {
-    "path": "internal/llm/admission_v195_test.go",
+    "path": "internal/llm/admission_updatenow_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/llm (deterministic, table-driven where applicable)",
@@ -4265,7 +4275,7 @@
     "status": "test"
   },
   {
-    "path": "internal/llm/devicecache_v1110_test.go",
+    "path": "internal/llm/devicecache_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/llm (deterministic, table-driven where applicable)",
@@ -4322,7 +4332,7 @@
     "status": "active"
   },
   {
-    "path": "internal/llm/execution_v185_test.go",
+    "path": "internal/llm/execution_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/llm (deterministic, table-driven where applicable)",
@@ -4371,7 +4381,7 @@
     "status": "active"
   },
   {
-    "path": "internal/llm/extraargs_gate_v162_test.go",
+    "path": "internal/llm/extraargs_gate_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/llm (deterministic, table-driven where applicable)",
@@ -4409,7 +4419,7 @@
     "status": "test"
   },
   {
-    "path": "internal/llm/gpu_activation_v186_test.go",
+    "path": "internal/llm/gpu_activation_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/llm (deterministic, table-driven where applicable)",
@@ -4499,7 +4509,7 @@
     "status": "test"
   },
   {
-    "path": "internal/llm/kv_contract_v172_test.go",
+    "path": "internal/llm/kv_contract_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/llm (deterministic, table-driven where applicable)",
@@ -4509,7 +4519,7 @@
     "status": "test"
   },
   {
-    "path": "internal/llm/lifecycle_v136_test.go",
+    "path": "internal/llm/lifecycle_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/llm (deterministic, table-driven where applicable)",
@@ -4575,7 +4585,7 @@
     "status": "active"
   },
   {
-    "path": "internal/llm/modelcaps_cache_v182_test.go",
+    "path": "internal/llm/modelcaps_cache_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/llm (deterministic, table-driven where applicable)",
@@ -4604,7 +4614,7 @@
     "status": "active"
   },
   {
-    "path": "internal/llm/modelupdate_v137_test.go",
+    "path": "internal/llm/modelupdate_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/llm (deterministic, table-driven where applicable)",
@@ -4614,7 +4624,7 @@
     "status": "test"
   },
   {
-    "path": "internal/llm/pathinjection_v1111_test.go",
+    "path": "internal/llm/pathinjection_modelchokepoint_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/llm (deterministic, table-driven where applicable)",
@@ -4671,7 +4681,7 @@
     "status": "active"
   },
   {
-    "path": "internal/llm/provision_v137_test.go",
+    "path": "internal/llm/provision_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/llm (deterministic, table-driven where applicable)",
@@ -4690,7 +4700,7 @@
     "status": "active"
   },
   {
-    "path": "internal/llm/rediscover_v137_test.go",
+    "path": "internal/llm/rediscover_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/llm (deterministic, table-driven where applicable)",
@@ -4719,7 +4729,7 @@
     "status": "test"
   },
   {
-    "path": "internal/llm/rungate_v194_test.go",
+    "path": "internal/llm/rungate_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/llm (deterministic, table-driven where applicable)",
@@ -4797,7 +4807,7 @@
     "status": "active"
   },
   {
-    "path": "internal/llm/variant_auto_v172_test.go",
+    "path": "internal/llm/variant_auto_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/llm (deterministic, table-driven where applicable)",
@@ -4807,7 +4817,7 @@
     "status": "test"
   },
   {
-    "path": "internal/llm/variant_rollback_v170_test.go",
+    "path": "internal/llm/variant_rollback_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/llm (deterministic, table-driven where applicable)",
@@ -4817,7 +4827,7 @@
     "status": "test"
   },
   {
-    "path": "internal/llm/variant_runtime_v162_test.go",
+    "path": "internal/llm/variant_runtime_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/llm (deterministic, table-driven where applicable)",
@@ -5546,7 +5556,7 @@
     "status": "test"
   },
   {
-    "path": "internal/native/engine/phase4_integration_test.go",
+    "path": "internal/native/engine/phasefive_bench_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/native/engine (deterministic, table-driven where applicable)",
@@ -5556,7 +5566,7 @@
     "status": "test"
   },
   {
-    "path": "internal/native/engine/phase5_bench_test.go",
+    "path": "internal/native/engine/phasefive_integration_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/native/engine (deterministic, table-driven where applicable)",
@@ -5566,7 +5576,7 @@
     "status": "test"
   },
   {
-    "path": "internal/native/engine/phase5_integration_test.go",
+    "path": "internal/native/engine/phasefour_integration_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/native/engine (deterministic, table-driven where applicable)",
@@ -5576,7 +5586,7 @@
     "status": "test"
   },
   {
-    "path": "internal/native/engine/phase7_acceptance_test.go",
+    "path": "internal/native/engine/phaseseven_acceptance_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/native/engine (deterministic, table-driven where applicable)",
@@ -5841,7 +5851,7 @@
     "status": "active"
   },
   {
-    "path": "internal/preflight/live_reasons_v1111_test.go",
+    "path": "internal/preflight/live_reasons_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/preflight (deterministic, table-driven where applicable)",
@@ -6145,7 +6155,7 @@
     "status": "test"
   },
   {
-    "path": "internal/recommendation/preferfastest_v1111_test.go",
+    "path": "internal/recommendation/preferfastest_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/recommendation (deterministic, table-driven where applicable)",
@@ -6387,6 +6397,16 @@
     "status": "test"
   },
   {
+    "path": "internal/releasecontract/test_filename_contract_test.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Tests for internal/releasecontract (deterministic, table-driven where applicable)",
+    "layer": "domain",
+    "subsystem": "internal/releasecontract",
+    "testOnly": true,
+    "status": "test"
+  },
+  {
     "path": "internal/releasecontract/version_contract_test.go",
     "type": "go",
     "language": "Go",
@@ -6397,7 +6417,7 @@
     "status": "test"
   },
   {
-    "path": "internal/releasecontract/version_v1111_contract_test.go",
+    "path": "internal/releasecontract/version_identity_contract_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/releasecontract (deterministic, table-driven where applicable)",
@@ -6792,7 +6812,7 @@
     "status": "active"
   },
   {
-    "path": "internal/runtime/automation_skill_injection_v1111_test.go",
+    "path": "internal/runtime/automation_skill_injection_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/runtime (deterministic, table-driven where applicable)",
@@ -6821,7 +6841,7 @@
     "status": "active"
   },
   {
-    "path": "internal/runtime/governor_gate_v186_test.go",
+    "path": "internal/runtime/governor_gate_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/runtime (deterministic, table-driven where applicable)",
@@ -7042,7 +7062,7 @@
     "status": "test"
   },
   {
-    "path": "internal/sessions/sessions_writableclose_v1111_test.go",
+    "path": "internal/sessions/sessions_writableclose_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/sessions (deterministic, table-driven where applicable)",
@@ -7137,7 +7157,7 @@
     "status": "needs review"
   },
   {
-    "path": "internal/smokeverdict/smokeverdict_v1111_test.go",
+    "path": "internal/smokeverdict/smokeverdict_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/smokeverdict (deterministic, table-driven where applicable)",
@@ -7513,7 +7533,7 @@
     "status": "active"
   },
   {
-    "path": "internal/tools/archive_hardening_v1111_test.go",
+    "path": "internal/tools/archive_hardening_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/tools (deterministic, table-driven where applicable)",
@@ -7821,7 +7841,7 @@
     "status": "test"
   },
   {
-    "path": "internal/updater/effective_tag_v174_test.go",
+    "path": "internal/updater/effective_tag_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/updater (deterministic, table-driven where applicable)",
@@ -7831,7 +7851,7 @@
     "status": "test"
   },
   {
-    "path": "internal/updater/engine_asset_descriptor_v1111_test.go",
+    "path": "internal/updater/engine_asset_descriptor_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/updater (deterministic, table-driven where applicable)",
@@ -7850,7 +7870,7 @@
     "status": "active"
   },
   {
-    "path": "internal/updater/install_v137_test.go",
+    "path": "internal/updater/install_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/updater (deterministic, table-driven where applicable)",
@@ -7860,7 +7880,7 @@
     "status": "test"
   },
   {
-    "path": "internal/updater/manifest_host_v1110_test.go",
+    "path": "internal/updater/manifest_host_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/updater (deterministic, table-driven where applicable)",
@@ -7880,7 +7900,7 @@
     "status": "test"
   },
   {
-    "path": "internal/updater/releaseobj_v112_test.go",
+    "path": "internal/updater/releaseobj_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/updater (deterministic, table-driven where applicable)",
@@ -7890,7 +7910,7 @@
     "status": "test"
   },
   {
-    "path": "internal/updater/resolver_floor_v114_test.go",
+    "path": "internal/updater/resolver_floor_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/updater (deterministic, table-driven where applicable)",
@@ -7900,7 +7920,7 @@
     "status": "test"
   },
   {
-    "path": "internal/updater/rollback_identity_v181_test.go",
+    "path": "internal/updater/rollback_identity_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/updater (deterministic, table-driven where applicable)",
@@ -7919,7 +7939,7 @@
     "status": "active"
   },
   {
-    "path": "internal/updater/roottrack_v1111_test.go",
+    "path": "internal/updater/roottrack_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/updater (deterministic, table-driven where applicable)",
@@ -7938,7 +7958,7 @@
     "status": "active"
   },
   {
-    "path": "internal/updater/staged_identity_v184_test.go",
+    "path": "internal/updater/staged_identity_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/updater (deterministic, table-driven where applicable)",

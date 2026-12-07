@@ -1061,6 +1061,17 @@ let chatPausedRevision = 0;
    run is live, a second submit is refused locally instead of duplicating
    the message the backend would reject anyway. */
 let chatRunActive = false;
+/* The tool-boundary truth helpers (2026-12-06 work order §4): the strip
+   always renders the phase the backend is ACTUALLY in. A tool call runs
+   INSIDE the current phase (runstate.go keeps it — the run keeps
+   generating around tool calls), so tool_end must restore the phase the
+   run actually returns to (Thinking or Generating), never claim one the
+   backend did not report. Pause stays available through a tool activity
+   window: the orchestrator honors the request at the next safe boundary
+   ("Paused before the next tool call"), so hiding the control would
+   deny the documented capability. */
+let chatStatusLabel = "";
+let chatPreToolLabel = "";
 
 const CHAT_PHASE_LABEL = {
   preparing: "Preparing context…",
@@ -1088,6 +1099,7 @@ function showChatStatus(label, opts) {
   const h = chatStatusHosts();
   if (!h.strip || !h.text) return;
   h.strip.hidden = false;
+  chatStatusLabel = label;
   h.strip.classList.toggle("chat-status-error", !!o.error);
   h.text.textContent = label;
   if (h.stop) h.stop.hidden = !o.stoppable;
@@ -1121,6 +1133,8 @@ function hideChatStatus() {
   }
   chatStartedAtMs = 0;
   chatPausedRevision = 0;
+  chatStatusLabel = "";
+  chatPreToolLabel = "";
 }
 
 /* The live answer bubble: one cumulative-snapshot message rendered in
@@ -1268,10 +1282,14 @@ function openChatSocket(sessionId, runId) {
             if (frame.caption) upsertChatLiveBubble("reasoning", frame.caption);
             break;
           case "tool_start":
-            showChatStatus("Executing tool" + (frame.caption ? ": " + frame.caption : "…"), { stoppable: true });
+            if (chatStatusLabel === CHAT_PHASE_LABEL.thinking || chatStatusLabel === CHAT_PHASE_LABEL.generating) {
+              chatPreToolLabel = chatStatusLabel;
+            }
+            showChatStatus("Executing tool" + (frame.caption ? ": " + frame.caption : "…"), { stoppable: true, pausable: true });
             break;
           case "tool_end":
-            showChatStatus("Generating…", { stoppable: true, pausable: true });
+            showChatStatus(chatPreToolLabel || CHAT_PHASE_LABEL.generating, { stoppable: true, pausable: true });
+            chatPreToolLabel = "";
             break;
           case "response":
             showChatStatus("Generating…", { stoppable: true, pausable: true });

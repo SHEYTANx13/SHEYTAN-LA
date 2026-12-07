@@ -28,7 +28,7 @@ import (
 // behavior instead of the test suite.
 //
 // v1.8.1: the SAME TestMain also dispatches the fake llama.cpp engine
-// (localchat_v181_test.go) — the run-level E2E tests spawn the test
+// (localchat_test.go) — the run-level E2E tests spawn the test
 // binary as the local engine subprocess, exactly like the llm package's
 // fake engine.
 func TestMain(m *testing.M) {

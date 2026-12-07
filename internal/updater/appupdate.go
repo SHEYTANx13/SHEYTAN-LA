@@ -79,7 +79,7 @@ import (
 // at the MODULE-path repo (Parsaetak/SHEYTAN-local-agent), a frozen v1.10.1
 // mirror with zero releases — an in-app update check against it could never
 // find anything. The host is pinned by a test
-// (manifest_host_v1110_test.go) so it cannot drift silently again.
+// (manifest_host_test.go) so it cannot drift silently again.
 const AppManifestURL = "https://github.com/SHEYTANx13/SHEYTAN-LA/releases/latest/download/release-manifest.json"
 
 // appDownloadCap bounds any staged update download (installers are tens of

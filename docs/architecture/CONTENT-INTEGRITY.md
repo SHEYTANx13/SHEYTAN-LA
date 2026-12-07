@@ -81,7 +81,7 @@ design; the hot cache detects external writers read-side).
   re-fetched under the same store lock.
 - **Safe edit for source files** (`internal/lab/safeedit.go`): staged
   edit + verify + repair paths with path-jail containment
-  (`internal/lab/pathjail_v1111_test.go`).
+  (`internal/lab/pathjail_test.go`).
 - **Staged archive transactions** (`internal/tools/archive_staged_tx_test.go`,
   `archive_zipslip_test.go`): archive creation and extraction are staged,
   zip-slip-refusing operations.

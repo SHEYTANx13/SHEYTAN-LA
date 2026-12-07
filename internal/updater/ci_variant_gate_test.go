@@ -24,7 +24,7 @@ package updater
 // HTTP reachability is NOT runtime execution. The runtime truth of a
 // provisioned backend is verified by the engine's own device
 // enumeration inside the provisioning transaction (see
-// internal/llm/variant_runtime_v162_test.go), not by this check.
+// internal/llm/variant_runtime_test.go), not by this check.
 
 import (
 	"context"

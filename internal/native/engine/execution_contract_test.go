@@ -23,7 +23,7 @@ package engine
 //
 // Real inference, streaming, cancellation, repeated generation, lane
 // recycling and context-overflow rejection are proven by the Phase 5
-// integration tests in this package (phase5_integration_test.go) and are
+// integration tests in this package (phasefive_integration_test.go) and are
 // deliberately not duplicated here.
 
 import (

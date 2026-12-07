@@ -801,7 +801,7 @@ mk_joblog "$f" "${ids[0]}" <<'EOF'
 2026-11-18T10:05:00.0000000Z {"Time":"2026-11-18T10:04:59.0Z","Action":"run","Package":"github.com/SHEYTANx13/SHEYTAN-LA/internal/proc","Test":"TestListeningProcessAttributesForeignChildListener"}
 2026-11-18T10:05:00.1000000Z {"Time":"2026-11-18T10:04:59.1Z","Action":"output","Package":"github.com/SHEYTANx13/SHEYTAN-LA/internal/proc","Test":"TestListeningProcessAttributesForeignChildListener","Output":"    identity_darwin_test.go:131: child start time must resolve natively: darwin start-time probe for pid 4242 failed\n"}
 2026-11-18T10:05:00.2000000Z {"Time":"2026-11-18T10:04:59.2Z","Action":"fail","Package":"github.com/SHEYTANx13/SHEYTAN-LA/internal/proc","Test":"TestListeningProcessAttributesForeignChildListener","Elapsed":0.2}
-2026-11-18T10:05:01.0000000Z {"Time":"2026-11-18T10:05:00.9Z","Action":"output","Package":"github.com/SHEYTANx13/SHEYTAN-LA/internal/llm","Test":"TestAdoptionAcceptsManagedEngine","Output":"    lifecycle_v136_test.go:410: the managed engine binary serving the port must be adoptable\n"}
+2026-11-18T10:05:01.0000000Z {"Time":"2026-11-18T10:05:00.9Z","Action":"output","Package":"github.com/SHEYTANx13/SHEYTAN-LA/internal/llm","Test":"TestAdoptionAcceptsManagedEngine","Output":"    lifecycle_test.go:410: the managed engine binary serving the port must be adoptable\n"}
 2026-11-18T10:05:01.1000000Z {"Time":"2026-11-18T10:05:01.0Z","Action":"fail","Package":"github.com/SHEYTANx13/SHEYTAN-LA/internal/llm","Test":"TestAdoptionAcceptsManagedEngine","Elapsed":5.0}
 EOF
 run_collector "$f"; rc=$?
