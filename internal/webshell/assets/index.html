@@ -72,7 +72,7 @@
 
     <section class="view" data-view="chat" id="view-chat" aria-labelledby="nav-chat">
       <header class="view-head"><h1>Chat</h1><p class="view-sub">Sessions and conversations with the local core.</p></header>
-      <div class="chat-grid">
+      <div class="chat-grid playground">
         <div class="card chat-sessions">
           <div class="card-head"><h2>Sessions</h2><button class="btn" id="chat-new" type="button">New session</button></div>
           <ul class="list" id="chat-session-list" aria-live="polite"></ul>
@@ -105,16 +105,46 @@
               <div class="composer-tools">
                 <button class="iconbtn" id="attach-open" type="button" aria-label="Attach files" title="Attach files — staged by the core, sent with the message"></button>
                 <input id="attach-input" type="file" multiple class="visually-hidden" tabindex="-1" aria-hidden="true">
-                <label class="composer-tool-label" for="chat-model">Model</label>
-                <select id="chat-model" class="model-select" aria-label="Model for this conversation" title="Model for this conversation — selection drives the core's engine chain">
-                  <option value="">auto</option>
-                </select>
+                <span class="muted" id="composer-hint">Enter sends · Shift+Enter breaks the line</span>
               </div>
-              <span class="muted" id="composer-hint">Enter sends · Shift+Enter breaks the line</span>
+              <span class="muted" id="composer-context" aria-live="off"></span>
               <button class="btn primary" type="submit" id="composer-send">Send</button>
             </div>
           </form>
         </div>
+        <aside class="card chat-runsettings" id="run-settings" aria-label="Run settings">
+          <div class="card-head"><h2>Run settings</h2><button class="btn" id="rs-toggle" type="button" aria-expanded="true" aria-controls="rs-body" title="Collapse or expand the run settings panel">Collapse</button></div>
+          <div class="rs-body" id="rs-body">
+            <div class="rs-field">
+              <label class="composer-tool-label" for="chat-model">Model</label>
+              <select id="chat-model" class="model-select" aria-label="Model for this conversation" title="Model for this conversation — selection drives the core's engine chain">
+                <option value="">auto</option>
+              </select>
+            </div>
+            <div class="rs-field">
+              <label class="rs-label" for="rs-thinking">Thinking depth</label>
+              <select id="rs-thinking" class="model-select" aria-label="Reasoning depth for this request" title="Reasoning-depth ladder — each level carries a REAL numeric thinking budget onto the generation request. The core's balanced default is mid.">
+                <option value="">Default (balanced)</option>
+                <option value="low">Low — latency first</option>
+                <option value="mid">Mid — bounded thinking</option>
+                <option value="high">High — deep reasoning</option>
+                <option value="ultra">Ultra — engine default budget</option>
+              </select>
+            </div>
+            <div class="rs-field">
+              <label class="rs-label" for="rs-toolmode">Tool mode</label>
+              <select id="rs-toolmode" class="model-select" aria-label="Tool policy for this request" title="auto lets the run call its tools when needed; manual restricts tool calls to the configured allow-list">
+                <option value="">Auto (default)</option>
+                <option value="manual">Manual</option>
+              </select>
+            </div>
+            <div class="rs-field rs-check">
+              <input type="checkbox" id="rs-netsearch">
+              <label class="rs-label" for="rs-netsearch">Net search for this run</label>
+            </div>
+            <p class="rs-hint muted">These settings travel with THIS message only — the core validates and enforces every value server-side.</p>
+          </div>
+        </aside>
       </div>
     </section>
 

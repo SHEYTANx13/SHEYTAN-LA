@@ -8,6 +8,58 @@
   grid-template-columns: 260px 1fr;
   align-items: start;
 }
+
+/* v1.11.5 (2026-12-09 work order §A) — the PLAYGROUND composition: the
+   developer-workflow layout modeled on Google AI Studio's chat surface,
+   rebuilt in SHEYTAN's own token language — conversations rail (left),
+   spacious transcript with a persistent bottom composer (center), and a
+   REAL run-settings panel (right) exposing only the per-request controls
+   the core actually supports (model, thinking depth, tool mode, net
+   search). Every value rides the same /api/run request; nothing here is
+   decorative. */
+.chat-grid.playground { grid-template-columns: 240px minmax(0, 1fr) 280px; }
+.chat-grid.playground .chat-main { display: flex; flex-direction: column; }
+.chat-runsettings .rs-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.chat-runsettings.rs-collapsed .rs-body { display: none; }
+.rs-field { display: flex; flex-direction: column; gap: var(--space-1); }
+.rs-field.rs-check {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-floor);
+}
+.rs-label { font-size: var(--fs-label); color: var(--fg-muted); }
+.rs-field .model-select { width: 100%; }
+.rs-hint { font-size: var(--fs-label); margin: 0; }
+.chat-runsettings .card-head h2 { margin: 0; }
+
+/* The staged-file chips INSIDE a message bubble: an attachment-only send
+   renders as its files — the transcript shows the turn even when no
+   caption was typed. */
+.msg-attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+}
+.msg-attachment-chip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-label);
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--accent-dim);
+  border: 1px solid var(--accent);
+  color: var(--accent-text);
+}
 .chat-log {
   display: flex;
   flex-direction: column;

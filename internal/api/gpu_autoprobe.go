@@ -97,6 +97,22 @@ func (s *Server) maybeAutoProvisionVulkan(gateDone <-chan struct{}) {
 	for attempt := 1; attempt <= autoProbeMaxAttempts; attempt++ {
 		identity, eligible, reason, transient := s.autoVulkanEligibility()
 		if !eligible {
+			// v1.11.5 (2026-12-09 work order §C): the
+			// no-model-selected deferral is honest, but it must
+			// not starve AUTO for the whole boot when the user
+			// selects a model minutes later (the 2026-12-08
+			// runtime log: the candidate deferred at 04:30:16,
+			// models imported at 04:30:57, the probe never
+			// re-ran). Record the hunger; the model-selection
+			// authority consumes it exactly once via
+			// rearmAutoProbeAfterModelSelection — the re-runs
+			// stay bounded (same attempts, same identity-bounded
+			// failure state, every gate re-evaluated).
+			if !transient && strings.HasPrefix(reason, noModelSelectedReasonPrefix) {
+				s.autoProbeStarvedNoModel.Store(true)
+				logging.Default().Info("gpu",
+					"AUTO Vulkan candidate deferred (no model selected) — re-armed: the probe re-runs when a model is selected")
+			}
 			if !transient || attempt == autoProbeMaxAttempts {
 				logging.Default().Info("gpu", "AUTO Vulkan candidate not considered this boot: %s", reason)
 				return
@@ -157,6 +173,36 @@ func (s *Server) maybeAutoProvisionVulkan(gateDone <-chan struct{}) {
 		logging.Default().Info("gpu", "AUTO Vulkan candidate committed: %s", outcome.Note)
 		return
 	}
+}
+
+// noModelSelectedReasonPrefix is the exact eligibility-reason prefix the
+// no-model gate reports (autoVulkanEligibility). The starvation marker
+// matches THIS gate only — every other deferral is a decision about this
+// boot's hardware/configuration and is not re-armed by a selection.
+const noModelSelectedReasonPrefix = "no model selected"
+
+// rearmAutoProbeAfterModelSelection re-runs the AUTO Vulkan bootstrap
+// when — and ONLY when — this boot's probe deferred specifically because
+// no model was selected at probe time. Called by the model-selection
+// authority after a successful selection config apply; the re-runs ride
+// the SAME bounded machinery as the boot-time probe (autoProbeMaxAttempts
+// attempts, the idle-window wait, the identity-bounded failure state) and
+// re-evaluate every eligibility gate, so an ineligible candidate refuses
+// again with its exact reason instead of spinning.
+func (s *Server) rearmAutoProbeAfterModelSelection() {
+	if !s.autoProbeStarvedNoModel.CompareAndSwap(true, false) {
+		return // never starved this boot, or already re-armed
+	}
+
+	gate := s.autoProbeGate
+	if gate == nil {
+		return // no boot-time gate recorded — nothing to re-arm
+	}
+
+	logging.Default().Info("gpu",
+		"model selected — re-arming the deferred AUTO Vulkan candidate probe (same bounded eligibility gates)")
+
+	go s.maybeAutoProvisionVulkan(gate)
 }
 
 // waitForAutoProbeIdle waits, bounded by `deadline`, for the TRANSIENT

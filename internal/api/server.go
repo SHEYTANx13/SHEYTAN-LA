@@ -177,6 +177,20 @@ type Server struct {
 	selection   *selectionState
 	calibrating atomic.Bool
 
+	// v1.11.5 (2026-12-09 attachment/engine work order §C): the AUTO
+	// Vulkan bootstrap is started once per boot, strictly after the
+	// startup maintenance gate. When it defers because NO MODEL was
+	// selected at that moment (the 2026-12-08 runtime log: candidate
+	// deferred, models imported minutes later, probe never re-ran),
+	// autoProbeStarvedNoModel records that hunger and autoProbeGate
+	// keeps the gate channel. The model-selection authority consumes
+	// the flag exactly ONCE (rearmAutoProbeAfterModelSelection) so
+	// the candidate re-runs under the SAME bounded machinery —
+	// bounded attempts, identity-bounded failures, every eligibility
+	// gate re-evaluated — instead of waiting for the next boot.
+	autoProbeGate           <-chan struct{}
+	autoProbeStarvedNoModel atomic.Bool
+
 	// v1.8.5→v1.8.6 EXECUTION/EVIDENCE LADDER: memo of the LAST
 	// accelerator resolution composed by the ONE selection authority
 	// (gatherAcceleratorEvidence + accelerator.Resolve through
@@ -800,6 +814,10 @@ func (s *Server) EnsureSetup() error {
 	// the bounded-state logic live in gpu_autoprobe.go /
 	// internal/llm/variant_auto.go; the transaction itself is the
 	// existing variant authority.
+	// v1.11.5: the gate channel is retained so a model selection later
+	// in the SAME boot can re-arm a probe that deferred on
+	// no-model-selected (see rearmAutoProbeAfterModelSelection).
+	s.autoProbeGate = gate.Done()
 	go s.maybeAutoProvisionVulkan(gate.Done())
 
 	// v1.1.3 — THE acceptance requirement: the application owns the engine
@@ -2239,8 +2257,13 @@ func (s *Server) handleRun(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if body.Message == "" && !body.Regenerate {
-		writeErr(w, http.StatusBadRequest, fmt.Errorf("message required (or regenerate=true)"))
+	// v1.11.5 (attachment workstream): an attachment-only send is a
+	// REAL turn — the model must receive the staged files even when
+	// the composer carries no text. Empty is only a refusal when the
+	// request carries neither a message, nor staged attachment ids,
+	// nor the regenerate contract.
+	if body.Message == "" && !body.Regenerate && len(body.AttachmentIDs) == 0 {
+		writeErr(w, http.StatusBadRequest, fmt.Errorf("message required (or staged attachments, or regenerate=true)"))
 		return
 	}
 
@@ -2368,7 +2391,13 @@ func (s *Server) handleRun(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Append the user message (display carries attachment names).
-	if body.Message != "" {
+	// v1.11.5 (attachment workstream): an attachment-only send now
+	// appends the user turn too — without it, the transcript lost the
+	// send entirely AND the image-routing pass below (which targets
+	// the freshest user turn) silently dropped staged images. The
+	// turn carries the attachment names; its content is the (possibly
+	// empty) caption the user typed.
+	if body.Message != "" || len(attIDs) > 0 {
 		userMsg := llm.Message{
 			Role:    "user",
 			Content: body.Message,
@@ -2387,9 +2416,16 @@ func (s *Server) handleRun(w http.ResponseWriter, r *http.Request) {
 
 		sess.Messages = append(sess.Messages, userMsg)
 
-		// If first user message, derive a title.
+		// If first user message, derive a title. An attachment-only
+		// first send titles the conversation from the first staged
+		// file name — never an empty "Untitled".
 		if len(sess.Messages) == 1 {
 			title := body.Message
+
+			if title == "" && len(userMsg.Attachments) > 0 {
+				title = userMsg.Attachments[0]
+			}
+
 			if len(title) > 60 {
 				title = title[:60] + "..."
 			}

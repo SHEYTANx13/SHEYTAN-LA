@@ -1489,6 +1489,16 @@
     "status": "test"
   },
   {
+    "path": "internal/api/attachment_only_send_test.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Tests for internal/api (deterministic, table-driven where applicable)",
+    "layer": "domain",
+    "subsystem": "internal/api",
+    "testOnly": true,
+    "status": "test"
+  },
+  {
     "path": "internal/api/attachments.go",
     "type": "go",
     "language": "Go",

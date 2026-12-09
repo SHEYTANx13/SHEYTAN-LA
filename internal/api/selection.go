@@ -371,6 +371,14 @@ func (s *Server) selectModel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// v1.11.5 (2026-12-09 work order §C): the model is now durably
+	// selected in configuration. If this boot's AUTO Vulkan probe
+	// deferred because no model was selected at probe time, re-arm it —
+	// the re-runs ride the same bounded eligibility gates, so an
+	// ineligible candidate refuses again with its exact reason instead
+	// of starving AUTO until the next boot.
+	s.rearmAutoProbeAfterModelSelection()
+
 	if auto {
 		applied := profileSummary(rec)
 		s.updateSelection(func(x *selectionState) {

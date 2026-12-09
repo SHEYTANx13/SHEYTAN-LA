@@ -23,6 +23,9 @@
   body.nav-open .rail { transform: translateX(0); }
   .nav-toggle { display: inline-flex; }
   .chat-grid { grid-template-columns: 1fr; }
+  /* Playground composition stacks on narrow screens: rail, transcript,
+     then the run-settings panel (still fully reachable, never clipped). */
+  .chat-grid.playground { grid-template-columns: 1fr; }
   .view-host { padding: var(--space-3); }
 }
 
@@ -31,6 +34,7 @@
   .rail-item span.label, .rail-heading, .rail-foot, .brand-name, .brand-stage { display: none; }
   .rail-item { justify-content: center; padding: 0; }
   .chat-grid { grid-template-columns: 220px 1fr; }
+  .chat-grid.playground { grid-template-columns: 220px minmax(0, 1fr) 250px; }
 }
 
 @media (min-width: 900px) and (max-width: 1279.98px) {

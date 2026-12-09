@@ -566,6 +566,10 @@ function renderAttachStrip() {
     chip.appendChild(rm);
     strip.appendChild(chip);
   }
+  const ctx = $("#composer-context");
+  if (ctx) ctx.textContent = pendingAttachments.length
+    ? pendingAttachments.length + " file(s) staged"
+    : "";
 }
 
 /* Upload through the core's staging pipeline (validate → safe staging →
@@ -604,6 +608,36 @@ function setupAttach() {
       }
     });
   });
+}
+
+/* --- run settings (the Playground-style right panel) ------------------ */
+
+/* v1.11.5 (2026-12-09 work order §A): the per-request controls the core
+   ACTUALLY supports — model (selection drives the engine chain), thinking
+   depth (the reasoning-depth ladder with REAL numeric budgets), tool mode
+   (the real tool policy) and net search (per-request authorization,
+   server-enforced). Read at send time, sent with THIS message only; no
+   decorative or invented controls. */
+function setupRunSettings() {
+  const toggle = $("#rs-toggle");
+  const panel = $("#run-settings");
+  if (!toggle || !panel) return;
+  toggle.addEventListener("click", () => {
+    const collapsed = panel.classList.toggle("rs-collapsed");
+    toggle.setAttribute("aria-expanded", collapsed ? "false" : "true");
+    toggle.textContent = collapsed ? "Expand" : "Collapse";
+  });
+}
+
+function runSettingsForRun() {
+  const out = {};
+  const thinking = $("#rs-thinking");
+  if (thinking && thinking.value) out.thinking = thinking.value;
+  const toolMode = $("#rs-toolmode");
+  if (toolMode && toolMode.value) out.toolMode = toolMode.value;
+  const netSearch = $("#rs-netsearch");
+  if (netSearch && netSearch.checked) out.netSearch = true;
+  return out;
 }
 
 /* --- the composer's model picker -------------------------------------- */
@@ -688,11 +722,18 @@ async function copyMessageText(text) {
    the single renderer for transcript messages (persisted and optimistic).
    The copy action carries the COMPLETE content, so re-renders never
    hand it a truncated snapshot. */
-function appendChatMessage(log, role, content) {
+function appendChatMessage(log, role, content, attachments) {
   const who = role === "user" ? "user" : "core";
   const div = el("div", "msg " + who);
   div.appendChild(el("span", "who", who));
   div.appendChild(el("span", null, content || ""));
+  // v1.11.5: an attachment-only send renders as its staged file chips —
+  // the transcript must show the turn even when no caption was typed.
+  if (Array.isArray(attachments) && attachments.length) {
+    const strip = el("div", "msg-attachments");
+    for (const name of attachments) strip.appendChild(el("span", "msg-attachment-chip", name));
+    div.appendChild(strip);
+  }
   const copy = el("button", "msg-copy");
   copy.type = "button";
   copy.textContent = "Copy";
@@ -857,7 +898,7 @@ async function openSession(id) {
     log.textContent = "";
     const msgs = Array.isArray(s.messages) ? s.messages : [];
     if (!msgs.length) log.appendChild(el("span", "muted", "this session has no messages yet"));
-    for (const m of msgs) appendChatMessage(log, m.role, m.content);
+    for (const m of msgs) appendChatMessage(log, m.role, m.content, m.attachments);
     renderInstructionsState(s);
     log.scrollTop = log.scrollHeight;
     loadSessions();
@@ -874,7 +915,12 @@ async function setupComposer() {
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const text = input.value.trim();
-    if (!text) return;
+    // v1.11.5 (attachment workstream): an attachment-only send is a REAL
+    // turn — empty text refuses only when no staged files ride along.
+    // The core owns the same contract (message OR staged attachments OR
+    // regenerate); the UI mirrors it so the paperclip flow never silently
+    // discards the user's files.
+    if (!text && pendingAttachments.length === 0) return;
     if (chatRunActive) {
       // One authoritative run per session (§6.A): a second submit while a
       // run is live would duplicate the message the backend then rejects.
@@ -900,7 +946,7 @@ async function setupComposer() {
       }
       const log = $("#chat-log");
       if (log) {
-        appendChatMessage(log, "user", text);
+        appendChatMessage(log, "user", text, pendingAttachments.map((a) => a.name || a.id));
         log.scrollTop = log.scrollHeight;
       }
       const res = await api("/api/run", {
@@ -909,6 +955,9 @@ async function setupComposer() {
           sessionId: currentSession,
           message: text,
           attachmentIds: pendingAttachments.map((a) => a.id),
+          // v1.11.5: the Run settings panel rides THIS request only — the
+          // core validates every value server-side; nothing is faked here.
+          ...runSettingsForRun(),
         },
       });
       pendingAttachments = [];
@@ -1031,7 +1080,7 @@ async function openSessionQuiet(id) {
   const liveNodes = Array.from(log.querySelectorAll("[data-live]"));
   const msgs = Array.isArray(s.messages) ? s.messages : [];
   log.textContent = "";
-  for (const m of msgs) appendChatMessage(log, m.role, m.content);
+  for (const m of msgs) appendChatMessage(log, m.role, m.content, m.attachments);
   for (const n of liveNodes) log.appendChild(n);
   log.scrollTop = log.scrollHeight;
 }
@@ -2540,6 +2589,7 @@ function boot() {
   setupRailShade();
   setupComposer();
   setupAttach();
+  setupRunSettings();
   setupPalette();
   setupKeys();
   setupAppearance();

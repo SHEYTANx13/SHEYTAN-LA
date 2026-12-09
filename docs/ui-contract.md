@@ -105,18 +105,27 @@ narrow composition fits 390px exactly (verified in headless Chrome).
 
 1. **Composer: Enter sends, Shift+Enter breaks the line** (hint rendered
   beside the send action).
-1a. **Composer attachments** (2026-11-29): the paperclip opens the
-  WebView file picker; every picked file streams through the core's
-  staging pipeline (`POST /api/attachments` — validate → safe staging →
-  inspect → chunk → cache), renders as a removable chip with name and
-  size, and the staged ids travel on `/api/run` as `attachmentIds`.
-  Failed files surface the core's exact refusal; the strip clears on
-  send and the association lives in the session context — the UI never
-  touches staging paths itself.
+1a. **Composer attachments** (2026-11-29; attachment-only sends fixed
+  2026-12-09): the paperclip opens the WebView file picker; every picked
+  file streams through the core's staging pipeline (`POST
+  /api/attachments` — validate → safe staging → inspect → chunk →
+  cache), renders as a removable chip with name and size, and the staged
+  ids travel on `/api/run` as `attachmentIds`. Failed files surface the
+  core's exact refusal; the strip clears on send and the association
+  lives in the session context — the UI never touches staging paths
+  itself. **A send is valid with text alone, attachments alone, or
+  both**: an attachment-only send is a REAL turn — the composer
+  submits it, the core composes the user turn from the staged files
+  (chips render inside the message bubble), and an attachment-only
+  first send titles the conversation from the staged file name. The
+  upload uses the browser-generated multipart boundary (no manual
+  `Content-Type` is ever set for the FormData body).
 1b. **Model selection is reachable from every working surface**
-  (2026-11-29): a model dropdown sits in the composer (chat), the
-  Models header carries a selector, and the Workspace surface lists the
-  managed models folder as files with per-file Select actions —
+  (2026-11-29; chat picker moved into the Run settings panel
+  2026-12-09): the model dropdown lives in the chat surface's Run
+  settings panel, the Models header carries a selector, and the
+  Workspace surface lists the managed models folder as files with
+  per-file Select actions —
   selection always drives the core's one chain (analyze → configure →
   load → verify) through `/api/models/select`; `.gguf` files import
   through the core's native platform picker
@@ -131,6 +140,17 @@ narrow composition fits 390px exactly (verified in headless Chrome).
   mapping to a REAL `/api/config` field. The core validates before it
   stores; an invalid value is refused ON THE PANEL with the exact
   violated rule and fix. Empty numeric fields mean "auto".
+1d. **The Run settings panel** (2026-12-09, the Playground composition):
+  the chat surface is a three-zone workspace — conversations rail
+  (left), transcript with the persistent bottom composer (center), and
+  a collapsible Run settings panel (right) holding ONLY the
+  per-request controls the core actually supports: the model picker,
+  thinking depth (the four-level reasoning ladder with real numeric
+  budgets — the balanced default is the core's), tool mode
+  (auto/manual) and per-request net search. Every value rides the SAME
+  `/api/run` request and is validated server-side; nothing decorative,
+  no invented settings, and the panel collapses (aria-expanded state)
+  and stacks below the transcript on narrow viewports.
 2. **One destination renders once**: the route registry drives exactly
   one rail entry per view; `show()` resolves the loader through the
   typed `Map.get` allowlist (the CodeQL #366 unvalidated-dynamic-call

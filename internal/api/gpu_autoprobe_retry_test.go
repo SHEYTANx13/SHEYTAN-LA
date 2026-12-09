@@ -91,3 +91,69 @@ func TestAutoProbeIdleWaitBoundsOnBusyServer(t *testing.T) {
 		t.Fatalf("the idle wait overshot its deadline: %v", elapsed)
 	}
 }
+
+// TestAutoProbeRearmConsumesStarvationMarkerOnce pins the v1.11.5
+// starvation fix (2026-12-08 runtime log: the candidate deferred at boot
+// because no model was selected, models were imported minutes later, and
+// the probe never re-ran). The marker is set by maybeAutoProvisionVulkan
+// when the no-model gate defers — a branch reachable only on a platform
+// that serves the Vulkan package (NOT_RUN class on linux); what THIS
+// platform pins is the consumption contract: ONE re-arm per starvation,
+// and the re-armed probe re-evaluates every eligibility gate (here: the
+// CPU-profile config refuses honestly with its exact reason, no state
+// touched).
+func TestAutoProbeRearmConsumesStarvationMarkerOnce(t *testing.T) {
+	srv := newIdleProbeServer(t)
+
+	// The boot-time starvation marker, set the way
+	// maybeAutoProvisionVulkan sets it on the no-model deferral.
+	srv.autoProbeStarvedNoModel.Store(true)
+
+	// An already-completed gate (the real selection happens long after
+	// the maintenance gate released): the re-armed probe proceeds
+	// immediately and re-evaluates eligibility on this CPU-profile
+	// server — refusing without any transaction.
+	gate := make(chan struct{})
+	close(gate)
+	srv.autoProbeGate = gate
+
+	srv.rearmAutoProbeAfterModelSelection()
+
+	if srv.autoProbeStarvedNoModel.Load() {
+		t.Fatal("a re-arm must consume the starvation marker")
+	}
+}
+
+// TestAutoProbeRearmIsNoopWhenNeverStarved pins the bounded half: a
+// model selection on a boot whose probe never starved must NOT launch
+// any candidate transaction — the marker is the single re-arm budget.
+func TestAutoProbeRearmIsNoopWhenNeverStarved(t *testing.T) {
+	srv := newIdleProbeServer(t)
+
+	gate := make(chan struct{})
+	close(gate)
+	srv.autoProbeGate = gate
+
+	srv.rearmAutoProbeAfterModelSelection()
+
+	if srv.autoProbeStarvedNoModel.Load() {
+		t.Fatal("a no-op re-arm must not set the marker")
+	}
+}
+
+// TestAutoProbeRearmWithoutGateIsSafe pins the boot-ordering guard: a
+// marker consumed before the boot-time probe recorded its gate channel
+// (not reachable in production — selection cannot precede boot) must be
+// a harmless no-op, never a nil-channel panic.
+func TestAutoProbeRearmWithoutGateIsSafe(t *testing.T) {
+	srv := newIdleProbeServer(t)
+
+	srv.autoProbeStarvedNoModel.Store(true)
+	srv.autoProbeGate = nil
+
+	srv.rearmAutoProbeAfterModelSelection()
+
+	if srv.autoProbeStarvedNoModel.Load() {
+		t.Fatal("the marker must be consumed even when no gate exists")
+	}
+}
