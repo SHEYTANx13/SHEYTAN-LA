@@ -1314,7 +1314,7 @@ jobs:
         # v1.11.1 (CodeQL run 43883548572, alert #186): immutable 40-hex
         # commit pin for the verified upstream v3 tag - same policy as
         # every external action in this workflow.
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3
         with:
           # The FIXED publish list: the VERIFIED names the lanes actually
           # produce (never the retired dist/SHEYTAN-LA-v${APP_VERSION}-*
