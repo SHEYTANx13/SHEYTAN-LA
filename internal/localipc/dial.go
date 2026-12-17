@@ -16,6 +16,25 @@ import (
 // the security contract, not a convenience).
 var ErrUnsupportedTransport = errors.New("localipc: no supported local transport on this platform")
 
+// ErrBusyDialBudgetExhausted marks the deadline-bounded busy dial's
+// exhaustion: the whole busy-dial budget elapsed while every Windows pipe
+// instance remained busy — whether this caller kept losing the CreateFile
+// availability race after successful readiness waits, or no instance ever
+// became available within the bounded WaitNamedPipe waits (v1.11.1, run
+// 43773885283: a wait timeout is budget progress, NOT an early exit).
+// Typed, so a caller can distinguish budget exhaustion from a vanished
+// server (ERROR_FILE_NOT_FOUND — the server is gone) and from a broken
+// wait facility (the raw ERROR_PIPE_BUSY surfaced after an unresolved or
+// failed WaitNamedPipe).
+//
+// Declared in the platform-shared dial.go (2026-12-17, run
+// 48403193467 repair): the ONE canonical client dial contract is
+// cross-platform surface — the production CoreClient's attach-retry
+// policy matches on this sentinel on EVERY GOOS, so the declaration must
+// exist on every GOOS. The Windows dial is the only producer today; the
+// Unix dial never returns it.
+var ErrBusyDialBudgetExhausted = errors.New("no listening pipe instance after busy dial budget")
+
 // DialContext is the ONE canonical client dial to a localipc endpoint
 // (v1.11.1 Windows IPC repair).
 //

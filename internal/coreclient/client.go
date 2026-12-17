@@ -32,6 +32,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"os"
 	"strings"
 	"time"
 
@@ -58,6 +59,20 @@ type CoreClient struct {
 // second dial implementation: the transport identity boundary (uid peer
 // check on Unix, per-user DACL + current-user SID check on Windows) is
 // preserved by construction.
+
+// attachDialHandshakeBudget bounds the FIRST activity attach attempt: the
+// gorilla handshake timer (dial + upgrade exchange). Run 46295590658
+// hardening: it must stay STRICTLY larger than localipc's documented
+// busy-dial budget (pipeBusyDialBudget = 10s) — at 10s the two limits
+// raced at the same boundary: a pipe dial that legitimately consumed its
+// full busy-wait budget under load could be clipped by the handshake
+// timer instead of returning the dial's own typed verdict. The budget
+// remains the binding bound for the pipe dial itself; this timer bounds
+// only the HTTP upgrade exchange that follows it. Together with
+// attachRetryHandshakeBudget it keeps a retried attach inside the 30s
+// frame window the IPC integration gates pin.
+const attachDialHandshakeBudget = 20 * time.Second
+
 func NewCoreClient(endpoint, key string) *CoreClient {
 	dial := func(ctx context.Context, _, _ string) (net.Conn, error) {
 		return localipc.DialContext(ctx, endpoint)
@@ -70,19 +85,8 @@ func NewCoreClient(endpoint, key string) *CoreClient {
 			Timeout: 30 * time.Second,
 		},
 		wsdial: websocket.Dialer{
-			NetDialContext: dial,
-			// Run 46295590658 hardening: the handshake timeout must
-			// stay STRICTLY larger than localipc's documented
-			// busy-dial budget (pipeBusyDialBudget = 10s). Gorilla
-			// wraps the whole dial + upgrade in this timer, so at
-			// 10s the two limits raced at the same boundary: a
-			// pipe dial that legitimately consumed its full
-			// busy-wait budget under load could be clipped by the
-			// handshake timer instead of returning the dial's own
-			// typed verdict. The budget remains the binding bound
-			// for the pipe dial itself; this timer bounds only the
-			// HTTP upgrade exchange that follows it.
-			HandshakeTimeout: 20 * time.Second,
+			NetDialContext:   dial,
+			HandshakeTimeout: attachDialHandshakeBudget,
 		},
 		base: endpoint,
 		key:  key,
@@ -175,6 +179,77 @@ func (c *CoreClient) Handshake(ctx context.Context) error {
 	}
 	c.version = hs.CoreVersion
 	return nil
+}
+
+// attachRetryHandshakeBudget bounds the ONE bounded re-dial of the activity
+// attach after a timeout-class transport failure. It carries the same value
+// as localipc's documented busy-dial budget (pipeBusyDialBudget = 10s): the
+// dial-side contract already establishes that an availability/scheduling
+// stall among healthy peers must be retried within a bounded budget, not
+// treated as a verdict. The first attempt keeps the full HandshakeTimeout
+// above; the retry re-dials a FRESH connection (new pipe dial, new upgrade
+// exchange) under this tighter cap, so a caller with a bounded window keeps
+// that window: first attempt + retry fit inside the activity frame budget
+// the IPC integration gates pin (30s).
+const attachRetryHandshakeBudget = 10 * time.Second
+
+// isAttachDialRetryable reports whether err is a TRANSIENT transport
+// failure worth one bounded re-dial: a fired handshake/upgrade deadline
+// (os.ErrDeadlineExceeded — the exact hosted signature of runs
+// 46295590658 and 48403193467, where the WS upgrade exchange over the
+// real named pipe outlived the client deadline while the sibling attach
+// flows in the same gate process succeeded seconds earlier) or a
+// timeout-class net error. Refusals are NEVER retried: a wrong key, a
+// protocol mismatch or an HTTP-level "bad handshake" is deterministic;
+// a canceled or deadlined caller context is the caller's verdict, not a
+// transport event; the busy-dial budget exhaustion gets exactly one more
+// attempt under the tighter retry budget, mirroring the documented
+// Microsoft client contract the pipe dial itself implements.
+func isAttachDialRetryable(ctx context.Context, err error) bool {
+	if ctx.Err() != nil {
+		return false
+	}
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		return false
+	}
+	if errors.Is(err, localipc.ErrBusyDialBudgetExhausted) {
+		return true
+	}
+	if errors.Is(err, os.ErrDeadlineExceeded) {
+		return true
+	}
+	var nerr net.Error
+	if errors.As(err, &nerr) && nerr.Timeout() {
+		return true
+	}
+	return false
+}
+
+// dialActivityWS dials the /ws/activity WebSocket over the ONE canonical
+// named-pipe transport with the bounded attach-retry contract. The
+// transport identity is untouched on every attempt: the same
+// localipc.DialContext dial, the same endpoint, the same key, no TCP
+// fallback, no second dial implementation. On a timeout-class failure with
+// a live caller context, ONE re-dial runs under attachRetryHandshakeBudget;
+// its failure carries BOTH terminal errors (%w, %w) so errors.Is matches
+// either attempt. No sleeps, no attempt loops — the deadline machinery is
+// the only pacing.
+func (c *CoreClient) dialActivityWS(ctx context.Context, sessionID string) (*websocket.Conn, error) {
+	url := "ws://core/ws/activity?sessionId=" + sessionID
+	conn, _, err := c.wsdial.DialContext(ctx, url, nil)
+	if err == nil {
+		return conn, nil
+	}
+	if !isAttachDialRetryable(ctx, err) {
+		return nil, err
+	}
+	retryDialer := c.wsdial
+	retryDialer.HandshakeTimeout = attachRetryHandshakeBudget
+	conn, _, rerr := retryDialer.DialContext(ctx, url, nil)
+	if rerr == nil {
+		return conn, nil
+	}
+	return nil, fmt.Errorf("activity attach dial failed twice (first: %w; retry: %w)", err, rerr)
 }
 
 // --- Wire types (mirror of the core's published shapes) ---

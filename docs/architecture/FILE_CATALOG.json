@@ -3108,6 +3108,16 @@
     "status": "active"
   },
   {
+    "path": "internal/coreclient/attach_dial_retry_test.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Tests for internal/coreclient (deterministic, table-driven where applicable)",
+    "layer": "domain",
+    "subsystem": "internal/coreclient",
+    "testOnly": true,
+    "status": "test"
+  },
+  {
     "path": "internal/coreclient/client.go",
     "type": "go",
     "language": "Go",

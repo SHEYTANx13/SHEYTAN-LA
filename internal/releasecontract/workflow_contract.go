@@ -25,8 +25,9 @@
 //     context leaked across jobs and the job display names ("Linux
 //     x64", "Consolidate logs") were captured as artifact names, one of
 //     which contains "logs". The extraction below parses the workflow
-//     with a real YAML parser (gopkg.in/yaml.v3 — already in go.mod, no
-//     new dependency), scopes every upload to its owning job and step,
+//     with a real YAML parser (go.yaml.in/yaml/v3 — the API-compatible
+//     continuation of gopkg.in/yaml.v3, already in go.mod, no new
+//     dependency), scopes every upload to its owning job and step,
 //     and matches artifact names EXACTLY — a job display name can never
 //     enter the count again, on any platform or line-ending policy.
 package releasecontract
@@ -38,7 +39,7 @@ import (
 	"sort"
 	"strings"
 
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v3"
 )
 
 // PlatformBuildWorkflowPath is the ONE canonical platform-build workflow:

@@ -141,7 +141,7 @@ case "$MODE" in
     trap 'rm -rf "$work"' EXIT
     mkdir -p "$work/ci-logs"
     printf 'RUN go build ./...\ngate OK: go build ./...\nRUN go test ./internal/... (headless)\n' > "$work/ci-logs/gate-order.txt"
-    printf 'toolchain: go1.27.4\nfiles:\ngofmt OK\n' > "$work/ci-logs/preflight-gofmt.log"
+    printf 'toolchain: go1.27.5\nfiles:\ngofmt OK\n' > "$work/ci-logs/preflight-gofmt.log"
     printf 'token=ghp_abcdefghijklmnopqrstuvwxyz123456\n' > "$work/ci-logs/seeded-secret.log"
     out="$work/ci-logs/diagnostics-index.json"
     build_index "$work/ci-logs" "self-test-job" "true" > "$out"

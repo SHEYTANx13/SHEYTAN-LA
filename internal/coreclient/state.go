@@ -442,7 +442,7 @@ func (r *Runtime) DetachActivity() {
 
 // pumpActivity dials the WS, waits for the attached frame, folds events.
 func (r *Runtime) pumpActivity(ctx context.Context, sessionID string) error {
-	conn, _, err := r.client.wsdial.DialContext(ctx, "ws://core/ws/activity?sessionId="+sessionID, nil)
+	conn, err := r.client.dialActivityWS(ctx, sessionID)
 	if err != nil {
 		return err
 	}

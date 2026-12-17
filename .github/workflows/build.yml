@@ -77,9 +77,9 @@ permissions:
   contents: read
 
 env:
-  # v1.11.1 maintenance: the EXACT stable Go patch (go1.27.4; the go.mod
+  # v1.11.1 maintenance: the EXACT stable Go patch (go1.27.5; the go.mod
   # toolchain directive is the one version authority for every lane).
-  GO_VERSION: "1.27.4"
+  GO_VERSION: "1.27.5"
   # ONE canonical package root per platform: every staging directory, ZIP
   # name, artifact name and release-metadata reference derives from these.
   WIN_PKG_ROOT: "SHEYTAN-LA"

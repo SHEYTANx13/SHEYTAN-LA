@@ -98,8 +98,8 @@ jobs:
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           # Exact parity with build-desktop.yml and the canonical go.mod
-          # toolchain directive (go1.27.4) — one Go patch everywhere.
-          go-version: "1.27.4"
+          # toolchain directive (go1.27.5) — one Go patch everywhere.
+          go-version: "1.27.5"
           cache: false
 
       - name: Initialize CodeQL
