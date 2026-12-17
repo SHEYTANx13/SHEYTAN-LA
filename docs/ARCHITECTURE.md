@@ -142,6 +142,12 @@ Read-only live topology viewer (host, engine, Governor, sessions, tools). Loopba
 - Codename-removal gate stays enabled.
 - Performance claims require measurements made on this codebase.
 
+## 10. Engineering harness (2026 layer)
+
+- **100% pure-Go build/CI tooling** — every repository-owned build, CI, diagnostic, catalog and packaging step runs on the Go toolchain only. The two retired interpreter tools (`scripts/ci/go-build-jsonl-diagnose.py`, the native-engine fixture generator) and the two inline interpreter steps in `codeql.yml`/`diagnostics-index.sh` were converted to the stdlib-only Go tools `scripts/ci/gobuildjsonl`, `scripts/ci/codeqlalertreport`, `scripts/ci/citool` and `scripts/gen-testfixtures`, each with golden-parity tests captured from the retired implementations (the fixture generator pins BYTE parity with the committed fixtures). `internal/archtest` enforces the contract under `go test ./...`: zero `.py` files, zero interpreter invocations in `.github/ scripts/ build/ packaging/ native/`.
+- **Agent harness** — root `AGENTS.md` (verified commands, boundaries, canonical-doc links, ≤80 lines) plus nested harness files only where local rules differ (`internal/webshell/`, `native/engine/`); an optional `Taskfile.yml` exists strictly as a thin wrapper over the documented pure-Go commands (the `task` binary is never required by CI or AGENTS.md).
+- **Architecture gates** (`internal/archtest`, stdlib-only, cross-platform): domain packages never import UI surfaces or Wails; production sources never import `experiments/` or retired stacks (docs/retired.md); the file-size ratchet caps new/edited .go/.js/.css/.html files at 600 lines with an explicit, only-shrinking legacy allowlist.
+
 ---
 
 *Living architecture truth table. Describes only what is implemented and verified. Direction → `ROADMAP.md`. Release history → `changelog.md`.*

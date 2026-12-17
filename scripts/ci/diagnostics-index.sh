@@ -23,8 +23,14 @@
 # Pure bash + coreutils (runs on ubuntu runners and the Windows job's Git
 # Bash alike; no jq dependency). CRLF in pwsh-written files is tolerated.
 #
+# The JSON string escaper and the self-test validator this script once
+# delegated to an external interpreter are GONE: both now run through the
+# pure-Go scripts/ci/citool helper (`go run`, host GOOS/GOARCH/CGO_ENABLED
+# explicitly cleared so the tool always builds for the HOST even when a
+# caller exported a cross-compile environment).
+
 # Self-test: --self-test builds a synthetic ci-logs tree, generates the
-# index and validates the JSON with python3 (available on all runners).
+# index and validates the JSON with the pure-Go citool checker.
 set -uo pipefail
 
 JOB_NAME="unknown-job"
@@ -37,9 +43,21 @@ while [ $# -gt 0 ]; do
   esac
 done
 
+# repo_root: the checkout containing this script (go run needs the
+# module context regardless of the caller's cwd).
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+
+# run_citool: execute the pure-Go CI helper for the HOST platform. The
+# env -u clearing is contractual (work order "Cross-compile env safety"):
+# a caller that exported GOOS/GOARCH/CGO_ENABLED for a cross build must
+# never turn this host tool into a `exec format error`.
+run_citool() {
+  (cd "$repo_root" && env -u GOOS -u GOARCH -u CGO_ENABLED go run ./scripts/ci/citool "$@")
+}
+
 json_escape() {  # escape a string for a JSON literal (quotes, backslash, control chars)
-  printf '%s' "$1" | python3 -c 'import sys,json; sys.stdout.write(json.dumps(sys.stdin.read()))' 2>/dev/null \
-    || printf '"%s"' "$(printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' | tr -d '\r\n')"
+  printf '%s' "$1" | run_citool json-escape 2>/dev/null \
+    || printf '"%s"' "$(printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' -e 's/\r/\\r/g' -e 's/\n/\\n/g')"
 }
 
 sha256_file() {
@@ -145,22 +163,14 @@ case "$MODE" in
     printf 'token=ghp_abcdefghijklmnopqrstuvwxyz123456\n' > "$work/ci-logs/seeded-secret.log"
     out="$work/ci-logs/diagnostics-index.json"
     build_index "$work/ci-logs" "self-test-job" "true" > "$out"
-    python3 - "$out" <<'PY'
-import json, sys
-doc = json.load(open(sys.argv[1], encoding="utf-8"))
-assert doc["schema"] == "sheytan-ci-diagnostics/1", doc
-assert doc["job"] == "self-test-job"
-assert doc["cache_hit"] == "true"
-gates = {g["command"]: g["status"] for g in doc["gates"]}
-assert gates["go build ./..."] == "ok", gates
-assert gates["go test ./internal/... (headless)"] == "not_completed", gates
-names = [l["name"] for l in doc["logs"]]
-assert "preflight-gofmt.log" in names and "gate-order.txt" in names, names
-by_name = {l["name"]: l for l in doc["logs"]}
-assert by_name["preflight-gofmt.log"]["bytes"] > 0
-assert len(by_name["preflight-gofmt.log"]["sha256"]) == 64
-print("diagnostics-index self-test: JSON schema, gate statuses, log inventory OK")
-PY
+    run_citool check-diagnostics-index \
+      --job "self-test-job" \
+      --cache-hit "true" \
+      --expect-gate 'go build ./...=ok' \
+      --expect-gate 'go test ./internal/... (headless)=not_completed' \
+      --expect-log "preflight-gofmt.log" \
+      --expect-log "gate-order.txt" \
+      "$out" || exit 1
     # Redaction discipline: the seeded token must never reach the index.
     if grep -q 'ghp_abcdefghijklmnopqrstuvwxyz123456' "$out"; then
       echo "::error::diagnostics-index self-test: seeded token leaked into the index" >&2

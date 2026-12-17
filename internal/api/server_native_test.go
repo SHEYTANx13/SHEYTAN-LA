@@ -211,7 +211,7 @@ func TestEngineToggleNativeServesGeneration(t *testing.T) {
 	)
 
 	if _, err := os.Stat(fixture); err != nil {
-		t.Fatalf("app fixture missing (run native/engine/tests/reference/make_fixture.py): %v", err)
+		t.Fatalf("app fixture missing (run: go run ./scripts/gen-testfixtures): %v", err)
 	}
 
 	cfg := config.Default()

@@ -68,7 +68,7 @@ Hardware claims use five distinct classes everywhere: hardware **detected** (a p
 
 ### CI & packaging
 - ONE platform-build workflow (`.github/workflows/build.yml`) with the FIVE-target matrix — Windows x64, Linux x64, macOS arm64/x64, Android arm64 (the headless cross-compile, a build-evidence lane; no APK, no on-device claim) — plus the consolidated one-file run-log collector and the per-run errors/warnings report artifact
-- ONE CodeQL workflow (`.github/workflows/codeql.yml`) — five analyze legs (actions/cpp/go/javascript-typescript/python), the OPEN-alert report artifact, and open-alert RECOGNITION: an open alert is reported, never a red gate (2026-11-29 owner directive); a broken report still fails closed
+- ONE CodeQL workflow (`.github/workflows/codeql.yml`) — four analyze legs (actions/cpp/go/javascript-typescript), the OPEN-alert report artifact, and open-alert RECOGNITION: an open alert is reported, never a red gate (2026-11-29 owner directive); a broken report still fails closed. The python leg and every python build/CI tool left the repo (pure-Go `scripts/ci/*` tools run the diagnostics and the alert report)
 - Portable archives only — no installers are produced
 - Consolidated one-file run-log artifact on every CI run (stable artifact names — run-attempt suffixes retired; reruns replace the same name via overwrite; attempt stays report-internal metadata)
 

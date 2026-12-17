@@ -61,10 +61,6 @@ jobs:
           - language: javascript-typescript
             build-mode: none
 
-          # Python reference-fixture generator.
-          - language: python
-            build-mode: none
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -127,7 +123,8 @@ jobs:
       # stays the extraction surface (run 45086860126: a traced `go build
       # -json` extracts NOTHING); on failure the step reruns the failed
       # command ONCE with -json and parses the event stream with
-      # scripts/ci/go-build-jsonl-diagnose.py — diagnostics only, never the
+      # scripts/ci/gobuildjsonl (the pure-Go replacement of the retired
+      # go-build-jsonl-diagnose.py) — diagnostics only, never the
       # extraction surface (work order §6.2).
       - name: Build all Go packages for CodeQL
         if: matrix.language == 'go'
@@ -142,7 +139,7 @@ jobs:
           CGO_ENABLED=1 go build ./... || {
             echo "traced build failed - rerunning with -json ONLY for the diagnostics stream (this rerun is not the extraction surface)"
             CGO_ENABLED=1 go build -json ./... > "$RUNNER_TEMP/codeql-go-build.jsonl" || true
-            python3 scripts/ci/go-build-jsonl-diagnose.py "$RUNNER_TEMP/codeql-go-build.jsonl" || true
+            env -u GOOS -u GOARCH -u CGO_ENABLED go run ./scripts/ci/gobuildjsonl "$RUNNER_TEMP/codeql-go-build.jsonl" || true
             exit 1
           }
           echo "traced build completed: every package of ./... was visible to the CodeQL Go extractor"
@@ -236,6 +233,21 @@ jobs:
       contents: read
       security-events: read
     steps:
+      # The alert report generator is the pure-Go scripts/ci/codeqlalertreport
+      # tool (the retired inline report generator left the tree with the
+      # language it was written in): the source checkout + the pinned
+      # toolchain are required to `go run` it.
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version: "1.27.5"
+          cache: false
+
       - name: Fetch all CodeQL alert pages and generate plain-text report
         shell: bash
         env:
@@ -244,7 +256,6 @@ jobs:
         run: |
           set -euo pipefail
           command -v gh
-          command -v python3
 
           if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
             if [[ -z "${PULL_REQUEST_NUMBER:-}" ]]; then
@@ -288,234 +299,8 @@ jobs:
 
           mkdir -p reports
           export CODEQL_REPORT_REF="$report_ref"
-          python3 - "$RUNNER_TEMP/code-scanning-alerts-pages.json" "reports/code-scanning-alerts.txt" <<'PY'
-          import json
-          import os
-          import sys
-          from collections import Counter
-          from datetime import datetime, timezone
-          from pathlib import Path
-
-          source = Path(sys.argv[1])
-          destination = Path(sys.argv[2])
-
-          try:
-              pages = json.loads(source.read_text(encoding="utf-8"))
-          except Exception as exc:
-              raise SystemExit(f"Could not parse paginated CodeQL API response: {exc}")
-
-          if not isinstance(pages, list):
-              raise SystemExit("Unexpected CodeQL API pagination shape: expected a page array")
-
-          # Run 46175462798 repair: under concurrent SARIF indexing the paged
-          # endpoint can answer a shifted window — the SAME alert record
-          # appearing on two pages. A byte-identical repeat is a pagination
-          # artifact, counted and collapsed (the inventory stays
-          # one-listing-per-alert); a repeated number with CONFLICTING data
-          # is still an ambiguous report and fails closed.
-          alerts = []
-          seen_by_number = {}
-          duplicate_records = 0
-          for page_number, page in enumerate(pages, start=1):
-              if page is None:
-                  continue
-              if not isinstance(page, list):
-                  raise SystemExit(f"Unexpected response for API page {page_number}: expected an array")
-              for alert in page:
-                  if not isinstance(alert, dict) or not isinstance(alert.get("number"), int):
-                      raise SystemExit(f"At least one returned alert on page {page_number} has no valid numeric alert number")
-                  number = alert["number"]
-                  previous = seen_by_number.get(number)
-                  if previous is None:
-                      seen_by_number[number] = alert
-                      alerts.append(alert)
-                  elif previous == alert:
-                      duplicate_records += 1
-                  else:
-                      raise SystemExit(f"Alert #{number} was returned with conflicting data across pages; refusing an ambiguous report")
-
-          alert_ids = list(seen_by_number.keys())
-
-          def value_text(value):
-              if value is None:
-                  return "(not provided)"
-              if isinstance(value, (dict, list)):
-                  return json.dumps(value, ensure_ascii=False, sort_keys=True)
-              text = str(value).strip()
-              return text if text else "(not provided)"
-
-          def add_field(lines, label, value):
-              text = value_text(value)
-              lines.append(f"{label}:")
-              for item in text.splitlines() or ["(not provided)"]:
-                  lines.append(f"  {item}")
-
-          severity_order = {
-              "critical": 0,
-              "high": 1,
-              "error": 2,
-              "medium": 3,
-              "warning": 4,
-              "low": 5,
-              "note": 6,
-              "unknown": 7,
-          }
-          state_order = {"open": 0, "fixed": 1, "dismissed": 2, "closed": 3}
-
-          def sort_key(alert):
-              rule = alert.get("rule") or {}
-              instance = alert.get("most_recent_instance") or {}
-              location = instance.get("location") or {}
-              severity = (rule.get("security_severity_level") or rule.get("severity") or "unknown").lower()
-              state = (alert.get("state") or "unknown").lower()
-              return (
-                  state_order.get(state, 9),
-                  severity_order.get(severity, 8),
-                  str(location.get("path") or ""),
-                  int(location.get("start_line") or 0),
-                  str(rule.get("id") or ""),
-                  alert["number"],
-              )
-
-          alerts.sort(key=sort_key)
-          states = Counter((alert.get("state") or "unknown").lower() for alert in alerts)
-          # Owner directive (2026-11-29): the inventory listing and the
-          # severity summary describe OPEN alerts only — the report is the
-          # fix queue. The state summary above still accounts for every
-          # fetched record so completeness stays verifiable.
-          open_alerts = [alert for alert in alerts if (alert.get("state") or "unknown").lower() == "open"]
-          severities = Counter(
-              (alert.get("rule") or {}).get("security_severity_level")
-              or (alert.get("rule") or {}).get("severity")
-              or "unknown"
-              for alert in open_alerts
-          )
-
-          generated = datetime.now(timezone.utc).isoformat(timespec="seconds")
-          lines = [
-              "SHEYTAN-LA — GITHUB CODEQL SECURITY & QUALITY ALERT REPORT",
-              "=" * 72,
-              f"Repository: {os.environ.get('GITHUB_REPOSITORY', '(unknown)')}",
-              f"Analyzed ref: {os.environ.get('CODEQL_REPORT_REF', '(unknown)')}",
-              f"Workflow commit: {os.environ.get('GITHUB_SHA', '(unknown)')}",
-              f"Workflow run: {os.environ.get('GITHUB_SERVER_URL', 'https://github.com')}/"
-              f"{os.environ.get('GITHUB_REPOSITORY', '')}/actions/runs/{os.environ.get('GITHUB_RUN_ID', '')}",
-              f"Generated UTC: {generated}",
-              "CodeQL query suite: security-and-quality",
-              "API filter: tool_name=CodeQL; all returned alert states (state filter omitted)",
-              "Inventory scope: OPEN alerts only (owner directive 2026-11-29)",
-              f"API pages received: {len(pages)}",
-              f"Total alert records: {len(alerts)}",
-              f"Open alert records (listed below): {len(open_alerts)}",
-              f"Distinct alert IDs: {len(alert_ids)}",
-              f"Duplicate page records collapsed: {duplicate_records}",
-              "",
-              "SUMMARY BY STATE",
-              "----------------",
-          ]
-          for state in ("open", "fixed", "dismissed", "closed"):
-              lines.append(f"{state}: {states.get(state, 0)}")
-          for state, count in sorted(states.items()):
-              if state not in {"open", "fixed", "dismissed", "closed"}:
-                  lines.append(f"{state}: {count}")
-
-          lines.extend(["", "SUMMARY BY SEVERITY", "-------------------"])
-          for severity, count in sorted(severities.items(), key=lambda item: (severity_order.get(item[0].lower(), 8), item[0])):
-              lines.append(f"{severity}: {count}")
-
-          lines.extend([
-              "",
-              "ALERT INVENTORY (OPEN ISSUES ONLY)",
-              "===================================",
-              "Each OPEN GitHub CodeQL alert is listed once. Distinct alert IDs are preserved.",
-              "Fixed/dismissed/closed alerts are NOT listed here; their counts appear",
-              "in SUMMARY BY STATE only (owner directive 2026-11-29).",
-              "",
-          ])
-
-          for alert in open_alerts:
-              rule = alert.get("rule") or {}
-              instance = alert.get("most_recent_instance") or {}
-              location = instance.get("location") or {}
-              message = instance.get("message") or {}
-              tool = alert.get("tool") or {}
-              start_line = location.get("start_line")
-              end_line = location.get("end_line")
-              line_range = "(not provided)"
-              if start_line is not None:
-                  line_range = str(start_line) if end_line in (None, start_line) else f"{start_line}-{end_line}"
-
-              lines.extend([
-                  "-" * 72,
-                  f"ALERT #{alert['number']}",
-                  "-" * 72,
-                  f"State: {value_text(alert.get('state'))}",
-                  f"Rule ID: {value_text(rule.get('id'))}",
-                  f"Rule name: {value_text(rule.get('name'))}",
-                  f"Severity: {value_text(rule.get('severity'))}",
-                  f"Security severity: {value_text(rule.get('security_severity_level'))}",
-                  f"Tool: {value_text(tool.get('name'))}",
-                  f"Tool version: {value_text(tool.get('version'))}",
-                  f"Location: {value_text(location.get('path'))}:{line_range}",
-                  f"Columns: {value_text(location.get('start_column'))}-{value_text(location.get('end_column'))}",
-                  f"Classifications: {value_text(instance.get('classifications'))}",
-                  f"Instance ref: {value_text(instance.get('ref'))}",
-                  f"Instance commit: {value_text(instance.get('commit_sha'))}",
-                  f"Analysis category: {value_text(instance.get('category'))}",
-                  f"Created: {value_text(alert.get('created_at'))}",
-                  f"Updated: {value_text(alert.get('updated_at'))}",
-                  f"Fixed at: {value_text(alert.get('fixed_at'))}",
-                  f"GitHub alert: {value_text(alert.get('html_url') or alert.get('url'))}",
-              ])
-
-              add_field(lines, "Rule description", rule.get("description"))
-              add_field(lines, "Full rule description", rule.get("full_description"))
-              add_field(lines, "Finding message", message.get("text") or message.get("markdown"))
-              add_field(lines, "Rule tags", rule.get("tags"))
-              add_field(lines, "CodeQL remediation guidance", rule.get("help"))
-              add_field(lines, "CodeQL help URL", rule.get("help_uri"))
-
-              related = instance.get("related_locations") or []
-              lines.append("Related data-flow locations:")
-              if not related:
-                  lines.append("  (none provided)")
-              else:
-                  for index, item in enumerate(related, start=1):
-                      rel_location = item.get("location") or {}
-                      rel_message = item.get("message") or {}
-                      rel_line = rel_location.get("start_line")
-                      rel_end = rel_location.get("end_line")
-                      rel_range = "(line unavailable)"
-                      if rel_line is not None:
-                          rel_range = str(rel_line) if rel_end in (None, rel_line) else f"{rel_line}-{rel_end}"
-                      lines.append(
-                          f"  {index}. {rel_location.get('path', '(path unavailable)')}:{rel_range}"
-                      )
-                      if rel_message.get("text"):
-                          lines.append(f"     {rel_message['text']}")
-
-              if alert.get("dismissed_reason") or alert.get("dismissed_comment") or alert.get("dismissed_by"):
-                  lines.append("Dismissal details:")
-                  lines.append(f"  Reason: {value_text(alert.get('dismissed_reason'))}")
-                  lines.append(f"  Comment: {value_text(alert.get('dismissed_comment'))}")
-                  dismissed_by = alert.get("dismissed_by") or {}
-                  if isinstance(dismissed_by, dict):
-                      dismissed_by = dismissed_by.get("login") or dismissed_by.get("name") or dismissed_by
-                  lines.append(f"  By: {value_text(dismissed_by)}")
-                  lines.append(f"  At: {value_text(alert.get('dismissed_at'))}")
-
-              lines.append("")
-
-          if not open_alerts:
-              lines.extend([
-                  "No OPEN CodeQL alerts were returned for this ref by GitHub's Code Scanning API.",
-                  "This is a valid zero-alert report, not evidence that every possible defect is absent.",
-              ])
-
-          destination.parent.mkdir(parents=True, exist_ok=True)
-          destination.write_text("\n".join(lines).rstrip() + "\n", encoding="utf-8", newline="\n")
-          print(f"Generated {destination} with {len(open_alerts)} open CodeQL alerts listed ({len(alerts)} records fetched) from {len(pages)} API page(s).")
-          PY
+          env -u GOOS -u GOARCH -u CGO_ENABLED go run ./scripts/ci/codeqlalertreport \
+            "$RUNNER_TEMP/code-scanning-alerts-pages.json" "reports/code-scanning-alerts.txt"
 
       - name: Upload plain-text report (not ZIP-compressed)
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

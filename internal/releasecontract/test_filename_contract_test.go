@@ -15,7 +15,7 @@ package releasecontract
 //
 // Scope guard: only FIRST-PARTY test SOURCES are checked. Third-party,
 // generated, build-output and fixture trees are excluded; fixture
-// GENERATOR utilities (e.g. native/engine/tests/reference/make_fixture.py)
+// GENERATOR utilities (e.g. scripts/gen-testfixtures)
 // are tooling, not test sources a runner discovers, and keep their names.
 
 import (

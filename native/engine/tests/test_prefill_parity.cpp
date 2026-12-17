@@ -46,7 +46,7 @@
 // and is NOT claimed here. Every shipped fixture is untied.
 //
 // Everything runs on the REAL fixture model (tiny-llama-f32.gguf, the
-// same artifact test_forward pins against the Python reference).
+// same artifact test_forward pins against the reference generator).
 
 #include "shtn/engine.h"
 

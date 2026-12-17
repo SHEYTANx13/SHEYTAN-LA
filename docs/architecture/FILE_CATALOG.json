@@ -63,6 +63,15 @@
     "status": "active"
   },
   {
+    "path": "AGENTS.md",
+    "type": "doc",
+    "language": "Markdown",
+    "purpose": "Repository file — AGENTS.md",
+    "layer": "root",
+    "subsystem": ".",
+    "status": "active"
+  },
+  {
     "path": "Go-Debugger/README.md",
     "type": "doc",
     "language": "Markdown",
@@ -176,6 +185,15 @@
     "type": "other",
     "language": "",
     "purpose": "Release signature manifest",
+    "layer": "root",
+    "subsystem": ".",
+    "status": "active"
+  },
+  {
+    "path": "Taskfile.yml",
+    "type": "config",
+    "language": "YAML",
+    "purpose": "Repository file — Taskfile.yml",
     "layer": "root",
     "subsystem": ".",
     "status": "active"
@@ -501,6 +519,15 @@
     "subsystem": "cmd",
     "testOnly": true,
     "status": "test"
+  },
+  {
+    "path": "codeqlalertreport",
+    "type": "other",
+    "language": "",
+    "purpose": "Repository file — codeqlalertreport",
+    "layer": "root",
+    "subsystem": ".",
+    "status": "active"
   },
   {
     "path": "docs/3dstudio.md",
@@ -919,6 +946,17 @@
     "subsystem": "experiments/wails-webview",
     "testOnly": true,
     "status": "test"
+  },
+  {
+    "path": "gen-testfixtures",
+    "type": "other",
+    "language": "",
+    "purpose": "Repository file — gen-testfixtures",
+    "layer": "root",
+    "subsystem": ".",
+    "generated": true,
+    "fixture": true,
+    "status": "generated"
   },
   {
     "path": "go.mod",
@@ -2477,6 +2515,25 @@
     "subsystem": "internal/approval",
     "testOnly": true,
     "status": "test"
+  },
+  {
+    "path": "internal/archtest/arch_boundaries_test.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Tests for internal/archtest (deterministic, table-driven where applicable)",
+    "layer": "domain",
+    "subsystem": "internal/archtest",
+    "testOnly": true,
+    "status": "test"
+  },
+  {
+    "path": "internal/archtest/doc.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Implementation file in internal/archtest (package role not curated — needs review)",
+    "layer": "domain",
+    "subsystem": "internal/archtest",
+    "status": "needs review"
   },
   {
     "path": "internal/artifacts/artifacts.go",
@@ -8133,6 +8190,15 @@
     "status": "test"
   },
   {
+    "path": "internal/webshell/AGENTS.md",
+    "type": "doc",
+    "language": "Markdown",
+    "purpose": "Implementation file in internal/webshell (package role not curated — needs review)",
+    "layer": "domain",
+    "subsystem": "internal/webshell",
+    "status": "needs review"
+  },
+  {
     "path": "internal/webshell/assets/app.css",
     "type": "other",
     "language": "",
@@ -8585,6 +8651,15 @@
     "status": "active"
   },
   {
+    "path": "native/engine/AGENTS.md",
+    "type": "doc",
+    "language": "Markdown",
+    "purpose": "Native engine source (C/C++ side of the managed engine)",
+    "layer": "engine-native",
+    "subsystem": "native/engine",
+    "status": "active"
+  },
+  {
     "path": "native/engine/CMakeLists.txt",
     "type": "text",
     "language": "text",
@@ -8986,15 +9061,6 @@
     "status": "active"
   },
   {
-    "path": "native/engine/tests/reference/make_fixture.py",
-    "type": "other",
-    "language": "",
-    "purpose": "Native engine source (C/C++ side of the managed engine)",
-    "layer": "engine-native",
-    "subsystem": "native/engine",
-    "status": "active"
-  },
-  {
     "path": "native/engine/tests/temp_dir.h",
     "type": "native",
     "language": "C/C++",
@@ -9242,6 +9308,62 @@
     "status": "active"
   },
   {
+    "path": "scripts/ci/citool/check_index.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "citool check-diagnostics-index: the fail-closed diagnostics-index self-test validator",
+    "layer": "ci-tooling",
+    "subsystem": "scripts/ci",
+    "status": "active"
+  },
+  {
+    "path": "scripts/ci/citool/citool_test.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Tests for scripts/ci/citool (deterministic, table-driven where applicable)",
+    "layer": "ci-tooling",
+    "subsystem": "scripts/ci",
+    "testOnly": true,
+    "status": "test"
+  },
+  {
+    "path": "scripts/ci/citool/main.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Pure-Go CI helper CLI (json-escape): the diagnostics index JSON string escaper",
+    "layer": "ci-tooling",
+    "subsystem": "scripts/ci",
+    "status": "active"
+  },
+  {
+    "path": "scripts/ci/codeqlalertreport/main.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "The Code Scanning alert report generator (pure Go): paginated alerts dedupe/sort/report with fail-closed contracts",
+    "layer": "ci-tooling",
+    "subsystem": "scripts/ci",
+    "status": "active"
+  },
+  {
+    "path": "scripts/ci/codeqlalertreport/main_test.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Tests for scripts/ci/codeqlalertreport (deterministic, table-driven where applicable)",
+    "layer": "ci-tooling",
+    "subsystem": "scripts/ci",
+    "testOnly": true,
+    "status": "test"
+  },
+  {
+    "path": "scripts/ci/codeqlalertreport/report.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "CI/tooling script — report.go",
+    "layer": "ci-tooling",
+    "subsystem": "scripts/ci",
+    "status": "active"
+  },
+  {
     "path": "scripts/ci/consolidate-run-log-fixtures.sh",
     "type": "script",
     "language": "bash",
@@ -9273,13 +9395,23 @@
     "status": "active"
   },
   {
-    "path": "scripts/ci/go-build-jsonl-diagnose.py",
-    "type": "other",
-    "language": "",
-    "purpose": "go build -json JSONL failure parser: real build-fail events, full compiler output, first path:line:col (replaces the fragile grep handler)",
+    "path": "scripts/ci/gobuildjsonl/main.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "go build -json JSONL failure parser (pure Go, golden-parity tested): real build-fail events, full compiler output, first path:line:col",
     "layer": "ci-tooling",
     "subsystem": "scripts/ci",
     "status": "active"
+  },
+  {
+    "path": "scripts/ci/gobuildjsonl/main_test.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Tests for scripts/ci/gobuildjsonl (deterministic, table-driven where applicable)",
+    "layer": "ci-tooling",
+    "subsystem": "scripts/ci",
+    "testOnly": true,
+    "status": "test"
   },
   {
     "path": "scripts/ci/module-integrity.sh",
@@ -9360,6 +9492,47 @@
     "subsystem": "scripts",
     "generated": true,
     "status": "generated"
+  },
+  {
+    "path": "scripts/gen-testfixtures/emit.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "CI/tooling script — emit.go",
+    "layer": "ci-tooling",
+    "subsystem": "scripts",
+    "fixture": true,
+    "status": "fixture"
+  },
+  {
+    "path": "scripts/gen-testfixtures/gguf.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "CI/tooling script — gguf.go",
+    "layer": "ci-tooling",
+    "subsystem": "scripts",
+    "fixture": true,
+    "status": "fixture"
+  },
+  {
+    "path": "scripts/gen-testfixtures/main.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Deterministic tiny-llama GGUF + reference forward fixture generator (pure Go): fp16 K/V semantics, byte-parity pinned",
+    "layer": "ci-tooling",
+    "subsystem": "scripts",
+    "fixture": true,
+    "status": "fixture"
+  },
+  {
+    "path": "scripts/gen-testfixtures/main_test.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Fixture generator regression: byte parity with the committed fixtures + fp16/repr formatting pins",
+    "layer": "ci-tooling",
+    "subsystem": "scripts",
+    "testOnly": true,
+    "fixture": true,
+    "status": "test"
   },
   {
     "path": "scripts/stress-main/main.go",

@@ -135,8 +135,8 @@ record of how the engine got there, not the current state.
   acceptance); every frame write under a shared mutex so responses
   never interleave mid-frame; `cancel` is REAL; EOF/shutdown cancels
   in-flight lanes and joins before exit
-- **numerical correctness pinned against an independent Python
-  reference** (`tests/reference/make_fixture.py` + `tests/fixtures/`):
+- **numerical correctness pinned against an independent pure-Go
+  reference** (`scripts/gen-testfixtures` + `tests/fixtures/`):
   the tiny llama GGUF's staged values (embedding, rmsnorm output, q/k/v
   projections, attention) and final logits are computed by a numpy
   implementation that never calls the C++ code; `test_forward` compares
@@ -144,7 +144,7 @@ record of how the engine got there, not the current state.
   K/V + accumulation-order differences)
 
 Fixtures (checked in, deterministic — regenerate with
-`python3 tests/reference/make_fixture.py`):
+`go run ./scripts/gen-testfixtures`):
 - `tests/fixtures/tiny-llama-f32.gguf` — the reference-verified model
   (llama.cpp-loadable: the same file runs under llama-bench)
 - `tests/fixtures/tiny-llama-ref.json` / `.txt` — the reference values
@@ -168,7 +168,7 @@ cmake -S native/engine -B native/engine/build
 cmake --build native/engine/build
 ctest --test-dir native/engine/build          # 12 suites: engine, protocol, host, gguf, model,
                                                # tokenizer, kv_cache, scheduler, sampler,
-                                               # tensor, forward (vs the Python reference), generate
+                                               # tensor, forward (vs the reference generator), generate
 ```
 
 Plain make (no CMake required):

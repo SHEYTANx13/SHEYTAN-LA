@@ -1,0 +1,38 @@
+# Taskfile — OPTIONAL thin wrapper over the pure-Go command set (root AGENTS.md is
+# the canonical source). The `task` binary is NEVER required: every task below is
+# the exact documented command, and CI runs the commands directly, never through
+# task. Keep this file wrapper-only — no logic lives here.
+version: "3"
+
+tasks:
+  check:fast:
+    desc: Formatting + vet + the fast core test set (pure-Go CI tools, arch gates, contracts)
+    cmds:
+      - gofmt -l cmd internal scripts
+      - go vet ./...
+      - go test ./scripts/... ./internal/archtest/ ./internal/releasecontract/
+
+  check:core:
+    desc: Full headless suite
+    cmds:
+      - go test -tags headless -count=1 ./internal/...
+
+  check:desktop:
+    desc: Race coverage for a changed-package workflow (pass packages via ARGS="pkg1 pkg2")
+    cmds:
+      - go test -race -count=1 {{.ARGS}}
+
+  catalog:update:
+    desc: Regenerate the tracked-file catalog after any tracked-file change
+    cmds:
+      - go run ./scripts/gen-filecatalog
+
+  catalog:check:
+    desc: Prove the committed catalog is fresh (release gate parity)
+    cmds:
+      - go test ./internal/releasecontract/ -run TestFileCatalog -count=1
+
+  fixtures:regen:
+    desc: Regenerate the deterministic native-engine fixtures (byte-parity pinned)
+    cmds:
+      - go run ./scripts/gen-testfixtures

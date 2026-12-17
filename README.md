@@ -186,6 +186,7 @@ Live configuration is one concurrency-safe source (`config.Source`) shared by ev
 | [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md) | Desktop symptom → cause → recovery, incl. log locations |
 | [`docs/ui-contract.md`](docs/ui-contract.md) | The normative UI interaction/layout contract |
 | [`docs/3dstudio.md`](docs/3dstudio.md) | Optional 3D Studio contract |
+| [`AGENTS.md`](AGENTS.md) | The engineering harness: verified commands, hard boundaries, agent operating rules (2026 layer) |
 | [`docs/CONTRIBUTING.md`](docs/CONTRIBUTING.md) | Build/test/vet commands, gates, conventions, licensing |
 | [`docs/agent.md`](docs/agent.md) | Agent operating manual (process, efficiency rules, definition of done) |
 | [`docs/Dev-Notes.md`](docs/Dev-Notes.md) | **Human-only** curated open items and priorities |
