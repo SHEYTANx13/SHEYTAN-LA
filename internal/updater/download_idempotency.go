@@ -19,6 +19,22 @@ package updater
 // The scratch path handed to the transaction layer is a HARD LINK to the
 // cached archive: deleting the scratch (the transaction's v1.11.1
 // hygiene) never deletes the cache entry.
+//
+// Path-safety contract (CodeQL alerts #372-#375, go/path-injection,
+// remediated 2026-12-18): the tag, variant, asset name and cache-ledger
+// fields are EXTERNAL data (a GitHub release tag, a ledger JSON on
+// disk). None of them may reach a filesystem sink unguarded:
+//   - the on-disk cache archive name is DERIVED from the cache key
+//     (sha256 hex + ".archive") — no untrusted string ever enters the
+//     cache-directory join;
+//   - every other join passes the name through the package's strict
+//     single-component validator (safeLocalFileName) first;
+//   - EVERY sink path (cache file, scratch file, hard-link source) is
+//     resolved with filepath.Abs and proven strictly INSIDE its managed
+//     base (prefix-compare with the separator-terminated base) before
+//     use — CodeQL's exact Go containment recognizer;
+//   - an unsafe segment fails CLOSED to the raw download path, which
+//     re-validates the tag itself (checkEngineTag).
 
 import (
 	"context"
@@ -29,6 +45,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -130,31 +147,116 @@ func hashFile(path string) (string, int64, error) {
 	return hex.EncodeToString(h.Sum(nil)), n, nil
 }
 
+// cacheArchiveFileName derives the on-disk cache archive name from the
+// opaque cache key: sha256 hex + ".archive". The key embeds external
+// data (tag, variant, asset); its hash never does — the cache-directory
+// join carries only hex (CodeQL #372-#375 root elimination).
+func cacheArchiveFileName(key string) string {
+	sum := sha256.Sum256([]byte(key))
+	return hex.EncodeToString(sum[:]) + ".archive"
+}
+
+// containedJoin resolves name under base and PROVES the result lands
+// strictly inside base (CodeQL's exact Go containment recognizer: both
+// sides passed through filepath.Abs, prefix-compared against the
+// separator-terminated base). The absolute result is the only form
+// handed to a filesystem sink.
+func containedJoin(base, name string) (string, error) {
+	absBase, err := filepath.Abs(base)
+	if err != nil {
+		return "", fmt.Errorf("updater: resolve managed base %q: %w", base, err)
+	}
+
+	absTarget, err := filepath.Abs(filepath.Join(absBase, name))
+	if err != nil {
+		return "", fmt.Errorf("updater: resolve cache target %q: %w", name, err)
+	}
+
+	if absTarget == absBase || !strings.HasPrefix(absTarget, absBase+string(os.PathSeparator)) {
+		return "", fmt.Errorf("updater: %q does not stay inside the managed directory %q", name, absBase)
+	}
+
+	return absTarget, nil
+}
+
+// requireInside proves an ALREADY-BUILT candidate path resolves strictly
+// inside base — used for hard-link SOURCES whose value comes from
+// outside this module (a downloader result, a ledger field). No join is
+// performed on the candidate.
+func requireInside(base, candidate string) error {
+	absBase, err := filepath.Abs(base)
+	if err != nil {
+		return fmt.Errorf("updater: resolve managed base %q: %w", base, err)
+	}
+
+	absCandidate, err := filepath.Abs(candidate)
+	if err != nil {
+		return fmt.Errorf("updater: resolve candidate %q: %w", candidate, err)
+	}
+
+	if absCandidate == absBase || !strings.HasPrefix(absCandidate, absBase+string(os.PathSeparator)) {
+		return fmt.Errorf("updater: %q does not stay inside the managed directory %q", candidate, absBase)
+	}
+
+	return nil
+}
+
 // reuseVerifiedArchive returns a scratch path hard-linked to the cached
 // archive when the ledger entry matches AND the cached file re-verifies
 // byte-exactly (sha256 computed fresh — never assumed). ok=false means
 // the caller must download.
+//
+// The cache file is addressed by the KEY-DERIVED hash name and the
+// scratch by the validator-approved asset segment — every sink path is
+// containment-proven first; the ledger's CachedPath is advisory and its
+// removal (corrupt/legacy entry) happens only after its own containment
+// proof.
 func reuseVerifiedArchive(cacheDir, key, scratchDir, asset string) (string, bool) {
+	// CodeQL #372: the asset name derives from the release tag. A name
+	// that is not ONE safe local component fails CLOSED to the raw
+	// download (which re-validates the tag itself) — never a sink.
+	safeAsset, err := safeLocalFileName(asset)
+	if err != nil {
+		logging.Default().Warn("updater",
+			"idempotent cache skipped — unsafe archive segment %q: %v", asset, err)
+		return "", false
+	}
+
 	archiveLedgerMu.Lock()
 	ledger := loadArchiveLedger(cacheDir)
 	entry, ok := ledger[key]
 	archiveLedgerMu.Unlock()
 
-	if !ok || entry.CachedPath == "" || entry.Asset != asset || entry.SHA256 == "" {
+	if !ok || entry.Asset != asset || entry.SHA256 == "" {
 		return "", false
 	}
 
-	got, size, err := hashFile(entry.CachedPath)
-	if err != nil || got != entry.SHA256 || size != entry.SizeBytes {
-		// Corrupt or vanished cache entry: drop it and re-download.
-		_ = os.Remove(entry.CachedPath)
+	cached, err := containedJoin(cacheDir, cacheArchiveFileName(key))
+	if err != nil {
 		return "", false
 	}
 
-	scratch := filepath.Join(scratchDir, asset)
+	got, size, hashErr := hashFile(cached)
+	if hashErr != nil || got != entry.SHA256 || size != entry.SizeBytes {
+		// Corrupt, vanished or legacy-layout cache entry: drop it and
+		// re-download. The advisory ledger path is removed only when it
+		// provably stays inside the cache dir (CodeQL #373: ledger
+		// fields are external data).
+		if entry.CachedPath != "" && requireInside(cacheDir, entry.CachedPath) == nil {
+			_ = os.Remove(entry.CachedPath)
+		}
+		_ = os.Remove(cached)
+		return "", false
+	}
+
+	scratch, err := containedJoin(scratchDir, safeAsset)
+	if err != nil {
+		return "", false
+	}
+
 	_ = os.Remove(scratch)
 
-	if err := linkOrCopy(entry.CachedPath, scratch); err != nil {
+	if err := linkOrCopy(cached, scratch); err != nil {
 		return "", false
 	}
 
@@ -167,6 +269,13 @@ func reuseVerifiedArchive(cacheDir, key, scratchDir, asset string) (string, bool
 
 // linkOrCopy creates dst as a hard link to src, falling back to a byte
 // copy when the filesystem refuses links (different volumes).
+//
+// CodeQL #376 (go/unhandled-writable-file-close): the WRITABLE file's
+// Close error is captured explicitly — a buffered-write flush failure at
+// Close (ENOSPC-class) must fail the copy, never vanish into a dropped
+// defer. The copy error takes precedence; the Close error surfaces only
+// on an otherwise-clean copy. The source is read-only (its Close error
+// carries no write-back risk).
 func linkOrCopy(src, dst string) error {
 	if err := os.Link(src, dst); err == nil {
 		return nil
@@ -182,20 +291,42 @@ func linkOrCopy(src, dst string) error {
 	if err != nil {
 		return err
 	}
-	defer out.Close()
 
-	_, err = io.Copy(out, in)
-	return err
+	_, copyErr := io.Copy(out, in)
+	closeErr := out.Close()
+
+	if copyErr != nil {
+		return copyErr
+	}
+
+	return closeErr
 }
 
 // recordVerifiedArchive hard-links the fresh scratch archive into the
 // persistent cache and records its verified identity in the ledger.
+//
+// CodeQL #375: the cache file is addressed by the key-derived hash name
+// (containment-proven), and the hard-link SOURCE — the transfer result
+// path built outside this module — is proven inside the scratch dir
+// before any sink. A failing proof skips only the cache write (the
+// download itself already succeeded).
 func recordVerifiedArchive(cacheDir, key, tag string, variant AssetVariant, asset string, res downloader.Result) {
 	if res.SHA256 == "" || res.Path == "" {
 		return
 	}
 
-	cached := filepath.Join(cacheDir, asset)
+	cached, err := containedJoin(cacheDir, cacheArchiveFileName(key))
+	if err != nil {
+		return // the download itself succeeded; only the cache is skipped
+	}
+
+	if err := requireInside(filepath.Join(cacheDir, ".."), res.Path); err != nil {
+		// The transfer landed outside the managed tree it belongs to:
+		// never link from an unproven source. (The scratch dir is
+		// <cacheDir>/../.engine-download.)
+		return
+	}
+
 	_ = os.Remove(cached)
 
 	if err := linkOrCopy(res.Path, cached); err != nil {
