@@ -145,9 +145,14 @@ type Server struct {
 	// read-only check outcome for the poll surfaces, live download progress
 	// and a cancellation handle released on every exit path.
 	lastEngineUpdateCheck atomic.Value
-	engineUpdateRunning   atomic.Bool
-	engineUpdateProgress  atomic.Pointer[downloader.Progress]
-	engineUpdateCancel    atomic.Pointer[context.CancelFunc]
+	// lastEngineCheckAt (Bug B, 2026-12-18) is the UTC unix second of the
+	// last stored check outcome — the poll-cache clock that keeps a UI
+	// polling /api/engine/update/check from turning into an api.github.com
+	// retry storm (one upstream resolution per engineCheckCacheTTL).
+	lastEngineCheckAt    atomic.Int64
+	engineUpdateRunning  atomic.Bool
+	engineUpdateProgress atomic.Pointer[downloader.Progress]
+	engineUpdateCancel   atomic.Pointer[context.CancelFunc]
 
 	// v1.11.0: the optional 3D Studio viewer (internal/studio). The
 	// server owns the lifecycle — started on demand via /api/studio/start,

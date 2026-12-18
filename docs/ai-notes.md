@@ -10,7 +10,27 @@ session; rewrite this note so it stays true.
 
 ---
 
-## CURRENT HANDOFF — 2026-12-17 run-49987943986 gate repairs: catalog coverage root cause, CodeQL integer narrowing, 600-line ratchet removed, llama.go split (this supersedes the handoffs below)
+## CURRENT HANDOFF — 2026-12-18 engine/updater bug fixes + connect-time SSRF netguard + search/fetch hardening (this supersedes the handoffs below)
+
+Branch: `run/20261218-engine-net-tools` (local, on a clean clone of main HEAD `79c87fd`; nothing committed or pushed — the working tree carries the run). Read this before touching `internal/llm/devices.go`, `internal/updater/{ratelimit,download_idempotency}.go`, `internal/netguard`, `internal/research/duckduckgo.go`, or `internal/tools/fetch.go`.
+
+**What changed and why (root causes, not symptoms):**
+- `internal/llm/devices.go` `ParseOffloadLine` — the b13408 Vulkan false rollback was an EVIDENCE-PARSER gap, not a launch-args bug (the probe boot does pass `-ngl 99`, both streams feed `ObserveEngineLine`, capture is sticky per boot): a literal-`gpu` requirement rejected real device-attributed offload lines. Non-zero GPU-device attribution is now accepted across the three modern shapes (offload line to Vulkan0/CUDA0/Metal, `llama_params_fit_impl` fit plans, `load_tensors` aggregate assignments); every honesty invariant (0-count, CPU, per-index, per-tensor-no-aggregate) still refuses.
+- `internal/updater/ratelimit.go` (new) — the ~147-call api.github.com storm was a poll-driven retry storm with no quota circuit breaker: one cooldown gate at `pageReleasesForAsset` entry (typed non-`errNoAsset` error → Atom feed, max 1 API attempt per window) + a 45 s positive-outcome poll cache in `internal/api/engine_update.go` (error classes keep re-resolving — the check contract demands prompt re-classification; do NOT cache errors).
+- `internal/updater/download_idempotency.go` (new) — the triple b13408 download was the transaction's scratch-delete defeating the downloader cache; reuse now flows through a re-hashed persistent verified-archive ledger + singleflight. The scratch path the transaction consumes is a HARD LINK — do not "simplify" it back to returning the cache file.
+- `internal/netguard` (new package) — THE shared outbound-web client authority: connect-time `Dialer.Control` verdict with IPv4-mapped normalization (Go 1.27 `Control` signature takes a `syscall.RawConn` third param — keep it). `internal/tools/fetch.go` and all four research providers route through it; production passes nil `AllowPrivateHook` (loopback relaxation is test-only, re-evaluated per connect).
+- `internal/research/duckduckgo.go` — browser UA for scraping surfaces, ONE-shot Lite fallback, single-decode `uddg` unwrap (the old double-decode corrupted `%XX` destinations), challenge-vs-empty classification (the `no results` marker guard keeps honest empties in `ErrNoResults` — `TestDuckDuckGoProviderEmptyResults` pins this).
+- `internal/tools/fetch.go` — UNTRUSTED fences (source + fetchedAt) wrap every body; nav/footer/aside stripped; latin-family charsets decode stdlib-only (`golang.org/x/text` was deliberately NOT added — the stdlib-only rule beats charset completeness).
+
+**Verification truth (local linux/amd64, go1.27.5):** gofmt clean, vet 0, fast core + contracts green, catalog regenerated+staged (1021 entries / 110 subsystems), `-race` green on every touched package, full headless 82 packages 0 FAIL, cross-compiles green (windows/amd64, darwin/amd64, darwin/arm64, android/arm64 CGO_ENABLED=0). RED naming: no hosted evidence exists for this tree (push not authorized).
+
+**NOT done this run (the work order's Stage 2/3 scope — carried, do not assume):** online AI provider integrations (`/api/providers` surface, OpenAI/Anthropic/Gemini clients), MCP-style custom tool studio backend routes, the declarative options schema + strict validation, and the entire Stage-3 UI overhaul (AI Studio chat, typography/layout tokens, Options controls, Tool Studio view). None of it was started — zero half-finished UI/backend slices. Stage 1 is the completed vertical slice.
+
+**NEXT-RUN START HERE:** (1) reconcile this tree (`git status`/`git diff` on the branch; the new files are STAGED but uncommitted); (2) operator push decision for hosted evidence (until then every run stays RED); (3) then Stage 2 in dependency order: options schema (`internal/config/options_schema.go` + `GET /api/options/schema` + strict PUT validation) → online providers (dedicated files in `internal/llm` + `internal/api/routes_providers.go`, masked keys, `internal/governor` policy on remote calls) → custom tool studio (`internal/tools/custom_store.go` + routes). Stage 3 UI needs the `node internal/webshell/build.mjs` rebuild + chromedp class — budget it on a browser-capable host.
+
+---
+
+## CURRENT HANDOFF (SUPERSEDED 2026-12-18 by the engine/netguard/search handoff handoff below) — 2026-12-17 run-49987943986 gate repairs: catalog coverage root cause, CodeQL integer narrowing, 600-line ratchet removed, llama.go split (this supersedes the handoffs below)
 
 Branch: none (work in an uncommitted tree on a clean clone of main HEAD `b8ecb54` — the operator-pushed pure-Go tooling/harness tree; nothing committed or pushed, no tags). Read this before touching `scripts/gen-filecatalog`, `docs/architecture/FILE_CATALOG.*`, `internal/archtest`, `scripts/ci/codeqlalertreport`, or the `internal/llm` server lifecycle.
 

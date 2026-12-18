@@ -292,35 +292,167 @@ func truncateOut(s string, n int) string {
 // materializes (driver mismatch, rejected --device), llama.cpp still
 // prints "offloaded 0/33 layers to GPU" — accepting that line would
 // "verify" a CPU execution as GPU. The numerator must be > 0.
+//
+// Modern-build vocabulary (b13408-class, the 2026-12-18 Vulkan false
+// rollback): newer llama.cpp builds name the DEVICE rather than the
+// generic "GPU" token — "offloaded 25/25 layers to Vulkan0" — and report
+// the fitted plan ("llama_params_fit_impl: ... n_gpu_layers = 25") and
+// tensor layer assignments ("load_tensors: 25 layers assigned to device
+// Vulkan0"). These are the same non-zero-layer GPU attribution, so a
+// Vulkan/CUDA/Metal device token counts exactly like "gpu" here; a CPU
+// attribution and a 0 count still never verify. Every accepted shape
+// keeps the invariant: a NON-ZERO layer count attributed to a GPU
+// backend/device family.
 func ParseOffloadLine(line string) (string, bool) {
 	lower := strings.ToLower(line)
 
-	if !strings.Contains(lower, "offloaded") {
+	// Pattern 1 — the canonical "offloaded N/M layers to ..." line.
+	if strings.Contains(lower, "offloaded") &&
+		strings.Contains(lower, "layers to") {
+		if offloadedLayers(line) == 0 {
+			return "", false
+		}
+
+		if !mentionsGPUBackend(lower) {
+			return "", false
+		}
+
+		return normalizeOffloadEvidence(line), true
+	}
+
+	// Pattern 2 — the b13408 fit-planner line: the engine's own computed
+	// GPU layer plan for a Vulkan/CUDA/Metal build ("n_gpu_layers = 25").
+	// A zero or absent count is not a plan that offloads anything.
+	if strings.Contains(lower, "llama_params_fit_impl") &&
+		mentionsGPUBackend(lower) {
+		if layersInFitPlan(lower) > 0 {
+			return normalizeOffloadEvidence(line), true
+		}
+
 		return "", false
 	}
 
-	if !strings.Contains(lower, "layers to") {
-		return "", false
+	// Pattern 3 — the b13408 tensor layer-assignment line: an AGGREGATE
+	// non-zero layer count attributed to a GPU device ("load_tensors: 25
+	// layers assigned to device Vulkan0"). A per-tensor line without an
+	// aggregate count proves nothing about offload volume and is never
+	// accepted.
+	if strings.Contains(lower, "load_tensors") &&
+		strings.Contains(lower, "layer") &&
+		mentionsGPUBackend(lower) {
+		if aggregateLayersBeforeWord(lower) > 0 {
+			return normalizeOffloadEvidence(line), true
+		}
 	}
 
-	// Only count GPU offload as GPU evidence (CPU offload lines exist for
-	// hybrid splits — the GPU must appear in the same line).
-	if !strings.Contains(lower, "gpu") {
-		return "", false
+	return "", false
+}
+
+// mentionsGPUBackend reports whether a lowercased engine line attributes
+// the work to a GPU backend: the generic "gpu" token or an explicit
+// accelerator device family modern llama.cpp prints ("vulkan0",
+// "cuda0", "metal", ...). "cuda" and "metal" appear inside device names
+// and backend identifiers only — no English word in llama.cpp log lines
+// collides with them, and a CPU-only line contains none of the four.
+func mentionsGPUBackend(lower string) bool {
+	for _, token := range []string{"gpu", "vulkan", "cuda", "metal"} {
+		if strings.Contains(lower, token) {
+			return true
+		}
 	}
 
-	if offloadedLayers(line) == 0 {
-		return "", false
-	}
+	return false
+}
 
+// normalizeOffloadEvidence trims the line and strips the common log
+// component prefix (e.g. "llm_load_tensors: ") so the evidence text
+// starts at the meaningful token. The original casing is preserved.
+func normalizeOffloadEvidence(line string) string {
 	trimmed := strings.TrimSpace(line)
 
 	// Strip the common prefix (e.g. "llm_load_tensors: ").
-	if idx := strings.Index(trimmed, "offloaded"); idx > 0 {
-		trimmed = trimmed[idx:]
+	if idx := strings.Index(strings.ToLower(trimmed), "offloaded"); idx > 0 {
+		return trimmed[idx:]
 	}
 
-	return trimmed, true
+	return trimmed
+}
+
+// layersInFitPlan extracts a positive integer layer count from a
+// fit-planner line ("n_gpu_layers = 25", "gpu_layers: 25"). 0 when the
+// line names no explicit layer count (no count = no proof).
+func layersInFitPlan(lower string) int {
+	for _, key := range []string{"n_gpu_layers", "gpu_layers", "n-gpu-layers"} {
+		idx := strings.Index(lower, key)
+		if idx < 0 {
+			continue
+		}
+
+		rest := strings.TrimSpace(lower[idx+len(key):])
+		rest = strings.TrimLeft(rest, "=: ")
+
+		if n, ok := leadingInt(rest); ok {
+			return n
+		}
+	}
+
+	return 0
+}
+
+// aggregateLayersBeforeWord extracts a positive integer directly
+// PRECEDING the word "layer" ("25 layers assigned to device Vulkan0").
+// It never matches a per-index mention ("layer 5 ..." — the count there
+// is an index, not a volume). 0 when no such count exists.
+func aggregateLayersBeforeWord(lower string) int {
+	for start := 0; start < len(lower); {
+		idx := strings.Index(lower[start:], "layer")
+		if idx < 0 {
+			return 0
+		}
+
+		idx += start
+
+		// "N layers" — allow the separating space(s) between the count
+		// and the word, then scan back over the decimal digits.
+		end := idx
+		for end > 0 && lower[end-1] == ' ' {
+			end--
+		}
+
+		digitStart := end
+		for digitStart > 0 && lower[digitStart-1] >= '0' && lower[digitStart-1] <= '9' {
+			digitStart--
+		}
+
+		if digitStart < end {
+			if n, err := strconv.Atoi(lower[digitStart:end]); err == nil && n > 0 {
+				return n
+			}
+		}
+
+		start = idx + len("layer")
+	}
+
+	return 0
+}
+
+// leadingInt parses a non-negative decimal integer at the start of s.
+func leadingInt(s string) (int, bool) {
+	end := 0
+	for end < len(s) && s[end] >= '0' && s[end] <= '9' {
+		end++
+	}
+
+	if end == 0 {
+		return 0, false
+	}
+
+	n, err := strconv.Atoi(s[:end])
+	if err != nil || n < 0 {
+		return 0, false
+	}
+
+	return n, true
 }
 
 // offloadedLayers extracts the offloaded-layer count from an

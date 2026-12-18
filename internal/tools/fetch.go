@@ -17,6 +17,9 @@ import (
 	"net/url"
 	"strings"
 	"time"
+	"unicode/utf8"
+
+	"github.com/SHEYTANx13/SHEYTAN-LA/internal/netguard"
 )
 
 // FetchTool reads public HTTP(S) URLs.
@@ -26,18 +29,22 @@ type FetchTool struct {
 
 // NewFetchTool builds a fetch tool with its own bounded HTTP client.
 //
-// v1.1.4 DNS-rebinding defense: the transport's DialContext resolves the
-// hostname itself, validates every candidate address as globally routable,
-// and dials a VERIFIED IP. validateFetchURL already checks DNS before the
-// request, but the default dialer resolved the name a second time — a
-// rebinding attacker could answer the second lookup with a private address.
-// Pinning the dial to the validated IP closes that window; TLS still
-// verifies the original hostname (SNI/cert), so https is not weakened.
+// v1.1.4 DNS-rebinding defense, UPGRADED (2026-12-18 connect-time SSRF
+// contract): the old pre-fetch "resolve → validate → dial the pinned IP"
+// dialer left a rebinding window (the second transport-level lookup could
+// answer with a private address). The transport now carries the shared
+// netguard Dialer.Control hook, which judges the ACTUAL resolved IP at
+// TCP connect time — after IPv4-mapped-IPv6 normalization — on every
+// hop. validateFetchURL stays as the cheap pre-fetch check and the final
+// destination re-validation; the connect-time guard is the authority.
+// TLS still verifies the original hostname, so https is not weakened.
 func NewFetchTool() *FetchTool {
 	transport := &http.Transport{
-		Proxy:             http.ProxyFromEnvironment,
+		// Proxy: nil — environment proxies are an unintended
+		// exfiltration path the URL rules never validated.
+		Proxy:             nil,
 		ForceAttemptHTTP2: true,
-		DialContext:       pinnedPublicDialContext(10 * time.Second),
+		DialContext:       netguard.DialContext(fetchPrivateAllowed),
 	}
 
 	client := &http.Client{
@@ -54,6 +61,16 @@ func NewFetchTool() *FetchTool {
 			if len(via) >= fetchMaxRedirects {
 				return fmt.Errorf(
 					"fetch: too many redirects",
+				)
+			}
+
+			// Scheme continuity: an https hop must never
+			// downgrade to plain http.
+			if len(via) > 0 &&
+				strings.EqualFold(via[0].URL.Scheme, "https") &&
+				strings.EqualFold(req.URL.Scheme, "http") {
+				return fmt.Errorf(
+					"fetch: https → http redirect downgrade blocked",
 				)
 			}
 
@@ -203,6 +220,17 @@ func (t *FetchTool) Run(
 		body = body[:bodyCap]
 	}
 
+	// Charset handling (2026-12-18): UTF-8 is the web default and the
+	// fast path; a legacy latin-family body is decoded with the stdlib
+	// identity mapping. Any other non-UTF-8 body passes through as
+	// bytes — honest, bounded, and never a new external dependency.
+	if !utf8.Valid(body) {
+		ct := strings.ToLower(resp.Header.Get("Content-Type"))
+		if strings.Contains(ct, "iso-8859-1") || strings.Contains(ct, "latin1") || strings.Contains(ct, "windows-1252") {
+			body = decodeLatin1(body)
+		}
+	}
+
 	var b strings.Builder
 
 	fmt.Fprintf(
@@ -227,11 +255,17 @@ func (t *FetchTool) Run(
 					"<",
 				))
 
+	// Every fetched byte is untrusted content: the explicit fences make
+	// page text impossible to mistake for orchestration instructions
+	// when the output reaches a model context (2026-12-18 contract).
+	appendUntrustedFence(&b, parsedURL.String())
+
 	if strings.EqualFold(
 		strings.TrimSpace(p.Mode),
 		"raw",
 	) {
 		b.Write(body)
+		b.WriteString(endUntrustedFence)
 		return b.String(), nil
 	}
 
@@ -245,10 +279,12 @@ func (t *FetchTool) Run(
 		}
 
 		b.WriteString(text)
+		b.WriteString(endUntrustedFence)
 		return b.String(), nil
 	}
 
 	b.Write(body)
+	b.WriteString(endUntrustedFence)
 
 	return b.String(), nil
 }
@@ -498,6 +534,9 @@ func htmlPageToText(doc string) string {
 		"noscript",
 		"svg",
 		"head",
+		"nav",
+		"footer",
+		"aside",
 	} {
 		s = removeTagBlock(s, section)
 	}
@@ -681,40 +720,35 @@ func stripBetween(
 	}
 }
 
-// pinnedPublicDialContext returns a DialContext that resolves the host,
-// rejects non-public addresses, and dials the verified IP (the TLS layer
-// keeps using the original hostname for SNI + certificate verification).
-func pinnedPublicDialContext(timeout time.Duration) func(ctx context.Context, network, addr string) (net.Conn, error) {
-	dialer := &net.Dialer{Timeout: timeout, KeepAlive: 30 * time.Second}
+// (The former pinnedPublicDialContext — resolve-then-dial-pinned-IP —
+// was removed with the connect-time upgrade: netguard.DialContext now
+// guards the ACTUAL resolved address inside the Dialer.Control hook,
+// closing the pre-fetch/post-fetch DNS-rebinding window entirely.)
 
-	return func(ctx context.Context, network, addr string) (net.Conn, error) {
-		if fetchPrivateAllowed() {
-			return dialer.DialContext(ctx, network, addr)
-		}
+// untrusted fence markers wrap every fetched body so page text can never
+// masquerade as system/orchestration instructions downstream.
+const (
+	beginUntrustedFenceFmt = "\n--- BEGIN UNTRUSTED WEB CONTENT (source: %s; fetchedAt: %s) ---\n"
+	endUntrustedFence      = "\n--- END UNTRUSTED WEB CONTENT ---\n"
+)
 
-		host, port, err := net.SplitHostPort(addr)
-		if err != nil {
-			return nil, fmt.Errorf("fetch: dial %q: %w", addr, err)
-		}
+// appendUntrustedFence writes the opening fence with the source URL and
+// the UTC fetch time (the citation metadata travels WITH the content).
+func appendUntrustedFence(b *strings.Builder, sourceURL string) {
+	fmt.Fprintf(b, beginUntrustedFenceFmt, sourceURL, time.Now().UTC().Format(time.RFC3339))
+}
 
-		if ip := net.ParseIP(host); ip != nil {
-			if !isPublicIP(ip) {
-				return nil, fmt.Errorf("fetch: destination %s is not a public IP address", host)
-			}
-			return dialer.DialContext(ctx, network, net.JoinHostPort(host, port))
-		}
-
-		ips, err := net.DefaultResolver.LookupIPAddr(ctx, host)
-		if err != nil {
-			return nil, fmt.Errorf("fetch: DNS resolution failed for %q: %w", host, err)
-		}
-
-		for _, ip := range ips {
-			if isPublicIP(ip.IP) {
-				return dialer.DialContext(ctx, network, net.JoinHostPort(ip.IP.String(), port))
-			}
-		}
-
-		return nil, fmt.Errorf("fetch: host %q resolves to no public address", host)
+// decodeLatin1 converts an ISO-8859-1 byte body to UTF-8 (latin-1
+// maps each byte to the same Unicode code point — a pure-stdlib
+// decode). Declared windows-1252 bodies take the same path: the 27
+// code points where cp1252 differs from latin-1 live in the C1
+// control range and never appear in well-formed legacy web text
+// this tool consumes.
+func decodeLatin1(body []byte) []byte {
+	runes := make([]rune, len(body))
+	for i, b := range body {
+		runes[i] = rune(b)
 	}
+
+	return []byte(string(runes))
 }

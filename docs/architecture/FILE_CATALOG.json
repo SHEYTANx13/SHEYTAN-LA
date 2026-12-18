@@ -1680,6 +1680,16 @@
     "status": "active"
   },
   {
+    "path": "internal/api/engine_update_pollcache_test.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Tests for internal/api (deterministic, table-driven where applicable)",
+    "layer": "domain",
+    "subsystem": "internal/api",
+    "testOnly": true,
+    "status": "test"
+  },
+  {
     "path": "internal/api/engine_update_test.go",
     "type": "go",
     "language": "Go",
@@ -4361,6 +4371,16 @@
     "status": "test"
   },
   {
+    "path": "internal/llm/devices_offload_modernbuilds_test.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Tests for internal/llm (deterministic, table-driven where applicable)",
+    "layer": "domain",
+    "subsystem": "internal/llm",
+    "testOnly": true,
+    "status": "test"
+  },
+  {
     "path": "internal/llm/devices_test.go",
     "type": "go",
     "language": "Go",
@@ -5858,6 +5878,25 @@
     "status": "test"
   },
   {
+    "path": "internal/netguard/netguard.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Implementation file in internal/netguard (package role not curated — needs review)",
+    "layer": "domain",
+    "subsystem": "internal/netguard",
+    "status": "needs review"
+  },
+  {
+    "path": "internal/netguard/netguard_test.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Tests for internal/netguard (deterministic, table-driven where applicable)",
+    "layer": "domain",
+    "subsystem": "internal/netguard",
+    "testOnly": true,
+    "status": "test"
+  },
+  {
     "path": "internal/perf/perf.go",
     "type": "go",
     "language": "Go",
@@ -6751,6 +6790,16 @@
     "layer": "domain",
     "subsystem": "internal/research",
     "status": "active"
+  },
+  {
+    "path": "internal/research/duckduckgo_hardening_test.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Tests for internal/research (deterministic, table-driven where applicable)",
+    "layer": "domain",
+    "subsystem": "internal/research",
+    "testOnly": true,
+    "status": "test"
   },
   {
     "path": "internal/research/github.go",
@@ -7970,6 +8019,25 @@
     "status": "test"
   },
   {
+    "path": "internal/updater/download_idempotency.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Implementation file in internal/updater — Application/engine updater: staged updates, integrity verification, rollback",
+    "layer": "domain",
+    "subsystem": "internal/updater",
+    "status": "active"
+  },
+  {
+    "path": "internal/updater/download_idempotency_test.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Tests for internal/updater (deterministic, table-driven where applicable)",
+    "layer": "domain",
+    "subsystem": "internal/updater",
+    "testOnly": true,
+    "status": "test"
+  },
+  {
     "path": "internal/updater/effective_tag_test.go",
     "type": "go",
     "language": "Go",
@@ -8020,6 +8088,25 @@
   },
   {
     "path": "internal/updater/path_injection_test.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Tests for internal/updater (deterministic, table-driven where applicable)",
+    "layer": "domain",
+    "subsystem": "internal/updater",
+    "testOnly": true,
+    "status": "test"
+  },
+  {
+    "path": "internal/updater/ratelimit.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Implementation file in internal/updater — Application/engine updater: staged updates, integrity verification, rollback",
+    "layer": "domain",
+    "subsystem": "internal/updater",
+    "status": "active"
+  },
+  {
+    "path": "internal/updater/ratelimit_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/updater (deterministic, table-driven where applicable)",
@@ -8088,6 +8175,16 @@
   },
   {
     "path": "internal/updater/staged_identity_test.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Tests for internal/updater (deterministic, table-driven where applicable)",
+    "layer": "domain",
+    "subsystem": "internal/updater",
+    "testOnly": true,
+    "status": "test"
+  },
+  {
+    "path": "internal/updater/testutil_counting_archive_test.go",
     "type": "go",
     "language": "Go",
     "purpose": "Tests for internal/updater (deterministic, table-driven where applicable)",

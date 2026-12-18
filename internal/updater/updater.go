@@ -349,6 +349,15 @@ func latestTagFromAPI(ctx context.Context) (string, error) {
 // LatestTag and the v1.6.2 variant-aware resolver — no second lister,
 // no divergent rules.
 func pageReleasesForAsset(ctx context.Context, want func(tag string) string) (string, error) {
+	// Rate-limit circuit breaker (Bug B, 2026-12-18): an armed cooldown
+	// window returns the typed error BEFORE any network call — at most
+	// ONE api.github.com attempt per window. The typed error is not
+	// errNoAsset, so every caller falls through to the Atom feed in one
+	// call instead of retrying the exhausted quota.
+	if err := checkGitHubRateLimit(time.Now()); err != nil {
+		return "", err
+	}
+
 	urls := []string{
 		"https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=30",
 		"https://api.github.com/repos/ggerganov/llama.cpp/releases?per_page=30",
@@ -412,6 +421,11 @@ const ghErrorBodyLimit = 8 << 10
 // a decode accident. Pure on resp — the caller closes the body.
 func parseReleaseListResponse(resp *http.Response, u string) ([]ghRelease, error) {
 	if resp.StatusCode != http.StatusOK {
+		// Bug B: a quota response (403/429, or an explicit zero remaining
+		// quota) arms the in-memory cooldown so the NEXT caller skips
+		// api.github.com entirely instead of retrying into the storm.
+		observeGitHubRateLimitResponse(resp, time.Now())
+
 		raw, _ := io.ReadAll(io.LimitReader(resp.Body, ghErrorBodyLimit))
 		var eb ghAPIErrorBody
 		_ = json.Unmarshal(raw, &eb)

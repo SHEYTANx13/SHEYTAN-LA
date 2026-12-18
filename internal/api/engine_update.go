@@ -80,6 +80,14 @@ type engineUpdateCheck struct {
 
 func engineUpdateNowUTC() string { return time.Now().UTC().Format(time.RFC3339) }
 
+// engineCheckCacheTTL bounds how long the poll surfaces reuse one stored
+// check outcome (Bug B, 2026-12-18: the operator's app.log recorded ~147
+// api.github.com attempts at ~1.5s intervals from a polling check
+// surface after GitHub answered 403). The updater additionally arms its
+// own rate-limit cooldown; this TTL is the second, independent layer —
+// one live resolution per window at most, cache-served in between.
+const engineCheckCacheTTL = 45 * time.Second
+
 // handleEngineUpdateCheck serves GET /api/engine/update/check — a live,
 // read-only check against the official release source. Never mutates
 // engine state, never downloads.
@@ -157,11 +165,33 @@ func (s *Server) liveEngineUpdateCheck(ctx context.Context) engineUpdateCheck {
 		return st
 	}
 
+	// Bug B poll cache — SECOND independent layer above the updater's
+	// rate-limit cooldown: a stable POSITIVE outcome (current /
+	// update-available) younger than the TTL is served from the stored
+	// resolution, so a UI polling every ~1.5s produces ONE live
+	// resolution per engineCheckCacheTTL instead of one per poll.
+	//
+	// Error-class outcomes (error / no-asset / offline) deliberately
+	// re-resolve on every poll: the check contract requires prompt
+	// re-classification when the release source recovers or changes
+	// (TestEngineUpdateCheckNoAssetOnlyAfterReachableList), and the
+	// storm protection for a rate-limited source lives in the updater's
+	// cooldown gate (max ONE api.github.com attempt per window, then the
+	// Atom feed) — not in serving stale errors here.
+	if cached, ok := s.lastEngineUpdateCheck.Load().(engineUpdateCheck); ok {
+		if cached.Status == "current" || cached.Status == "update-available" {
+			if at := s.lastEngineCheckAt.Load(); at > 0 && time.Since(time.Unix(at, 0)) < engineCheckCacheTTL {
+				return cached
+			}
+		}
+	}
+
 	if netcheck.IsOffline() {
 		st.Status = "offline"
 		st.Message = "offline — the engine update check was skipped (no network)"
 		st.CheckedAt = engineUpdateNowUTC()
 		s.lastEngineUpdateCheck.Store(st)
+		s.lastEngineCheckAt.Store(time.Now().Unix())
 		return st
 	}
 
@@ -198,6 +228,7 @@ func (s *Server) liveEngineUpdateCheck(ctx context.Context) engineUpdateCheck {
 	}
 	st.CheckedAt = engineUpdateNowUTC()
 	s.lastEngineUpdateCheck.Store(st)
+	s.lastEngineCheckAt.Store(time.Now().Unix())
 	return st
 }
 
@@ -294,6 +325,7 @@ func (s *Server) handleEngineUpdate(w http.ResponseWriter, r *http.Request) {
 			CheckedAt:        engineUpdateNowUTC(),
 		}
 		s.lastEngineUpdateCheck.Store(st)
+		s.lastEngineCheckAt.Store(time.Now().Unix())
 		writeJSON(w, st)
 		return
 	}
@@ -360,6 +392,7 @@ func (s *Server) handleEngineUpdate(w http.ResponseWriter, r *http.Request) {
 			st.Message = outcome
 		}
 		s.lastEngineUpdateCheck.Store(st)
+		s.lastEngineCheckAt.Store(time.Now().Unix())
 	}()
 
 	writeJSON(w, engineUpdateCheck{

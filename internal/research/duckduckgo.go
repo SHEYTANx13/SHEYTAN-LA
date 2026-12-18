@@ -11,12 +11,23 @@ import (
 	"strings"
 	"time"
 
+	"github.com/SHEYTANx13/SHEYTAN-LA/internal/netguard"
+
 	"golang.org/x/net/html"
 )
 
 const (
 	defaultDuckDuckGoURL   = "https://html.duckduckgo.com"
+	defaultDuckDuckGoLite  = "https://lite.duckduckgo.com"
 	maxDuckDuckGoBodyBytes = 4 << 20
+
+	// duckDuckGoBrowserUserAgent is the clean browser-compatible identity
+	// the HTML/Lite search surfaces require (2026-12-18 search hardening:
+	// the product UA "SHEYTAN-Local-Agent/…" is served anti-bot challenge
+	// pages by the HTML endpoint far more often than a browser identity).
+	// Only DuckDuckGo scraping uses this — API-backed providers keep
+	// DefaultUserAgent().
+	duckDuckGoBrowserUserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 )
 
 // DuckDuckGoProvider researches the public web through DuckDuckGo's
@@ -34,9 +45,11 @@ func NewDuckDuckGoProvider(
 	baseURL string,
 ) *DuckDuckGoProvider {
 	if client == nil {
-		client = &http.Client{
-			Timeout: 20 * time.Second,
-		}
+		// The shared SSRF-hardened client (internal/netguard): the
+		// connect-time Dialer.Control guard judges the ACTUAL resolved IP
+		// on every hop, environment proxies are disabled, and redirects
+		// stay bounded and scheme-continuous.
+		client = netguard.NewClient(netguard.Policy{HTTPTimeout: 20 * time.Second})
 	}
 
 	baseURL = strings.TrimRight(
@@ -115,7 +128,7 @@ func (p *DuckDuckGoProvider) Search(
 
 	request.Header.Set(
 		"User-Agent",
-		DefaultUserAgent(),
+		duckDuckGoBrowserUserAgent,
 	)
 
 	response, err := p.Client.Do(request)
@@ -134,10 +147,19 @@ func (p *DuckDuckGoProvider) Search(
 	defer response.Body.Close()
 
 	if response.StatusCode != http.StatusOK {
+		// Structured diagnostics instead of a bare status number: the
+		// blocked classes name the actionable fallback (no retry loop
+		// is ever attempted against a 403/429 — the caller sees the
+		// exact class immediately).
+		class := fmt.Sprintf("HTTP %d", response.StatusCode)
+		if response.StatusCode == http.StatusForbidden || response.StatusCode == http.StatusTooManyRequests {
+			class = fmt.Sprintf("HTTP %d (blocked by the anti-bot layer — rate limit or challenge; never retried)", response.StatusCode)
+		}
+
 		return SearchResponse{}, fmt.Errorf(
-			"%w: DuckDuckGo returned HTTP %d",
+			"%w: DuckDuckGo search unavailable (%s) — configure a SearXNG/Brave/Tavily search provider in Settings → Online Integrations as a fallback backend",
 			ErrProviderUnavailable,
-			response.StatusCode,
+			class,
 		)
 	}
 
@@ -163,13 +185,37 @@ func (p *DuckDuckGoProvider) Search(
 		)
 	}
 
-	items, err := parseDuckDuckGoHTML(body)
+	items, err := parseDuckDuckGoResults(body)
 	if err != nil {
 		return SearchResponse{}, fmt.Errorf(
 			"%w: parse DuckDuckGo response: %v",
 			ErrProviderUnavailable,
 			err,
 		)
+	}
+
+	if len(items) == 0 {
+		// The HTML endpoint answered but yielded nothing: fall back to
+		// the Lite surface ONCE before any diagnosis (bounded — never
+		// a retry loop).
+		items, err = p.searchLite(ctx, req.Query)
+		if err != nil {
+			return SearchResponse{}, err
+		}
+	}
+
+	if len(items) == 0 {
+		// A 200 page that parses to nothing is either a genuine empty
+		// result page (honest ErrNoResults below) or an anti-bot
+		// challenge — the heuristic keeps those two classes apart so a
+		// blocked search is never misread as "no results found".
+		if isDuckDuckGoChallengePage(body) {
+			return SearchResponse{}, fmt.Errorf(
+				"%w: DuckDuckGo answered HTTP 200 with an anti-bot challenge page (%d bytes, no parseable results) — configure a SearXNG/Brave/Tavily search provider in Settings → Online Integrations as a fallback backend",
+				ErrProviderUnavailable,
+				len(body),
+			)
+		}
 	}
 
 	results := make(
@@ -399,45 +445,40 @@ func normalizeDuckDuckGoURL(
 		return ""
 	}
 
-	parsed, err := url.Parse(
-		rawURL,
-	)
+	// Protocol-relative redirect wrappers ("//duckduckgo.com/l/?uddg=…")
+	// are resolved against https BEFORE the unwrap so the tracking hop
+	// is stripped in the same pass.
+	if strings.HasPrefix(rawURL, "//") {
+		rawURL = "https:" + rawURL
+	}
+
+	parsed, err := url.Parse(rawURL)
 	if err != nil {
 		return ""
 	}
 
-	if parsed.Scheme != "" &&
-		parsed.Host != "" {
-		if strings.EqualFold(
-			parsed.Host,
-			"duckduckgo.com",
-		) {
-			target := strings.TrimSpace(
-				parsed.Query().Get("uddg"),
-			)
+	if parsed.Scheme == "" || parsed.Host == "" {
+		return ""
+	}
 
-			if target != "" {
-				if decoded, err := url.QueryUnescape(
-					target,
-				); err == nil {
-					rawURL = decoded
-				}
-			}
+	// Tracking-redirect unwrap: uddg= carries the URL-encoded
+	// DESTINATION. Query().Get returns the value decoded exactly once —
+	// decoding it a second time (the pre-2026-12-18 behavior) corrupted
+	// destinations whose own path carried %XX sequences. The wrapper
+	// hop is dropped, the clean destination returned.
+	host := strings.ToLower(parsed.Host)
+	if host == "duckduckgo.com" ||
+		host == "www.duckduckgo.com" ||
+		host == "duck.co" ||
+		host == "html.duckduckgo.com" ||
+		host == "lite.duckduckgo.com" {
+		target := strings.TrimSpace(parsed.Query().Get("uddg"))
+		if target != "" {
+			return target
 		}
-
-		return strings.TrimSpace(
-			rawURL,
-		)
 	}
 
-	if strings.HasPrefix(
-		rawURL,
-		"//",
-	) {
-		return "https:" + rawURL
-	}
-
-	return ""
+	return strings.TrimSpace(rawURL)
 }
 
 func attributeValue(
@@ -570,4 +611,179 @@ func duckDuckGoPositionScore(
 
 	// This is positional relevance, not an engine-provided probability.
 	return score * 0.5
+}
+
+// searchLite runs ONE bounded query against the DuckDuckGo Lite surface
+// (the no-JavaScript fallback layout the HTML endpoint's anti-bot layer
+// does not share). Diagnostics mirror the HTML path; never retried.
+func (p *DuckDuckGoProvider) searchLite(ctx context.Context, query string) ([]duckDuckGoItem, error) {
+	endpoint, err := duckDuckGoLiteEndpoint(p.BaseURL)
+	if err != nil {
+		return nil, fmt.Errorf(
+			"%w: invalid DuckDuckGo Lite endpoint: %v",
+			ErrProviderUnavailable,
+			err,
+		)
+	}
+
+	q := endpoint.Query()
+	q.Set("q", query)
+	q.Set("kl", "wt-wt")
+	endpoint.RawQuery = q.Encode()
+
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint.String(), nil)
+	if err != nil {
+		return nil, fmt.Errorf("create DuckDuckGo Lite request: %w", err)
+	}
+
+	request.Header.Set("Accept", "text/html")
+	request.Header.Set("User-Agent", duckDuckGoBrowserUserAgent)
+
+	response, err := p.Client.Do(request)
+	if err != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		return nil, fmt.Errorf("%w: DuckDuckGo Lite request failed: %v", ErrProviderUnavailable, err)
+	}
+	defer response.Body.Close()
+
+	if response.StatusCode != http.StatusOK {
+		class := fmt.Sprintf("HTTP %d", response.StatusCode)
+		if response.StatusCode == http.StatusForbidden || response.StatusCode == http.StatusTooManyRequests {
+			class = fmt.Sprintf("HTTP %d (blocked by the anti-bot layer — rate limit or challenge; never retried)", response.StatusCode)
+		}
+		return nil, fmt.Errorf("%w: DuckDuckGo Lite unavailable (%s)", ErrProviderUnavailable, class)
+	}
+
+	body, err := io.ReadAll(io.LimitReader(response.Body, maxDuckDuckGoBodyBytes+1))
+	if err != nil {
+		return nil, fmt.Errorf("%w: read DuckDuckGo Lite response: %v", ErrProviderUnavailable, err)
+	}
+	if len(body) > maxDuckDuckGoBodyBytes {
+		return nil, fmt.Errorf("%w: DuckDuckGo Lite response exceeds %d bytes", ErrProviderUnavailable, maxDuckDuckGoBodyBytes)
+	}
+
+	items, err := parseDuckDuckGoLite(body)
+	if err != nil {
+		return nil, fmt.Errorf("%w: parse DuckDuckGo Lite response: %v", ErrProviderUnavailable, err)
+	}
+
+	return items, nil
+}
+
+// duckDuckGoLiteEndpoint derives the Lite search endpoint: official hosts
+// move to lite.duckduckgo.com; operator-configured instances mirror the
+// /lite path on the configured base.
+func duckDuckGoLiteEndpoint(baseURL string) (*url.URL, error) {
+	baseURL = strings.TrimSpace(baseURL)
+	if baseURL == "" {
+		baseURL = defaultDuckDuckGoURL
+	}
+
+	base, err := url.Parse(baseURL)
+	if err != nil {
+		return nil, err
+	}
+
+	if base.Scheme == "" || base.Host == "" {
+		return nil, fmt.Errorf("DuckDuckGo base URL must include scheme and host")
+	}
+
+	host := strings.ToLower(base.Host)
+	if strings.Contains(host, "duckduckgo.com") {
+		base.Host = "lite.duckduckgo.com"
+	}
+
+	base.Path = strings.TrimRight(base.Path, "/") + "/lite"
+	base.RawQuery = ""
+	base.Fragment = ""
+
+	return base, nil
+}
+
+// parseDuckDuckGoResults tries the HTML layout first, then the Lite
+// layout — one bounded pass per surface, no retry loop.
+func parseDuckDuckGoResults(body []byte) ([]duckDuckGoItem, error) {
+	items, err := parseDuckDuckGoHTML(body)
+	if err != nil {
+		return nil, err
+	}
+	if len(items) > 0 {
+		return items, nil
+	}
+
+	return parseDuckDuckGoLite(body)
+}
+
+// parseDuckDuckGoLite walks the Lite layout: anchor.result-link rows are
+// followed by td.result-snippet cells (document order — the snippet
+// attaches to the most recent link without one).
+func parseDuckDuckGoLite(body []byte) ([]duckDuckGoItem, error) {
+	root, err := html.Parse(strings.NewReader(string(body)))
+	if err != nil {
+		return nil, err
+	}
+
+	var items []duckDuckGoItem
+
+	var visit func(*html.Node)
+
+	visit = func(node *html.Node) {
+		if node.Type == html.ElementNode {
+			if node.Data == "a" && hasClass(node, "result-link") {
+				rawURL := normalizeDuckDuckGoURL(attributeValue(node, "href"))
+				title := strings.TrimSpace(nodeText(node))
+				if rawURL != "" && title != "" {
+					items = append(items, duckDuckGoItem{Title: title, URL: rawURL})
+				}
+			}
+
+			if node.Data == "td" && hasClass(node, "result-snippet") && len(items) > 0 {
+				last := len(items) - 1
+				if items[last].Snippet == "" {
+					snippet := compactDuckDuckGoText(nodeText(node), 700)
+					if snippet != "" {
+						items[last].Snippet = snippet
+					}
+				}
+			}
+		}
+
+		for child := node.FirstChild; child != nil; child = child.NextSibling {
+			visit(child)
+		}
+	}
+
+	visit(root)
+
+	return items, nil
+}
+
+// isDuckDuckGoChallengePage reports whether a 200 HTML body is the
+// anti-bot challenge page rather than a genuine empty result page. The
+// explicit "no results" marker keeps honest empty queries in the
+// ErrNoResults class — a blocked search is never misread as "no results".
+func isDuckDuckGoChallengePage(body []byte) bool {
+	lower := strings.ToLower(string(body))
+
+	if strings.Contains(lower, "no results") {
+		return false
+	}
+
+	signals := []string{
+		"anomaly",
+		"captcha",
+		"unusual traffic",
+		"bots use duckduckgo",
+		"verify that you",
+	}
+
+	for _, signal := range signals {
+		if strings.Contains(lower, signal) {
+			return true
+		}
+	}
+
+	return false
 }

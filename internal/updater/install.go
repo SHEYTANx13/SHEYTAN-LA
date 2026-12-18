@@ -1305,6 +1305,24 @@ func downloadEngineArchiveStaged(
 	variant AssetVariant,
 	onProgress func(downloader.Progress),
 ) (string, error) {
+	// Bug C (2026-12-18): the idempotent layer — verified-archive reuse
+	// plus singleflight — wraps the raw transfer. Same tag + variant with
+	// an existing VERIFIED checksum is never downloaded twice in a row.
+	return downloadEngineArchiveStagedIdempotent(
+		ctx, url, tag, binDir, variant, onProgress,
+		downloadEngineArchiveStagedRaw,
+	)
+}
+
+// downloadEngineArchiveStagedRaw is the raw one-shot staged transfer
+// (the pre-idempotency downloadEngineArchiveStaged body, byte-identical
+// behavior for a cold cache).
+func downloadEngineArchiveStagedRaw(
+	ctx context.Context,
+	url, tag, binDir string,
+	variant AssetVariant,
+	onProgress func(downloader.Progress),
+) (string, error) {
 	// v1.11.1 path-injection remediation: the tag names the archive file
 	// and the cache key below — fail closed before either is built.
 	if err := checkEngineTag(tag); err != nil {

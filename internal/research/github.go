@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"github.com/SHEYTANx13/SHEYTAN-LA/internal/netguard"
 	"io"
 	"math"
 	"net/http"
@@ -35,9 +36,11 @@ type GitHubProvider struct {
 // explicit token is supplied by the caller.
 func NewGitHubProvider(client *http.Client, baseURL, token string) *GitHubProvider {
 	if client == nil {
-		client = &http.Client{
-			Timeout: 20 * time.Second,
-		}
+		// The shared SSRF-hardened client (internal/netguard): the
+		// connect-time Dialer.Control guard judges the ACTUAL resolved IP
+		// on every hop, environment proxies are disabled, and redirects
+		// stay bounded and scheme-continuous.
+		client = netguard.NewClient(netguard.Policy{HTTPTimeout: 20 * time.Second})
 	}
 
 	baseURL = strings.TrimSpace(baseURL)
