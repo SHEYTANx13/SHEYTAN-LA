@@ -10,7 +10,23 @@ session; rewrite this note so it stays true.
 
 ---
 
-## CURRENT HANDOFF — 2026-12-17 pure-Go build/CI migration + 2026 harness layer (this supersedes the handoffs below)
+## CURRENT HANDOFF — 2026-12-17 run-49987943986 gate repairs: catalog coverage root cause, CodeQL integer narrowing, 600-line ratchet removed, llama.go split (this supersedes the handoffs below)
+
+Branch: none (work in an uncommitted tree on a clean clone of main HEAD `b8ecb54` — the operator-pushed pure-Go tooling/harness tree; nothing committed or pushed, no tags). Read this before touching `scripts/gen-filecatalog`, `docs/architecture/FILE_CATALOG.*`, `internal/archtest`, `scripts/ci/codeqlalertreport`, or the `internal/llm` server lifecycle.
+
+**Catalog coverage — the actual root cause of run 49987943986's five-lane `TestFileCatalogCoversEveryTrackedFile` failure:** the generator enumerated `git ls-files --cached --others --exclude-standard`, so on a developer host untracked machine-local artifacts enter the checked-in catalog. The prior run's regeneration catalogued two compiled tool binaries (`codeqlalertreport`, `gen-testfixtures`) and a leftover scratch `Taskfile.yml` that were never committed — three ghost rows on CI — while the tracked `.github/Taskfile.yml` (moved after that regeneration) was missing. `scripts/gen-filecatalog` now enumerates the TRACKED universe only (`git ls-files --cached`) — exactly what a hosted CI checkout contains — so ghost rows are structurally impossible. The coverage contract keeps its stricter developer-host universe: a brand-new file still fails the contract until it is STAGED (`git add`) and the catalog regenerated — stage + regenerate are one operation now.
+
+**CodeQL integer-conversion alert (`scripts/ci/codeqlalertreport/main.go`, `jsonInt`):** the int64 parse result was narrowed to `int` unguarded (silent wrap on 32-bit hosts). Now guarded by explicit CONSTANT bounds (`math.MinInt`/`math.MaxInt`): behavior identical on 64-bit, fail-closed on 32-bit. Pinned by `TestJsonIntConstantBoundNarrowing` (negative/zero/max-bound/overflow/float-truncation/garbage). Sibling CLI tools audited — no other narrowing-into-smaller-type sites exist.
+
+**The 600-line file-size ratchet is REMOVED** (work order): `TestFileSizeRatchet`, the `legacyLargeFiles` exact-count allowlist and every doc reference (root AGENTS.md, ARCHITECTURE §10, CONTENT-INTEGRITY §7, internal/webshell/AGENTS.md) are gone; file-size discipline is advisory. The kept `internal/archtest` gates (domain→UI, retired stacks, zero-Python) now walk `filepath.ToSlash` paths — separator-invariant on all five CI platforms (before, the domain-package classification silently matched nothing on Windows).
+
+**llama.go split (the top unfinished item, DONE):** `internal/llm/llama.go` (4553) → 8 cohesive same-package files with ZERO API changes: llama.go (core type/events/state/admission, 535), llama_launch.go (binary acquisition + Start/startLocked, 807), llama_vision.go (105), llama_probe.go (health/args/launch-verify/exit-explain, 1063), llama_gpu.go (239), llama_testhooks.go (62), llama_lifecycle.go (198), llama_engineupdate.go (staged engine updates/variants, 860), llama_state.go (state/episodes/watchdog/download/model-resolve, 808). Pure declaration moves; package unit tests + `-race` green after the split.
+
+**Still open:** hosted five-lane CI + CodeQL on THIS exact tree — BLOCKED without the operator push (RED naming without it); the Windows UCRT64 CGO lane, macOS lanes, live chromedp automation, desktop WebView runtime (environment classes, NOT_RUN); remaining NEXT items: same-package splits of internal/api/server.go (4373) and internal/agent/orchestrator.go (3792), the webshell UI chunking (needs a browser/TS environment), the hosted proof of the pure-Go CI tools.
+
+---
+
+## CURRENT HANDOFF (SUPERSEDED 2026-12-17 by the run-49987943986 gate-repair handoff above) — 2026-12-17 pure-Go build/CI migration + 2026 harness layer
 
 Branch: none (work in an uncommitted tree on a clean clone of main HEAD `5a10a15` — the operator-pushed deps/gates tree; nothing committed or pushed, no tags). Read this before touching `.github/workflows/`, `scripts/`, the native-engine fixtures, or any build/CI/catalog/diagnostic tooling.
 

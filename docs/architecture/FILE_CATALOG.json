@@ -18,6 +18,15 @@
     "status": "active"
   },
   {
+    "path": ".github/Taskfile.yml",
+    "type": "config",
+    "language": "YAML",
+    "purpose": "Repository file — Taskfile.yml",
+    "layer": "ci",
+    "subsystem": ".github",
+    "status": "active"
+  },
+  {
     "path": ".github/actionlint.yaml",
     "type": "config",
     "language": "YAML",
@@ -185,15 +194,6 @@
     "type": "other",
     "language": "",
     "purpose": "Release signature manifest",
-    "layer": "root",
-    "subsystem": ".",
-    "status": "active"
-  },
-  {
-    "path": "Taskfile.yml",
-    "type": "config",
-    "language": "YAML",
-    "purpose": "Repository file — Taskfile.yml",
     "layer": "root",
     "subsystem": ".",
     "status": "active"
@@ -519,15 +519,6 @@
     "subsystem": "cmd",
     "testOnly": true,
     "status": "test"
-  },
-  {
-    "path": "codeqlalertreport",
-    "type": "other",
-    "language": "",
-    "purpose": "Repository file — codeqlalertreport",
-    "layer": "root",
-    "subsystem": ".",
-    "status": "active"
   },
   {
     "path": "docs/3dstudio.md",
@@ -946,17 +937,6 @@
     "subsystem": "experiments/wails-webview",
     "testOnly": true,
     "status": "test"
-  },
-  {
-    "path": "gen-testfixtures",
-    "type": "other",
-    "language": "",
-    "purpose": "Repository file — gen-testfixtures",
-    "layer": "root",
-    "subsystem": ".",
-    "generated": true,
-    "fixture": true,
-    "status": "generated"
   },
   {
     "path": "go.mod",
@@ -4615,6 +4595,60 @@
     "status": "active"
   },
   {
+    "path": "internal/llm/llama_engineupdate.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Implementation file in internal/llm — Provider-neutral LLM client: completion, streaming and provider contracts",
+    "layer": "domain",
+    "subsystem": "internal/llm",
+    "status": "active"
+  },
+  {
+    "path": "internal/llm/llama_gpu.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Implementation file in internal/llm — Provider-neutral LLM client: completion, streaming and provider contracts",
+    "layer": "domain",
+    "subsystem": "internal/llm",
+    "status": "active"
+  },
+  {
+    "path": "internal/llm/llama_launch.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Implementation file in internal/llm — Provider-neutral LLM client: completion, streaming and provider contracts",
+    "layer": "domain",
+    "subsystem": "internal/llm",
+    "status": "active"
+  },
+  {
+    "path": "internal/llm/llama_lifecycle.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Implementation file in internal/llm — Provider-neutral LLM client: completion, streaming and provider contracts",
+    "layer": "domain",
+    "subsystem": "internal/llm",
+    "status": "active"
+  },
+  {
+    "path": "internal/llm/llama_probe.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Implementation file in internal/llm — Provider-neutral LLM client: completion, streaming and provider contracts",
+    "layer": "domain",
+    "subsystem": "internal/llm",
+    "status": "active"
+  },
+  {
+    "path": "internal/llm/llama_state.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Implementation file in internal/llm — Provider-neutral LLM client: completion, streaming and provider contracts",
+    "layer": "domain",
+    "subsystem": "internal/llm",
+    "status": "active"
+  },
+  {
     "path": "internal/llm/llama_test.go",
     "type": "go",
     "language": "Go",
@@ -4623,6 +4657,24 @@
     "subsystem": "internal/llm",
     "testOnly": true,
     "status": "test"
+  },
+  {
+    "path": "internal/llm/llama_testhooks.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Implementation file in internal/llm — Provider-neutral LLM client: completion, streaming and provider contracts",
+    "layer": "domain",
+    "subsystem": "internal/llm",
+    "status": "test"
+  },
+  {
+    "path": "internal/llm/llama_vision.go",
+    "type": "go",
+    "language": "Go",
+    "purpose": "Implementation file in internal/llm — Provider-neutral LLM client: completion, streaming and provider contracts",
+    "layer": "domain",
+    "subsystem": "internal/llm",
+    "status": "active"
   },
   {
     "path": "internal/llm/llamabackend.go",

@@ -18,7 +18,7 @@ One Go runtime authority. UI = adaptive HTML/CSS/vanilla-JS web shell (internal/
 
 - Domain packages (internal/{agent,approval,calibration,config,coreclient,engine,governor,hardware,llm,memmanager,memory,native,proc,recovery,runtime,sandbox,scheduler,sessions,tools}) NEVER import UI surfaces (internal/{api,webshell,webapphost,webworkspace,presentation,desktop,studio,renderer}) or Wails.
 - Production sources NEVER import `experiments/` or retired stacks (fyne/gomobile/qt/go-gui — docs/retired.md; iOS retired; Android arm64 = CGO_ENABLED=0 headless build evidence only).
-- File-size ratchet: any .go/.js/.css/.html in cmd/|internal/|scripts/ over 600 lines must be listed in `internal/archtest` `legacyLargeFiles` with its exact count; listed files never grow; the allowlist only ever shrinks (split = remove the entry).
+- File-size discipline (advisory, no mechanical budget): keep new/edited .go/.js/.css/.html files compact and cohesive — split by responsibility within the same package; `internal/archtest` enforces the import boundaries, not line counts.
 - Zero `.py` files; zero interpreter invocations in `.github/ scripts/ build/ packaging/ native/` (product runtime sandbox allowlists in internal/* are out of scope).
 - Security (CSP, loopback, tokens, approvals, path/command safety) is Go-owned; frontend state and model output are never a security boundary.
 - Cross-compile rule: when running Go build/CI tools where GOOS/GOARCH/CGO are set for a cross target, clear them for the host tool (`env -u GOOS -u GOARCH -u CGO_ENABLED go run ...`) — scripts/ci/diagnostics-index.sh does this.

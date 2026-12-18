@@ -57,16 +57,21 @@ func TestFileCatalogCoversEveryTrackedFile(t *testing.T) {
 	// `git ls-files` would list only that subtree — the exact
 	// cwd-scoping defect this contract would otherwise miss).
 	//
-	// Run 44205355718 repair (master work order §0.2 root cause A):
-	// the universe matches scripts/gen-filecatalog exactly, so a
-	// brand-new file that was never staged is still required to be
-	// cataloged — a forgotten `git add` before regenerating can no
-	// longer drift the checked-in catalog away from what CI sees.
-	// In a hosted CI checkout the tree is clean, so this universe is
-	// byte-identical to plain `git ls-files`; the assertion below is
-	// therefore still exactly "the generated catalog matches git
-	// ls-files" there — no weaker, and stricter on developer hosts.
-	// `-z` keeps every path verbatim (no core.quotePath escaping).
+	// The GENERATOR (scripts/gen-filecatalog) enumerates the tracked
+	// universe only (`git ls-files --cached`) — exactly what a
+	// hosted CI checkout contains. Run 49987943986 proved why the
+	// generator must not catalogue untracked machine-local
+	// artifacts: its prior regeneration captured two compiled tool
+	// binaries and a leftover scratch Taskfile.yml as entries, and
+	// all three became ghost rows on CI while the tracked
+	// .github/Taskfile.yml (moved after that regeneration) was
+	// missing. This contract deliberately keeps the stricter
+	// developer-host universe, so a brand-new file still fails HERE
+	// until it is staged (`git add`) and the catalog regenerated —
+	// the run-44205355718 repair's intent survives, while a
+	// checked-in catalog can never reference a file git does not
+	// track. `-z` keeps every path verbatim (no core.quotePath
+	// escaping).
 	root := repoRoot(t)
 	out, err := exec.Command("git", "-C", root, "ls-files", "--cached", "--others", "--exclude-standard", "-z").Output()
 	if err != nil {

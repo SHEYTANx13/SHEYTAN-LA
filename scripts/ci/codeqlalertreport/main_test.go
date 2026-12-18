@@ -2,9 +2,12 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
+	"math"
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -228,9 +231,9 @@ func TestFailureContractsFailClosed(t *testing.T) {
 	env := envForTest("r", "refs/heads/main", "s", "https://github.com", "1")
 
 	conflicting := `[
-		[{"number": 7, "state": "open"}],
-		[{"number": 7, "state": "fixed"}]
-	]`
+                [{"number": 7, "state": "open"}],
+                [{"number": 7, "state": "fixed"}]
+        ]`
 	var out, errOut bytes.Buffer
 	code := run([]string{writePages(t, dir, conflicting), filepath.Join(dir, "r1.txt")}, env, &out, &errOut)
 	if code != 1 {
@@ -298,5 +301,70 @@ func TestZeroAlertReportIsValid(t *testing.T) {
 	}
 	if !strings.Contains(text, "This is a valid zero-alert report, not evidence that every possible defect is absent.") {
 		t.Errorf("zero-alert honesty line missing")
+	}
+}
+
+// TestJsonIntConstantBoundNarrowing pins the integer-literal conversion
+// in jsonInt: the int64 parse result is narrowed to `int` under explicit
+// CONSTANT bounds (math.MinInt / math.MaxInt). Negative, zero, max-bound
+// and overflow inputs are all covered; the overflow class splits into
+// "exceeds int64" (fails on every platform) and "fits int64 but exceeds
+// a 32-bit int" (fails closed exactly where a silent wrap used to be
+// possible).
+func TestJsonIntConstantBoundNarrowing(t *testing.T) {
+	num := func(s string) json.Number { return json.Number(s) }
+
+	// Zero and negative values convert exactly.
+	if v, err := jsonInt(num("0")); err != nil || v != 0 {
+		t.Errorf(`jsonInt("0") = %d, %v; want 0, nil`, v, err)
+	}
+	if v, err := jsonInt(num("-42")); err != nil || v != -42 {
+		t.Errorf(`jsonInt("-42") = %d, %v; want -42, nil`, v, err)
+	}
+
+	// Max-bound values: the platform int extremes convert exactly on
+	// every architecture (the bounds are constants, so the narrowing
+	// is provably safe there).
+	if v, err := jsonInt(num(strconv.FormatInt(math.MaxInt, 10))); err != nil || v != math.MaxInt {
+		t.Errorf("jsonInt(math.MaxInt literal) = %d, %v; want %d, nil", v, err, math.MaxInt)
+	}
+	if v, err := jsonInt(num(strconv.FormatInt(math.MinInt, 10))); err != nil || v != math.MinInt {
+		t.Errorf("jsonInt(math.MinInt literal) = %d, %v; want %d, nil", v, err, math.MinInt)
+	}
+
+	// Overflow beyond int64 fails closed on every platform.
+	if _, err := jsonInt(num(strconv.FormatInt(math.MaxInt, 10) + "0")); err == nil {
+		t.Error("jsonInt(int64 overflow literal) = nil error; want range error")
+	}
+	if _, err := jsonInt(num("99999999999999999999999999")); err == nil {
+		t.Error(`jsonInt("99999999999999999999999999") = nil error; want range error`)
+	}
+
+	// Fits int64 but exceeds a 32-bit int: fails closed exactly on
+	// 32-bit hosts (where the old unguarded int(int64) wrapped
+	// silently), succeeds on 64-bit hosts.
+	v, err := jsonInt(num("4294967296"))
+	if strconv.IntSize == 32 {
+		if err == nil {
+			t.Error("jsonInt(4294967296) on a 32-bit host = nil error; want constant-bounds error")
+		}
+	} else if err != nil || v != 4294967296 {
+		t.Errorf(`jsonInt("4294967296") = %d, %v; want 4294967296, nil`, v, err)
+	}
+
+	// Float semantics are unchanged (Python int() truncation).
+	if v, err := jsonInt(num("3.7")); err != nil || v != 3 {
+		t.Errorf(`jsonInt("3.7") = %d, %v; want 3, nil`, v, err)
+	}
+	if v, err := jsonInt(num("-3.7")); err != nil || v != -3 {
+		t.Errorf(`jsonInt("-3.7") = %d, %v; want -3, nil`, v, err)
+	}
+	if v, err := jsonInt(num("1e3")); err != nil || v != 1000 {
+		t.Errorf(`jsonInt("1e3") = %d, %v; want 1000, nil`, v, err)
+	}
+
+	// Non-numeric garbage fails closed.
+	if _, err := jsonInt("not-a-number"); err == nil {
+		t.Error(`jsonInt("not-a-number") = nil error; want "not a numeric value"`)
 	}
 }

@@ -406,22 +406,27 @@ func main() {
 	}
 	root := strings.TrimSpace(string(topOut))
 
-	// Staging-independent enumeration (run 44205355718 repair): CACHED
-	// (tracked) files PLUS untracked-but-not-ignored files. A brand-new
-	// source/test/workflow file that a developer has not staged yet is
-	// still enumerated, so regenerating the catalog can never depend on
-	// an accidental `git add` — the drift that left
-	// internal/preflight/preflight_codes_test.go out of the checked-in
-	// catalog (run 44205355718, root cause A). `.gitignore` still
-	// filters caches and build products (dist/, ci-logs/, runtime data),
-	// so the inventory stays source-only. `-z` keeps every path
+	// Tracked-file enumeration: `git ls-files --cached` — exactly the
+	// file set a hosted CI checkout contains. The former
+	// staging-independent universe (`--cached --others
+	// --exclude-standard`) ALSO enumerated untracked machine-local
+	// artifacts on developer hosts, and run 49987943986 failed
+	// TestFileCatalogCoversEveryTrackedFile on all five CI platforms
+	// for exactly that reason: the prior regeneration catalogued two
+	// compiled tool binaries and a leftover scratch Taskfile.yml that
+	// were never committed (three ghost rows on CI), while the
+	// tracked .github/Taskfile.yml — moved after that regeneration —
+	// was missing. With the tracked universe the checked-in catalog
+	// can never drift from what CI sees: every entry is a tracked
+	// file by construction. The coverage contract
+	// (internal/releasecontract) deliberately keeps its stricter
+	// developer-host universe (tracked PLUS untracked-not-ignored),
+	// so a brand-new file still fails the contract until it is
+	// staged (`git add`) and the catalog regenerated — the
+	// run-44205355718 repair's intent survives without letting
+	// machine artifacts into the catalog. `-z` keeps every path
 	// verbatim (no core.quotePath escaping, no newline splitting).
-	//
-	// In a hosted CI checkout the tree is clean, so this universe is
-	// byte-identical to plain `git ls-files`; the coverage contract
-	// (internal/releasecontract) uses the same enumeration, keeping the
-	// two sides aligned on every host.
-	out, err := exec.Command("git", "-C", root, "ls-files", "--cached", "--others", "--exclude-standard", "-z").Output()
+	out, err := exec.Command("git", "-C", root, "ls-files", "--cached", "-z").Output()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "git ls-files failed: %v\n", err)
 		os.Exit(1)

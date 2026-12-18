@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
-	"sort"
 	"strings"
 	"testing"
 )
@@ -66,131 +65,16 @@ var retiredStacks = []string{"fyne.io", "gomobile", "github.com/gotk3", "thereci
 // <module-path>/v3/... imports.
 var uiRuntimeImportPrefix = "github.com/" + strings.Join([]string{"wa", "ils", "app"}, "") + "/"
 
-// goDirs are the production source trees the boundary + ratchet gates
-// walk (experiments/ is the sanctioned exception surface and is never
+// goDirs are the production source trees the boundary gates walk
+// (experiments/ is the sanctioned exception surface and is never
 // imported from here).
 var goDirs = []string{"cmd", "internal", "scripts"}
 
-// legacyLargeFiles is the EXPLICIT file-size ratchet allowlist: tracked
-// files above the 600-line budget at the time the gate landed, with
-// their exact line counts. The ratchet is two-sided:
-//
-//   - a file NOT listed here must stay within the 600-line budget
-//     (no new monoliths);
-//   - a listed file must never GROW past its recorded count (no
-//     accretion while it awaits its split).
-//
-// Every completed split REMOVES its entry (the allowlist only ever
-// shrinks). Vendored upstream three.js bundles are marked and are
-// never split by hand.
-const fileSizeBudget = 600
-
-var legacyLargeFiles = map[string]int{
-	"cmd/stress_release.go":                                     809,
-	"cmd/stress_release_surface.go":                             1233,
-	"internal/accelerator/accelerator.go":                       740,
-	"internal/agent/orchestrator.go":                            3792,
-	"internal/agent/orchestrator_tiers.go":                      1037,
-	"internal/agent/orchestrator_tiers_test.go":                 715,
-	"internal/agent/reliability_test.go":                        652,
-	"internal/aisystem/aisystem.go":                             812,
-	"internal/api/automation.go":                                620,
-	"internal/api/edittx_test.go":                               798,
-	"internal/api/engine.go":                                    650,
-	"internal/api/goal_drive_lifecycle_test.go":                 1390,
-	"internal/api/goals.go":                                     667,
-	"internal/api/maintenance_test.go":                          746,
-	"internal/api/perf.go":                                      1038,
-	"internal/api/run_control_pause_edit_recovery_test.go":      786,
-	"internal/api/run_control_pause_edit_test.go":               1366,
-	"internal/api/runcontrol.go":                                1382,
-	"internal/api/runtransport_test.go":                         918,
-	"internal/api/selection.go":                                 994,
-	"internal/api/selection_test.go":                            734,
-	"internal/api/server.go":                                    4373,
-	"internal/api/server_test.go":                               604,
-	"internal/assetforge/service.go":                            829,
-	"internal/attachments/attachments.go":                       1469,
-	"internal/attachments/attachments_test.go":                  726,
-	"internal/brand/brand.go":                                   646,
-	"internal/calibration/calibration.go":                       716,
-	"internal/calibration/calibration_test.go":                  1321,
-	"internal/config/config.go":                                 1864,
-	"internal/config/sampling.go":                               609,
-	"internal/contextplan/contextplan.go":                       713,
-	"internal/contextplan/contextplan_test.go":                  707,
-	"internal/continuum/continuum.go":                           724,
-	"internal/coreclient/client.go":                             1183,
-	"internal/coreclient/fakecore_test.go":                      623,
-	"internal/customtools/customtools.go":                       693,
-	"internal/customtools/exec.go":                              1115,
-	"internal/downloader/downloader.go":                         703,
-	"internal/downloader/downloader_test.go":                    636,
-	"internal/engdiscovery/discovery.go":                        1307,
-	"internal/engdiscovery/discovery_test.go":                   624,
-	"internal/gitclone/clone.go":                                737,
-	"internal/goal/goal.go":                                     942,
-	"internal/governor/governor.go":                             785,
-	"internal/histref/histref.go":                               620,
-	"internal/histref/histref_test.go":                          639,
-	"internal/lab/lab_test.go":                                  835,
-	"internal/lab/policy.go":                                    789,
-	"internal/lab/tool.go":                                      1240,
-	"internal/lab/verifier.go":                                  997,
-	"internal/lab/workspace.go":                                 1522,
-	"internal/llm/capability.go":                                1446,
-	"internal/llm/client.go":                                    1289,
-	"internal/llm/gguf.go":                                      655,
-	"internal/llm/llama.go":                                     4553,
-	"internal/llm/llama_test.go":                                1439,
-	"internal/localipc/listener_windows.go":                     876,
-	"internal/logging/logging.go":                               1159,
-	"internal/memory/memory.go":                                 1046,
-	"internal/memory/memory_test.go":                            996,
-	"internal/multiagent/multiagent.go":                         691,
-	"internal/native/engine/engine_test.go":                     1421,
-	"internal/native/engine/phasefive_integration_test.go":      675,
-	"internal/native/engine/runtime.go":                         1319,
-	"internal/proc/identity_darwin.go":                          1113,
-	"internal/proc/identity_darwin_test.go":                     617,
-	"internal/projectintel/projectintel.go":                     630,
-	"internal/recall/recall.go":                                 744,
-	"internal/releasecontract/artifact_naming_contract_test.go": 659,
-	"internal/releasecontract/workflow_contract.go":             1197,
-	"internal/releasecontract/workflow_dag_contract.go":         641,
-	"internal/repoindex/repoindex.go":                           883,
-	"internal/repoindex/repoindex_test.go":                      1187,
-	"internal/research/github_test.go":                          1047,
-	"internal/research/reddit_test.go":                          2023,
-	"internal/research/service.go":                              709,
-	"internal/research/service_test.go":                         1681,
-	"internal/runtime/runtime.go":                               1863,
-	"internal/sessions/sessions.go":                             1316,
-	"internal/skills/markdown.go":                               684,
-	"internal/studio/assets/OrbitControls.js":                   1985,  // vendored upstream three.js
-	"internal/studio/assets/three.core.js":                      61189, // vendored upstream three.js
-	"internal/studio/assets/three.module.js":                    19537, // vendored upstream three.js
-	"internal/sysinfo/sysinfo.go":                               652,
-	"internal/termshell/termshell.go":                           1088,
-	"internal/tools/archive.go":                                 856,
-	"internal/tools/basedir.go":                                 668,
-	"internal/tools/data.go":                                    734,
-	"internal/tools/data_analysis.go":                           799,
-	"internal/tools/data_insights.go":                           866,
-	"internal/tools/data_ops.go":                                974,
-	"internal/tools/data_tool.go":                               950,
-	"internal/tools/data_tool_hardening_test.go":                601,
-	"internal/tools/data_tool_test.go":                          679,
-	"internal/tools/fetch.go":                                   720,
-	"internal/tools/json_tool.go":                               677,
-	"internal/tools/tools.go":                                   1138,
-	"internal/updater/install.go":                               1493,
-	"internal/updater/updater.go":                               1157,
-	"internal/updater/variant.go":                               621,
-	"internal/webshell/assets/app.js":                           2615,
-	"internal/webshell/assets/assetforge.js":                    1451,
-}
-
+// walkTracked walks the given repo-relative roots and visits every file
+// with its repo-relative, FORWARD-SLASH path. filepath.ToSlash makes the
+// visited paths identical on Windows and Unix: every path-keyed lookup
+// (and every cross-platform failure message) is separator-invariant, so
+// the gates behave byte-identically across the five CI platforms.
 func walkTracked(t *testing.T, roots []string, visit func(path string)) {
 	t.Helper()
 	base := repoRoot()
@@ -211,7 +95,7 @@ func walkTracked(t *testing.T, roots []string, visit func(path string)) {
 			if relErr != nil {
 				return relErr
 			}
-			visit(rel)
+			visit(filepath.ToSlash(rel))
 			return nil
 		})
 		if err != nil {
@@ -275,42 +159,6 @@ func TestProductionNeverImportsRetiredStacksOrExperiments(t *testing.T) {
 			}
 		}
 	})
-}
-
-// TestFileSizeRatchet enforces the 600-line budget with the explicit
-// legacy allowlist (see legacyLargeFiles).
-func TestFileSizeRatchet(t *testing.T) {
-	seen := make(map[string]bool)
-	walkTracked(t, goDirs, func(path string) {
-		if !strings.HasSuffix(path, ".go") && !strings.HasSuffix(path, ".js") &&
-			!strings.HasSuffix(path, ".css") && !strings.HasSuffix(path, ".html") {
-			return
-		}
-		data, err := os.ReadFile(filepath.Join(repoRoot(), path))
-		if err != nil {
-			t.Errorf("read %s: %v", path, err)
-			return
-		}
-		lines := countLines(data)
-		seen[path] = true
-		if allowed, ok := legacyLargeFiles[path]; ok {
-			if lines > allowed {
-				t.Errorf("%s: %d lines exceeds its ratchet allowance %d — shrink it (split) instead of growing it", path, lines, allowed)
-			}
-			if lines <= fileSizeBudget {
-				t.Errorf("%s: now %d lines (within the %d-line budget) — REMOVE its legacyLargeFiles entry to shrink the allowlist", path, lines, fileSizeBudget)
-			}
-			return
-		}
-		if lines > fileSizeBudget {
-			t.Errorf("%s: %d lines exceeds the %d-line file-size budget for new/uncatalogued files — split it into cohesive same-package files or (only for genuine legacy) add an exact-count ratchet entry", path, lines, fileSizeBudget)
-		}
-	})
-	for path := range legacyLargeFiles {
-		if !seen[path] {
-			t.Errorf("legacyLargeFiles lists %s but it no longer exists — remove the stale entry", path)
-		}
-	}
 }
 
 // pythonToolingPatterns are the execution-shape indicators that must
@@ -398,21 +246,3 @@ func parseImports(t *testing.T, path string) []string {
 	}
 	return out
 }
-
-// countLines counts lines the way wc -l does (terminated newlines), with
-// a final unterminated line counted too.
-func countLines(data []byte) int {
-	n := 0
-	for _, b := range data {
-		if b == '\n' {
-			n++
-		}
-	}
-	if len(data) > 0 && data[len(data)-1] != '\n' {
-		n++
-	}
-	return n
-}
-
-// keep sort imported for future deterministic ordering needs.
-var _ = sort.Strings

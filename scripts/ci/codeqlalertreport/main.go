@@ -107,13 +107,21 @@ func isIntNumber(v interface{}) bool {
 // jsonInt converts a JSON number to an int the way Python's int() does
 // (floats truncate toward zero; integer literals parse exactly). It
 // fails closed on garbage the Python generator would have crashed on.
+//
+// Integer literals are parsed at 64 bits and then narrowed to `int`
+// under EXPLICIT CONSTANT bounds (math.MinInt / math.MaxInt): on a
+// 64-bit host the bounds are the int64 limits the parse already
+// enforces (behavior unchanged), and on a 32-bit host the constant
+// check converts a silent wrap-around into a fail-closed error. The
+// constants are compile-time, so static analysis can verify the
+// conversion is guarded.
 func jsonInt(v interface{}) (int, error) {
 	switch x := v.(type) {
 	case json.Number:
 		s := x.String()
 		if !strings.ContainsAny(s, ".eE") {
 			i, err := strconv.ParseInt(s, 10, 64)
-			if err != nil {
+			if err != nil || i < math.MinInt || i > math.MaxInt {
 				return 0, fmt.Errorf("cannot convert %q to int", s)
 			}
 			return int(i), nil
