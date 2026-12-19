@@ -72,6 +72,14 @@ func TestCheckGitHubRateLimitBlocksBeforeAnyNetworkCall(t *testing.T) {
 
 	now := time.Date(2026, 12, 18, 8, 30, 0, 0, time.UTC)
 
+	// The gate and the quota observer must read the SAME clock the
+	// window was armed on: pin the package clock to the fixed logical
+	// time (restored via defer) so the armed window cannot silently
+	// expire between arm and check and send a real network call to
+	// api.github.com — the run-50263048342 all-lane failure class.
+	githubRateLimitClock = func() time.Time { return now }
+	defer func() { githubRateLimitClock = time.Now }()
+
 	// Arm the window directly (no response needed for the gate contract).
 	observeGitHubRateLimitResponse(&http.Response{
 		StatusCode: http.StatusForbidden,

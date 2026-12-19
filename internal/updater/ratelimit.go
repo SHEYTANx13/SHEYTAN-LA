@@ -56,6 +56,16 @@ type githubRateLimitState struct {
 // the window only has to outlive a polling storm, not a restart).
 var ghRateLimit githubRateLimitState
 
+// githubRateLimitClock is the ONE clock the api.github.com gate and the
+// quota-response observer read. Production reads time.Now; tests pin it
+// to a fixed logical time so the armed window and the gate verdict are
+// computed on the SAME time source. The run-50263048342 all-lane failure
+// class: the gate read the real wall clock while a test armed the window
+// on a fixed past timestamp, so the window silently expired between arm
+// and check and a real network call escaped the "no network while
+// armed" contract before any assertion could hold it.
+var githubRateLimitClock = time.Now
+
 // markGitHubRateLimited arms the cooldown from ONE rate-limited response.
 // The window is max(default, reset-now) capped at the hard ceiling; now
 // is injectable for deterministic tests.

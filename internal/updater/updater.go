@@ -354,7 +354,7 @@ func pageReleasesForAsset(ctx context.Context, want func(tag string) string) (st
 	// ONE api.github.com attempt per window. The typed error is not
 	// errNoAsset, so every caller falls through to the Atom feed in one
 	// call instead of retrying the exhausted quota.
-	if err := checkGitHubRateLimit(time.Now()); err != nil {
+	if err := checkGitHubRateLimit(githubRateLimitClock()); err != nil {
 		return "", err
 	}
 
@@ -424,7 +424,7 @@ func parseReleaseListResponse(resp *http.Response, u string) ([]ghRelease, error
 		// Bug B: a quota response (403/429, or an explicit zero remaining
 		// quota) arms the in-memory cooldown so the NEXT caller skips
 		// api.github.com entirely instead of retrying into the storm.
-		observeGitHubRateLimitResponse(resp, time.Now())
+		observeGitHubRateLimitResponse(resp, githubRateLimitClock())
 
 		raw, _ := io.ReadAll(io.LimitReader(resp.Body, ghErrorBodyLimit))
 		var eb ghAPIErrorBody
