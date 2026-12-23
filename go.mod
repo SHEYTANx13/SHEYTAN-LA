@@ -9,7 +9,7 @@ toolchain go1.27.5
 
 require (
 	github.com/anthonynsimon/bild v0.17.1
-	github.com/chromedp/cdproto v0.161.9
+	github.com/chromedp/cdproto v0.162.3
 	github.com/chromedp/chromedp v0.24.8
 	github.com/gorilla/websocket v1.5.3
 	github.com/tc-hib/winres v0.3.1
