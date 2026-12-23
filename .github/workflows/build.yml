@@ -286,7 +286,7 @@ jobs:
         # commit pin for the verified upstream v2 tag - the repo-wide
         # action-reference policy. UCRT64 is the supported CRT (MINGW64
         # is deprecated per msys2's October 2026 announcement).
-        uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2
+        uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e # v2
         with:
           msystem: UCRT64
           update: false
@@ -1314,7 +1314,7 @@ jobs:
         # v1.11.1 (CodeQL run 43883548572, alert #186): immutable 40-hex
         # commit pin for the verified upstream v3 tag - same policy as
         # every external action in this workflow.
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3
+        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3
         with:
           # The FIXED publish list: the VERIFIED names the lanes actually
           # produce (never the retired dist/SHEYTAN-LA-v${APP_VERSION}-*
